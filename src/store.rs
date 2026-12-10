@@ -78,6 +78,10 @@ pub struct Progress {
     pub log_offsets: BTreeMap<String, u64>,
     /// Посилання-запрошення в команду TarkovTracker (для QR-коду).
     pub squad_invite: String,
+    /// Рівень гравця для кожного режиму (0 — невідомо).
+    pub player_level: BTreeMap<String, i64>,
+    /// Показувати всі квести, а не лише доступні зараз.
+    pub quests_all: bool,
 }
 
 impl Default for Progress {
@@ -97,6 +101,8 @@ impl Default for Progress {
             game_dir: String::new(),
             log_offsets: BTreeMap::new(),
             squad_invite: String::new(),
+            player_level: BTreeMap::new(),
+            quests_all: false,
         }
     }
 }
@@ -191,6 +197,14 @@ impl Progress {
         } else {
             set.remove(task_id);
         }
+    }
+
+    pub fn level(&self) -> i64 {
+        self.player_level.get(&self.game_mode).copied().unwrap_or(0)
+    }
+
+    pub fn set_level(&mut self, level: i64) {
+        self.player_level.insert(self.game_mode.clone(), level.max(0));
     }
 
     pub fn station_level(&self, station_id: &str) -> i64 {

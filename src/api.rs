@@ -257,6 +257,9 @@ impl Objective {
 pub struct TaskRequirement {
     #[serde(default, deserialize_with = "nn")]
     pub task: Named,
+    /// Яким має бути попередній квест: complete, active або failed.
+    #[serde(default, deserialize_with = "nn")]
+    pub status: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -509,7 +512,7 @@ impl Kind {
                 let detailed = format!(
                     "{{ id name minPlayerLevel experience kappaRequired lightkeeperRequired wikiLink \
                      trader {{ id name }} map {{ id name }} \
-                     taskRequirements {{ task {{ id name }} }} \
+                     taskRequirements {{ task {{ id name }} status }} \
                      objectives {{ type description optional maps {{ id name }} \
                        ... on TaskObjectiveBasic {{ {geo} }} \
                        ... on TaskObjectiveItem {{ items {IREF} count foundInRaid {geo} }} \
@@ -522,7 +525,7 @@ impl Kind {
                 );
                 let basic = "{ id name minPlayerLevel experience kappaRequired lightkeeperRequired wikiLink \
                      trader { id name } map { id name } \
-                     taskRequirements { task { id name } } \
+                     taskRequirements { task { id name } status } \
                      objectives { type description optional maps { id name } } \
                      finishRewards { items { count item { id name } } } }"
                     .to_string();

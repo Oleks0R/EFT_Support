@@ -2,6 +2,7 @@
 
 mod collect;
 mod livemap;
+mod quest_tree;
 mod raid;
 mod squad;
 mod theme;
@@ -16,6 +17,7 @@ use serde::de::DeserializeOwned;
 
 use crate::api::{self, GoonReport, Item, Kind, MapInfo, Station, Task};
 use crate::i18n::{self, Lang, fold, tr};
+use crate::quests::{self, State};
 use crate::store::{self, Cached, Progress};
 
 const GREEN: Color32 = theme::GREEN;
@@ -31,6 +33,12 @@ enum Tab {
     Hideout,
     Maps,
     Squad,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum QuestView {
+    Details,
+    Tree,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -170,6 +178,8 @@ pub struct App {
     kappa_only: bool,
     hide_done: bool,
     selected_task: Option<String>,
+    quest_view: QuestView,
+    tree: quest_tree::TreeState,
 
     // Схованка
     selected_station: Option<String>,
@@ -217,6 +227,8 @@ impl App {
             kappa_only: false,
             hide_done: false,
             selected_task: None,
+            quest_view: QuestView::Details,
+            tree: Default::default(),
             selected_station: None,
             selected_map: None,
             tt: squad::TrackerState::default(),
@@ -274,6 +286,10 @@ impl App {
         }
         if let Some(q) = arg("--task") {
             app.selected_task = find(&q, app.tasks.data.iter().map(|t| (t.id.as_str(), t.name.as_str())));
+        }
+        if args.iter().any(|a| a == "--quest-tree") {
+            app.quest_view = QuestView::Tree;
+            app.tree.focus = app.selected_task.clone();
         }
         if let Some(q) = arg("--station") {
             app.selected_station = find(&q, app.stations.data.iter().map(|s| (s.id.as_str(), s.name.as_str())));
@@ -798,8 +814,32 @@ impl App {
                         });
                 });
                 ui.horizontal(|ui| {
+                    let mut all = self.progress.quests_all;
+                    if theme::segmented(ui, &mut all, &[(false, tr("Доступні")), (true, tr("Усі"))]) {
+                        self.progress.quests_all = all;
+                        self.progress.save();
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let mut lvl = self.progress.level();
+                        let r = ui
+                            .add(
+                                egui::DragValue::new(&mut lvl)
+                                    .range(0..=79)
+                                    .custom_formatter(|v, _| if v <= 0.0 { "—".into() } else { format!("{v}") }),
+                            )
+                            .on_hover_text(tr("Ваш рівень: квести вищого рівня вважаються ще недоступними. «—» — не враховувати рівень."));
+                        ui.label(theme::small(tr("Рівень")));
+                        if r.changed() {
+                            self.progress.set_level(lvl);
+                            self.progress.save();
+                        }
+                    });
+                });
+                ui.horizontal(|ui| {
                     ui.checkbox(&mut self.kappa_only, tr("Тільки для Kappa"));
-                    ui.checkbox(&mut self.hide_done, tr("Сховати виконані"));
+                    if self.progress.quests_all {
+                        ui.checkbox(&mut self.hide_done, tr("Сховати виконані"));
+                    }
                 });
 
                 let kappa_total = self.tasks.data.iter().filter(|t| t.kappa_required).count();
@@ -839,6 +879,8 @@ impl App {
                 }
 
                 let q = fold(self.task_query.trim());
+                let level = self.progress.level();
+                let show_all = self.progress.quests_all;
                 let list: Vec<&Task> = self
                     .tasks
                     .data
@@ -853,10 +895,20 @@ impl App {
                                 .any(|o| o.maps.iter().any(|m| m.name == self.task_map))
                     })
                     .filter(|t| !self.kappa_only || t.kappa_required)
-                    .filter(|t| !self.hide_done || !self.progress.is_done(&t.id))
+                    .filter(|t| {
+                        if show_all {
+                            !self.hide_done || !self.progress.is_done(&t.id)
+                        } else {
+                            matches!(quests::state(t, &self.progress, level), State::Active | State::Available)
+                        }
+                    })
                     .collect();
 
                 ui.label(theme::small(tf!("Квестів: {}", list.len())));
+                if list.is_empty() && !show_all {
+                    ui.add_space(6.0);
+                    ui.label(theme::muted(tr("Немає доступних квестів. Позначте виконані квести або перемкніться на «Усі».")));
+                }
                 let progress = &self.progress;
                 let selected_task = self.selected_task.clone();
                 egui::ScrollArea::vertical()
@@ -864,22 +916,15 @@ impl App {
                     .show_rows(ui, 42.0, list.len(), |ui, range| {
                         ui.spacing_mut().item_spacing.y = 2.0;
                         for t in &list[range] {
-                            let done = progress.is_done(&t.id);
-                            let active = !done && progress.is_active(&t.id);
+                            let st = quests::state(t, progress, level);
                             let selected = selected_task.as_deref() == Some(t.id.as_str());
                             let resp = theme::row(ui, selected, 42.0, |ui| {
-                                let (ic, col, tip) = if done {
-                                    (theme::I_DONE, GREEN, tr("Виконано"))
-                                } else if active {
-                                    (theme::I_DOT, GOLD, tr("Прийнято"))
-                                } else {
-                                    (theme::I_DOT, theme::BORDER, tr("Не розпочато"))
-                                };
+                                let (ic, col, tip) = state_look(st);
                                 ui.label(RichText::new(ic).color(col)).on_hover_text(tip);
                                 ui.vertical(|ui| {
                                     ui.spacing_mut().item_spacing.y = 0.0;
                                     let mut name = RichText::new(&t.name);
-                                    if done {
+                                    if matches!(st, State::Done | State::Locked) {
                                         name = name.color(theme::MUTED);
                                     }
                                     ui.add(egui::Label::new(name).truncate());
@@ -903,6 +948,18 @@ impl App {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(14)))
             .show(ui, |ui| {
+                let details = theme::with_icon(theme::I_INFO, tr("Опис квесту"));
+                let tree = theme::with_icon(theme::I_TREE, tr("Дерево квестів"));
+                theme::segmented(
+                    ui,
+                    &mut self.quest_view,
+                    &[(QuestView::Details, details.as_str()), (QuestView::Tree, tree.as_str())],
+                );
+                ui.add_space(8.0);
+                if self.quest_view == QuestView::Tree {
+                    action = self.quest_tree(ui);
+                    return;
+                }
                 let task = self
                     .selected_task
                     .as_ref()
@@ -915,8 +972,7 @@ impl App {
                             &mut self.images,
                             task,
                             &self.tasks.data,
-                            self.progress.is_done(&task.id),
-                            self.progress.is_active(&task.id),
+                            quests::state(task, &self.progress, self.progress.level()),
                             &squad,
                         );
                     }
@@ -934,6 +990,15 @@ impl App {
         }
         match action {
             Some(QuestAction::Select(id)) => self.selected_task = Some(id),
+            Some(QuestAction::Open(id)) => {
+                self.selected_task = Some(id);
+                self.quest_view = QuestView::Details;
+            }
+            Some(QuestAction::ShowTree(id)) => {
+                self.selected_task = Some(id.clone());
+                self.quest_view = QuestView::Tree;
+                self.tree.focus = Some(id);
+            }
             Some(QuestAction::SetDone(id, done)) => {
                 self.progress.set_done(&id, done);
                 self.progress.save();
@@ -1218,7 +1283,21 @@ impl eframe::App for App {
 
 enum QuestAction {
     Select(String),
+    /// Вибрати й показати опис.
+    Open(String),
+    /// Вибрати й показати в дереві.
+    ShowTree(String),
     SetDone(String, bool),
+}
+
+/// Піктограма, колір і підказка для стану квесту.
+fn state_look(st: State) -> (&'static str, Color32, &'static str) {
+    match st {
+        State::Done => (theme::I_DONE, GREEN, tr("Виконано")),
+        State::Active => (theme::I_DOT, GOLD, tr("Прийнято")),
+        State::Available => (theme::I_DOT, theme::BLUE, tr("Доступний")),
+        State::Locked => (theme::I_LOCK, theme::MUTED, tr("Ще недоступний")),
+    }
 }
 
 struct ItemUse {
@@ -1343,10 +1422,10 @@ fn task_details(
     images: &mut crate::images::ImageCache,
     task: &Task,
     all: &[Task],
-    done: bool,
-    active: bool,
+    state: State,
     squad: &[(String, crate::tracker::TaskStatus)],
 ) -> Option<QuestAction> {
+    let done = state == State::Done;
     let mut action = None;
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         theme::card(ui, |ui| {
@@ -1379,11 +1458,20 @@ fn task_details(
                     }
                 });
             });
-            if (active && !done) || task.kappa_required || task.lightkeeper_required {
+            if !done || task.kappa_required || task.lightkeeper_required {
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
-                if active && !done {
-                    theme::chip(ui, theme::with_icon(theme::I_DOT, tr("Прийнято")), GOLD, theme::ACCENT_BG);
+                match state {
+                    State::Active => {
+                        theme::chip(ui, theme::with_icon(theme::I_DOT, tr("Прийнято")), GOLD, theme::ACCENT_BG);
+                    }
+                    State::Available => {
+                        theme::chip(ui, theme::with_icon(theme::I_DOT, tr("Доступний")), theme::BLUE, theme::BLUE_BG);
+                    }
+                    State::Locked => {
+                        theme::chip(ui, theme::with_icon(theme::I_LOCK, tr("Ще недоступний")), theme::MUTED, theme::CARD_HI);
+                    }
+                    State::Done => {}
                 }
                 if task.kappa_required {
                     theme::chip(ui, theme::with_icon(theme::I_STAR, tr("Потрібен для Kappa")), GOLD, theme::ACCENT_BG);
@@ -1475,6 +1563,10 @@ fn task_details(
             .filter(|t| t.task_requirements.iter().any(|r| r.task.id == task.id))
             .collect();
         theme::section(ui, theme::I_LINK, tr("Ланцюжок"), |ui| {
+            if ui.button(theme::with_icon(theme::I_TREE, tr("Показати в дереві квестів"))).clicked() {
+                action = Some(QuestAction::ShowTree(task.id.clone()));
+            }
+            ui.add_space(4.0);
             ui.columns(2, |cols| {
                 cols[0].label(theme::small(tr("Попередні квести")));
                 if task.task_requirements.is_empty() {

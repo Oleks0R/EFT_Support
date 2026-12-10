@@ -57,6 +57,9 @@ pub const I_PLUS: &str = "\u{E710}";
 pub const I_MINUS: &str = "\u{E738}";
 pub const I_TROPHY: &str = "\u{EC27}";
 pub const I_GLOBE: &str = "\u{E774}";
+pub const I_LOCK: &str = "\u{E72E}";
+pub const I_TREE: &str = "\u{EBD2}";
+pub const I_FIT: &str = "\u{E740}";
 
 pub fn semibold() -> FontFamily {
     FontFamily::Name("semibold".into())

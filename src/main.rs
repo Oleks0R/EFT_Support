@@ -9,6 +9,7 @@ mod tracker;
 mod gamelog;
 mod images;
 mod mapview;
+mod quests;
 mod snapshot;
 mod updater;
 

@@ -214,6 +214,9 @@ impl App {
                             .collect();
                         self.progress.replace_done(ids);
                         self.progress.replace_active(active);
+                        if m.player_level > 0 {
+                            self.progress.set_level(m.player_level);
+                        }
                         self.progress.save();
                         self.tt.notice = Some(tf!(
                             "Прогрес взято з TarkovTracker: виконаних квестів — {}.",

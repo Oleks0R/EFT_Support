@@ -1,0 +1,193 @@
+//! Стан квестів (що вже доступне, а що ще закрите) і розкладка дерева квестів.
+
+use std::collections::HashMap;
+
+use crate::api::{Task, TaskRequirement};
+use crate::store::Progress;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum State {
+    Done,
+    Active,
+    /// Можна взяти: попередні квести виконано й рівня вистачає.
+    Available,
+    Locked,
+}
+
+/// Чи виконано одну умову «попередній квест».
+pub fn requirement_met(r: &TaskRequirement, p: &Progress) -> bool {
+    if r.task.id.is_empty() {
+        return true;
+    }
+    let done = p.is_done(&r.task.id);
+    if r.status.is_empty() {
+        return done;
+    }
+    r.status.iter().any(|s| match s.as_str() {
+        "complete" => done,
+        "active" => done || p.is_active(&r.task.id),
+        // Про провалені квести ми не знаємо — така гілка лишається закритою.
+        _ => false,
+    })
+}
+
+/// `level` — рівень гравця; 0 означає «невідомо», тоді рівень не перевіряємо.
+pub fn state(t: &Task, p: &Progress, level: i64) -> State {
+    if p.is_done(&t.id) {
+        State::Done
+    } else if p.is_active(&t.id) {
+        State::Active
+    } else if (level > 0 && t.min_player_level > level)
+        || !t.task_requirements.iter().all(|r| requirement_met(r, p))
+    {
+        State::Locked
+    } else {
+        State::Available
+    }
+}
+
+/// Розкладка дерева: колонка — глибина в ланцюжку, рядок — місце в колонці.
+pub struct TreeLayout {
+    /// (колонка, рядок) для кожного квесту, у тому ж порядку, що й на вході.
+    pub pos: Vec<(usize, usize)>,
+    /// Зв'язки «попередній → наступний» (індекси у вхідному списку).
+    pub edges: Vec<(usize, usize)>,
+}
+
+pub fn layout(tasks: &[&Task]) -> TreeLayout {
+    let index: HashMap<&str, usize> = tasks.iter().enumerate().map(|(i, t)| (t.id.as_str(), i)).collect();
+    let parents: Vec<Vec<usize>> = tasks
+        .iter()
+        .map(|t| {
+            let mut v: Vec<usize> = t
+                .task_requirements
+                .iter()
+                .filter_map(|r| index.get(r.task.id.as_str()).copied())
+                .collect();
+            v.sort_unstable();
+            v.dedup();
+            v
+        })
+        .collect();
+    let edges = parents
+        .iter()
+        .enumerate()
+        .flat_map(|(c, ps)| ps.iter().map(move |&p| (p, c)))
+        .collect();
+
+    // Глибина = найдовший ланцюжок попередніх квестів (з захистом від циклів).
+    fn depth(i: usize, parents: &[Vec<usize>], memo: &mut [Option<usize>], visiting: &mut [bool]) -> usize {
+        if let Some(d) = memo[i] {
+            return d;
+        }
+        if visiting[i] {
+            return 0;
+        }
+        visiting[i] = true;
+        let d = parents[i]
+            .iter()
+            .map(|&p| depth(p, parents, memo, visiting) + 1)
+            .max()
+            .unwrap_or(0);
+        visiting[i] = false;
+        memo[i] = Some(d);
+        d
+    }
+    let n = tasks.len();
+    let mut memo = vec![None; n];
+    let mut visiting = vec![false; n];
+    let depths: Vec<usize> = (0..n).map(|i| depth(i, &parents, &mut memo, &mut visiting)).collect();
+    let max_depth = depths.iter().copied().max().unwrap_or(0);
+
+    let mut row = vec![0usize; n];
+    for d in 0..=max_depth {
+        let mut col: Vec<(f32, usize)> = (0..n)
+            .filter(|&i| depths[i] == d)
+            .map(|i| {
+                // Ставимо квест навпроти його попередніх, щоб ланцюжки йшли прямо.
+                let key = if parents[i].is_empty() {
+                    i as f32
+                } else {
+                    parents[i].iter().map(|&p| row[p] as f32).sum::<f32>() / parents[i].len() as f32
+                };
+                (key, i)
+            })
+            .collect();
+        col.sort_by(|a, b| {
+            a.0.total_cmp(&b.0)
+                .then(tasks[a.1].min_player_level.cmp(&tasks[b.1].min_player_level))
+                .then(a.1.cmp(&b.1))
+        });
+        let mut next = 0usize;
+        for (k, (key, i)) in col.into_iter().enumerate() {
+            let want = if d == 0 { k } else { key.round().max(0.0) as usize };
+            row[i] = want.max(next);
+            next = row[i] + 1;
+        }
+    }
+    TreeLayout { pos: (0..n).map(|i| (depths[i], row[i])).collect(), edges }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::Named;
+
+    fn task(id: &str, level: i64, reqs: &[(&str, &[&str])]) -> Task {
+        Task {
+            id: id.into(),
+            name: id.into(),
+            min_player_level: level,
+            task_requirements: reqs
+                .iter()
+                .map(|(r, st)| TaskRequirement {
+                    task: Named { id: r.to_string(), name: r.to_string() },
+                    status: st.iter().map(|s| s.to_string()).collect(),
+                })
+                .collect(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn availability() {
+        let mut p = Progress::default();
+        let a = task("a", 1, &[]);
+        let b = task("b", 5, &[("a", &["complete"])]);
+        let c = task("c", 1, &[("a", &["active"])]);
+        let f = task("f", 1, &[("a", &["failed"])]);
+        assert_eq!(state(&a, &p, 0), State::Available);
+        assert_eq!(state(&b, &p, 0), State::Locked);
+        assert_eq!(state(&c, &p, 0), State::Locked);
+
+        p.set_active_in("regular", "a", true);
+        assert_eq!(state(&a, &p, 0), State::Active);
+        assert_eq!(state(&c, &p, 0), State::Available);
+        assert_eq!(state(&b, &p, 0), State::Locked);
+
+        p.set_done("a", true);
+        assert_eq!(state(&a, &p, 0), State::Done);
+        assert_eq!(state(&b, &p, 0), State::Available);
+        assert_eq!(state(&b, &p, 3), State::Locked, "рівня замало");
+        assert_eq!(state(&b, &p, 5), State::Available);
+        assert_eq!(state(&c, &p, 0), State::Available);
+        assert_eq!(state(&f, &p, 0), State::Locked);
+    }
+
+    #[test]
+    fn layout_columns() {
+        let a = task("a", 1, &[]);
+        let b = task("b", 1, &[("a", &[])]);
+        let c = task("c", 1, &[("a", &[]), ("b", &[])]);
+        let x = task("x", 1, &[("missing", &[])]);
+        let l = layout(&[&a, &b, &c, &x]);
+        assert_eq!(l.pos[0].0, 0);
+        assert_eq!(l.pos[1].0, 1);
+        assert_eq!(l.pos[2].0, 2, "c іде після найдовшого ланцюжка");
+        assert_eq!(l.pos[3].0, 0, "попередній квест поза списком не рахується");
+        assert_eq!(l.edges.len(), 3);
+        // У кожній колонці рядки не повторюються.
+        let mut seen = std::collections::HashSet::new();
+        assert!(l.pos.iter().all(|p| seen.insert(*p)));
+    }
+}

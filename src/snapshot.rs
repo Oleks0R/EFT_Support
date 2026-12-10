@@ -315,7 +315,7 @@ fn tasks(mode: &str, lang: &str) -> Result<Value, String> {
                 "map": mapn(&t["map"]),
                 "taskRequirements": arr(&t["taskRequirements"]).iter().map(|r| {
                     let id = r["task"].as_str().unwrap_or_default();
-                    json!({ "task": { "id": id, "name": ttr.tv(&all[id]["name"]) } })
+                    json!({ "task": { "id": id, "name": ttr.tv(&all[id]["name"]) }, "status": r["status"] })
                 }).collect::<Vec<_>>(),
                 "objectives": arr(&t["objectives"]).iter().map(objective).collect::<Vec<_>>(),
                 "finishRewards": {
