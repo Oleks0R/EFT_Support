@@ -4,6 +4,10 @@
 param([Parameter(Mandatory = $true)][string]$Version)
 
 $ErrorActionPreference = 'Stop'
+function Invoke-Checked([string]$what, [scriptblock]$cmd) {
+    & $cmd
+    if ($LASTEXITCODE -ne 0) { throw "$what — не вдалося (код $LASTEXITCODE)" }
+}
 
 # Якщо окремого Git немає, взяти той, що йде разом з GitHub Desktop.
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
@@ -15,19 +19,30 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
 if (-not (git remote)) { throw "Репозиторій ще не опубліковано на GitHub (Publish repository у GitHub Desktop)." }
 $Version = $Version.TrimStart('v')
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Версія має бути на кшталт 0.2.0" }
-if (git status --porcelain) { throw "Є незакомічені зміни. Спершу зробіть коміт." }
+if (git status --porcelain) { throw "Є незакомічені зміни. Спершу зробіть коміт (наприклад, у GitHub Desktop)." }
+$tagExists = [bool](git tag --list "v$Version")
+if ($tagExists -and (git rev-parse "v$Version^{commit}") -ne (git rev-parse HEAD)) { throw "Тег v$Version уже є на іншому коміті. Візьміть новішу версію." }
 
-$toml = Get-Content Cargo.toml -Raw -Encoding utf8
+$tomlPath = (Resolve-Path Cargo.toml).Path
+$old = [IO.File]::ReadAllText($tomlPath)
 $re = [regex]'(?m)^version\s*=\s*"[^"]*"'
-$toml = $re.Replace($toml, "version = `"$Version`"", 1)
-[IO.File]::WriteAllText((Resolve-Path Cargo.toml), $toml, (New-Object Text.UTF8Encoding $false))
+$new = $re.Replace($old, "version = `"$Version`"", 1)
 
-cargo build --release   # оновлює Cargo.lock і перевіряє, що все збирається
-if ($LASTEXITCODE -ne 0) { throw "Збірка не вдалася" }
+if (-not $tagExists -and $new -ne $old) {
+    [IO.File]::WriteAllText($tomlPath, $new, (New-Object Text.UTF8Encoding $false))
+    # Оновлює Cargo.lock і перевіряє, що код збирається (не чіпає .exe, тож можна не закривати програму).
+    Invoke-Checked "Перевірка збірки" { cargo check --release }
+    Invoke-Checked "Коміт" { git add Cargo.toml Cargo.lock; git commit -m "Версія $Version" }
+}
+# Анотований тег: GitHub Desktop відправляє такі разом з комітами (Push origin).
+if (-not $tagExists) { Invoke-Checked "Тег" { git tag -a "v$Version" -m "Версія $Version" } }
+git push --follow-tags origin HEAD
+if ($LASTEXITCODE -ne 0) {
+    Write-Host ""
+    Write-Host "Git не зміг увійти в GitHub (вхід зберігає лише GitHub Desktop)." -ForegroundColor Yellow
+    Write-Host "Відкрийте GitHub Desktop і натисніть «Push origin»: він відправить коміт і тег v$Version." -ForegroundColor Yellow
+    exit 1
+}
 
-git add Cargo.toml Cargo.lock
-git commit -m "Версія $Version"
-git tag "v$Version"
-git push
-git push origin "v$Version"
-Write-Host "Готово. Реліз збирається тут: https://github.com/$((git remote get-url origin) -replace '.*github.com[:/]','' -replace '\.git$','')/actions"
+$repo = (git remote get-url origin) -replace '.*github.com[:/]', '' -replace '\.git$', ''
+Write-Host "Готово. Реліз збирається тут: https://github.com/$repo/actions"
