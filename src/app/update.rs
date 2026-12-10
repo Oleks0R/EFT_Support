@@ -1,0 +1,154 @@
+//! Кнопка «Оновити» у верхній панелі.
+
+use super::{App, GOLD, Msg, Payload, RED};
+use crate::updater::{self, Update};
+use eframe::egui::{self, RichText};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+pub enum UpdateMsg {
+    Checked { manual: bool, result: Result<Option<Update>, String> },
+    Installed(Result<PathBuf, String>),
+}
+
+#[derive(Default)]
+pub struct UpdateState {
+    checking: bool,
+    available: Option<Update>,
+    /// Що показати поряд з версією після ручної перевірки або помилки.
+    status: Option<(String, bool)>,
+    /// Скільки байтів уже завантажено.
+    installing: Option<Arc<AtomicU64>>,
+}
+
+impl App {
+    pub(crate) fn update_check(&mut self, ctx: &egui::Context, manual: bool) {
+        if self.upd.checking || updater::repo().is_none() {
+            return;
+        }
+        self.upd.checking = true;
+        let (tx, ctx) = (self.tx.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let result = updater::check();
+            let _ = tx.send(Msg {
+                tag: String::new(),
+                payload: Payload::Update(UpdateMsg::Checked { manual, result }),
+            });
+            ctx.request_repaint();
+        });
+    }
+
+    fn update_install(&mut self, ctx: &egui::Context, u: Update) {
+        let done = Arc::new(AtomicU64::new(0));
+        self.upd.installing = Some(done.clone());
+        self.upd.status = None;
+        let (tx, ctx) = (self.tx.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let result = updater::install(&u, &done);
+            let _ = tx.send(Msg {
+                tag: String::new(),
+                payload: Payload::Update(UpdateMsg::Installed(result)),
+            });
+            ctx.request_repaint();
+        });
+    }
+
+    pub(crate) fn update_apply(&mut self, ctx: &egui::Context, msg: UpdateMsg) {
+        match msg {
+            UpdateMsg::Checked { manual, result } => {
+                self.upd.checking = false;
+                match result {
+                    Ok(Some(u)) => {
+                        self.upd.available = Some(u);
+                        self.upd.status = None;
+                    }
+                    Ok(None) => {
+                        self.upd.available = None;
+                        if manual {
+                            self.upd.status = Some(("✓ це остання версія".into(), false));
+                        }
+                    }
+                    // Тиха перевірка під час запуску не лякає помилками без мережі.
+                    Err(e) if manual => self.upd.status = Some((e, true)),
+                    Err(_) => {}
+                }
+            }
+            UpdateMsg::Installed(Ok(exe)) => {
+                self.progress.save();
+                match std::process::Command::new(&exe).spawn() {
+                    Ok(_) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                    Err(e) => {
+                        self.upd.installing = None;
+                        self.upd.available = None;
+                        self.upd.status = Some((
+                            format!("Оновлено, але не вдалося перезапустити ({e}) — запустіть програму вручну."),
+                            true,
+                        ));
+                    }
+                }
+            }
+            UpdateMsg::Installed(Err(e)) => {
+                self.upd.installing = None;
+                self.upd.status = Some((e, true));
+            }
+        }
+    }
+
+    /// Малюється у правій частині верхньої панелі (розкладка справа наліво).
+    pub(crate) fn update_widget(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        if let Some(done) = &self.upd.installing {
+            let mb = |b: u64| b as f64 / 1_048_576.0;
+            let got = done.load(Ordering::Relaxed);
+            let total = self.upd.available.as_ref().map_or(0, |u| u.size);
+            if total > 0 {
+                ui.label(format!("Оновлення… {:.1} / {:.1} МБ", mb(got), mb(total)));
+            } else {
+                ui.label(format!("Оновлення… {:.1} МБ", mb(got)));
+            }
+            ui.spinner();
+            ctx.request_repaint_after(std::time::Duration::from_millis(200));
+            return;
+        }
+
+        if let Some(u) = self.upd.available.clone() {
+            let btn = egui::Button::new(RichText::new(format!("⬆ Оновити до {}", u.version)).strong().color(egui::Color32::BLACK))
+                .fill(GOLD);
+            let mut hover = format!("Зараз у вас v{}. Програма завантажить нову версію й перезапуститься.", updater::CURRENT);
+            if !u.notes.is_empty() {
+                hover.push_str("\n\nЩо нового:\n");
+                hover.push_str(&u.notes);
+            }
+            let resp = ui.add(btn).on_hover_text(hover);
+            if resp.clicked() {
+                self.update_install(&ctx, u);
+            }
+            resp.context_menu(|ui| {
+                if ui.button("Відкрити сторінку релізу").clicked() {
+                    let _ = open::that(&self.upd.available.as_ref().map(|u| u.page.clone()).unwrap_or_default());
+                    ui.close();
+                }
+            });
+        }
+
+        if self.upd.checking {
+            ui.spinner();
+        }
+        let version = ui.add(egui::Button::new(RichText::new(format!("v{}", updater::CURRENT)).weak().small()).frame(false));
+        let version = match updater::repo() {
+            Some(repo) => version.on_hover_text(format!("Натисніть, щоб перевірити оновлення ({repo})")),
+            None => version.on_hover_text("Ця збірка не прив'язана до GitHub — оновлення вимкнені. Див. README, розділ «Оновлення»."),
+        };
+        if version.clicked() {
+            self.update_check(&ctx, true);
+        }
+        if let Some((text, err)) = &self.upd.status {
+            if *err {
+                ui.colored_label(RED, text);
+            } else {
+                ui.weak(text);
+            }
+        }
+    }
+}

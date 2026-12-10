@@ -1,0 +1,330 @@
+//! Автосинхронізація квестів з логів гри.
+//!
+//! Гра пише у `<папка гри>/Logs/log_<дата>/… push-notifications_000.log` повідомлення торговців.
+//! Для квестів `templateId` має вигляд `<id квесту> description` (прийнято),
+//! `<id> successMessageText` (виконано) або `<id> failMessageText` (провалено).
+//! Режим сесії (PvP/PvE) береться з рядка `Session mode: …` у `application_*.log` тієї ж папки.
+
+use std::collections::{BTreeMap, HashMap};
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use regex::Regex;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuestEvent {
+    Started,
+    Finished,
+    Failed,
+}
+
+#[derive(Debug, Clone)]
+pub struct LogEvent {
+    pub mode: String,
+    pub task_id: String,
+    pub kind: QuestEvent,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct LogUpdate {
+    pub game_dir: Option<String>,
+    pub events: Vec<LogEvent>,
+    pub offsets: Vec<(String, u64)>,
+    /// Внутрішня назва локації останнього рейду (напр. `RezervBase`).
+    pub location: Option<String>,
+    /// Режим поточної (останньої) сесії гри.
+    pub session_mode: Option<String>,
+    /// `false` для першого проходу (історія), `true` — для нових подій під час роботи.
+    pub live: bool,
+    pub error: Option<String>,
+}
+
+pub fn find_game_dir(custom: &str) -> Option<PathBuf> {
+    let custom = custom.trim();
+    if !custom.is_empty() {
+        let p = PathBuf::from(custom);
+        return p.join("Logs").is_dir().then_some(p);
+    }
+    #[cfg(windows)]
+    {
+        use winreg::RegKey;
+        use winreg::enums::HKEY_LOCAL_MACHINE;
+        for key in [
+            r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\EscapeFromTarkov",
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\EscapeFromTarkov",
+        ] {
+            if let Ok(k) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(key)
+                && let Ok(loc) = k.get_value::<String, _>("InstallLocation")
+            {
+                let p = PathBuf::from(loc);
+                if p.join("Logs").is_dir() {
+                    return Some(p);
+                }
+            }
+        }
+    }
+    [r"C:\Battlestate Games\EFT", r"C:\Battlestate Games\Escape from Tarkov"]
+        .into_iter()
+        .map(PathBuf::from)
+        .find(|p| p.join("Logs").is_dir())
+}
+
+fn normalize_mode(raw: &str) -> String {
+    let m = raw.to_lowercase();
+    if m.contains("pve") {
+        "pve".into()
+    } else if m.contains("season") {
+        "seasonal".into()
+    } else {
+        "regular".into()
+    }
+}
+
+/// Ключ сортування папки `log_2026.12.05_0-05-08_…` (години без провідного нуля).
+fn folder_key(name: &str, re: &Regex) -> (u32, u32, u32, u32, u32, u32) {
+    re.captures(name)
+        .map(|c| {
+            let n = |i: usize| c.get(i).and_then(|m| m.as_str().parse().ok()).unwrap_or(0);
+            (n(1), n(2), n(3), n(4), n(5), n(6))
+        })
+        .unwrap_or_default()
+}
+
+fn files_with(dir: &Path, needle: &str) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.contains(needle) && n.ends_with(".log"))
+        })
+        .collect();
+    v.sort();
+    v
+}
+
+/// Читає новий шматок файлу від `offset` до останнього повного рядка.
+fn read_new(path: &Path, offset: u64) -> Option<(String, u64)> {
+    let mut f = File::open(path).ok()?;
+    let len = f.metadata().ok()?.len();
+    let start = if len < offset { 0 } else { offset };
+    if len == start {
+        return None;
+    }
+    f.seek(SeekFrom::Start(start)).ok()?;
+    let mut buf = Vec::with_capacity((len - start) as usize);
+    f.take(len - start).read_to_end(&mut buf).ok()?;
+    let cut = buf.iter().rposition(|b| *b == b'\n').map(|i| i + 1)?;
+    buf.truncate(cut);
+    Some((String::from_utf8_lossy(&buf).into_owned(), start + cut as u64))
+}
+
+struct Watcher {
+    re_folder: Regex,
+    re_task: Regex,
+    re_mode: Regex,
+    re_loc: Regex,
+    folder_modes: HashMap<PathBuf, String>,
+    app_offsets: HashMap<PathBuf, u64>,
+    location: Option<String>,
+}
+
+impl Watcher {
+    fn new() -> Self {
+        Self {
+            re_folder: Regex::new(r"log_(\d+)\.(\d+)\.(\d+)_(\d+)-(\d+)-(\d+)").unwrap(),
+            re_task: Regex::new(
+                r#""templateId"\s*:\s*"([0-9a-f]{24}) (description|successMessageText|failMessageText)""#,
+            )
+            .unwrap(),
+            re_mode: Regex::new(r"Session mode:\s*(\w+)").unwrap(),
+            re_loc: Regex::new(r"Location:\s*(\w+)").unwrap(),
+            folder_modes: HashMap::new(),
+            app_offsets: HashMap::new(),
+            location: None,
+        }
+    }
+
+    /// Режим сесії з application-логу папки (кешується).
+    fn folder_mode(&mut self, dir: &Path) -> Option<String> {
+        if let Some(m) = self.folder_modes.get(dir) {
+            return Some(m.clone());
+        }
+        for f in files_with(dir, "application") {
+            let mut text = String::new();
+            if File::open(&f)
+                .and_then(|mut h| h.read_to_string(&mut text))
+                .is_err()
+            {
+                // Файл може містити не-UTF8 — читаємо байти.
+                text = std::fs::read(&f)
+                    .map(|b| String::from_utf8_lossy(&b).into_owned())
+                    .unwrap_or_default();
+            }
+            if let Some(c) = self.re_mode.captures(&text) {
+                let m = normalize_mode(&c[1]);
+                self.folder_modes.insert(dir.to_path_buf(), m.clone());
+                return Some(m);
+            }
+        }
+        None
+    }
+
+    /// Остання локація з application-логу найновішої сесії (читаємо лише нове).
+    fn update_location(&mut self, dir: &Path) {
+        for f in files_with(dir, "application") {
+            let off = self.app_offsets.get(&f).copied().unwrap_or(0);
+            if let Some((text, new_off)) = read_new(&f, off) {
+                if let Some(c) = self.re_loc.captures_iter(&text).last() {
+                    self.location = Some(c[1].to_string());
+                }
+                self.app_offsets.insert(f, new_off);
+            }
+        }
+    }
+
+    fn scan(&mut self, game_dir: &Path, offsets: &mut BTreeMap<String, u64>) -> LogUpdate {
+        let mut up = LogUpdate {
+            game_dir: Some(game_dir.display().to_string()),
+            ..Default::default()
+        };
+        let logs = game_dir.join("Logs");
+        let mut dirs: Vec<PathBuf> = match std::fs::read_dir(&logs) {
+            Ok(rd) => rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect(),
+            Err(e) => {
+                up.error = Some(format!("не вдалося відкрити {}: {e}", logs.display()));
+                return up;
+            }
+        };
+        let re = self.re_folder.clone();
+        dirs.sort_by_key(|d| folder_key(&d.file_name().unwrap_or_default().to_string_lossy(), &re));
+
+        let newest = dirs.last().cloned();
+        for dir in &dirs {
+            let is_newest = Some(dir) == newest.as_ref();
+            for file in files_with(dir, "push-notifications") {
+                let key = file.display().to_string();
+                let off = offsets.get(&key).copied().unwrap_or(0);
+                let Some((text, new_off)) = read_new(&file, off) else {
+                    continue;
+                };
+                let found: Vec<(String, QuestEvent)> = self
+                    .re_task
+                    .captures_iter(&text)
+                    .map(|c| {
+                        let kind = match &c[2] {
+                            "description" => QuestEvent::Started,
+                            "successMessageText" => QuestEvent::Finished,
+                            _ => QuestEvent::Failed,
+                        };
+                        (c[1].to_string(), kind)
+                    })
+                    .collect();
+                if !found.is_empty() {
+                    let mode = match self.folder_mode(dir) {
+                        Some(m) => m,
+                        // Сесія ще стартує — дочитаємо пізніше.
+                        None if is_newest => continue,
+                        None => "regular".into(),
+                    };
+                    up.events.extend(found.into_iter().map(|(task_id, kind)| LogEvent {
+                        mode: mode.clone(),
+                        task_id,
+                        kind,
+                    }));
+                }
+                offsets.insert(key.clone(), new_off);
+                up.offsets.push((key, new_off));
+            }
+        }
+        if let Some(dir) = &newest {
+            self.update_location(dir);
+            up.session_mode = self.folder_mode(dir);
+        }
+        up.location = self.location.clone();
+        up
+    }
+}
+
+/// Фоновий потік: раз на кілька секунд перевіряє логи й надсилає оновлення.
+pub fn spawn_watcher(
+    custom_dir: String,
+    mut offsets: BTreeMap<String, u64>,
+    stop: Arc<AtomicBool>,
+    mut send: impl FnMut(LogUpdate) + Send + 'static,
+) {
+    std::thread::spawn(move || {
+        let mut w = Watcher::new();
+        let mut first = true;
+        let mut reported_missing = false;
+        while !stop.load(Ordering::Relaxed) {
+            match find_game_dir(&custom_dir) {
+                Some(dir) => {
+                    let mut up = w.scan(&dir, &mut offsets);
+                    up.live = !first;
+                    let changed = first
+                        || !up.events.is_empty()
+                        || up.error.is_some()
+                        || !up.offsets.is_empty();
+                    first = false;
+                    reported_missing = false;
+                    if changed {
+                        send(up);
+                    }
+                }
+                None => {
+                    if !reported_missing {
+                        send(LogUpdate {
+                            error: Some(
+                                "папку гри не знайдено — вкажіть її вручну (де лежить папка Logs)"
+                                    .into(),
+                            ),
+                            ..Default::default()
+                        });
+                        reported_missing = true;
+                    }
+                }
+            }
+            for _ in 0..10 {
+                if stop.load(Ordering::Relaxed) {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(500));
+            }
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_quest_messages_and_folder_order() {
+        let w = Watcher::new();
+        let text = r#"
+    "type": 10,
+    "text": "quest started",
+    "templateId": "63a5cf262964a7488f5243ce description",
+    "type": 12,
+    "templateId": "59674cd986f7744ab26e32f2 successMessageText",
+    "templateId": "5ac23c6186f7741247042bad 0","#;
+        let got: Vec<_> = w.re_task.captures_iter(text).map(|c| (c[1].to_string(), c[2].to_string())).collect();
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[0].0, "63a5cf262964a7488f5243ce");
+        assert_eq!(got[1].1, "successMessageText");
+
+        let a = folder_key("log_2026.12.05_9-05-08_1.3.5", &w.re_folder);
+        let b = folder_key("log_2026.12.05_11-56-19_1.3.5", &w.re_folder);
+        assert!(a < b);
+        assert_eq!(normalize_mode("Regular"), "regular");
+        assert_eq!(normalize_mode("Pve"), "pve");
+    }
+}

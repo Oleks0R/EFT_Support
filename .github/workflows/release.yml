@@ -1,0 +1,42 @@
+# Коли на GitHub приходить тег v0.2.0 (або будь-який v*), збирає eft_helper.exe
+# і публікує реліз. Програма в користувачів бачить цей реліз і пропонує оновитися.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Тег збігається з версією в Cargo.toml
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ("v$version" -ne "${{ github.ref_name }}") {
+            Write-Error "Тег ${{ github.ref_name }} не збігається з версією v$version у Cargo.toml"
+            exit 1
+          }
+
+      - name: Тести
+        run: cargo test --release
+
+      # GITHUB_REPOSITORY (власник/назва) вшивається в програму, щоб вона знала, де шукати оновлення.
+      - name: Збірка
+        run: cargo build --release
+
+      - name: Реліз
+        uses: softprops/action-gh-release@v2
+        with:
+          files: target/release/eft_helper.exe
+          generate_release_notes: true

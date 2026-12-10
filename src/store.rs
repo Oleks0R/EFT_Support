@@ -1,0 +1,210 @@
+//! Локальне збереження: кеш даних API та прогрес гравця (поряд з .exe у папці `eft_data`).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+pub fn data_dir() -> PathBuf {
+    let base = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+        .unwrap_or_else(|| PathBuf::from("."));
+    let dir = base.join("eft_data");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+pub fn load_json<T: DeserializeOwned>(name: &str) -> Option<T> {
+    let text = std::fs::read_to_string(data_dir().join(name)).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+pub fn save_json<T: Serialize>(name: &str, value: &T) {
+    let path = data_dir().join(name);
+    let tmp = path.with_extension("tmp");
+    if let Ok(text) = serde_json::to_string(value)
+        && std::fs::write(&tmp, text).is_ok()
+    {
+        let _ = std::fs::rename(&tmp, &path);
+    }
+}
+
+pub fn cache_name(kind: &str, tag: &str) -> String {
+    format!("cache_{kind}_{tag}.json")
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Cached<T> {
+    pub fetched_at: u64,
+    pub data: T,
+}
+
+/// Налаштування та прогрес гравця. Прогрес окремий для PvP і PvE.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Progress {
+    pub lang: String,
+    pub game_mode: String,
+    pub completed_tasks: BTreeMap<String, BTreeSet<String>>,
+    pub hideout_levels: BTreeMap<String, BTreeMap<String, i64>>,
+    /// Токени TarkovTracker для кожного режиму (regular/pve). Зберігаються лише локально.
+    pub tracker_tokens: BTreeMap<String, String>,
+    /// Надсилати позначки «Виконано» у TarkovTracker.
+    pub tracker_sync: bool,
+    /// Прийняті (активні) квести — з логів гри або TarkovTracker.
+    pub active_tasks: BTreeMap<String, BTreeSet<String>>,
+    /// Скільки предметів уже зібрано (кнопки «+»/«−»).
+    pub collected: BTreeMap<String, BTreeMap<String, i64>>,
+    /// Ключі, які є в наявності.
+    pub owned_keys: BTreeMap<String, BTreeSet<String>>,
+    /// Читати логи гри для автосинхронізації квестів.
+    pub log_sync: bool,
+    /// Папка гри (якщо не знайдено автоматично).
+    pub game_dir: String,
+    /// Скільки байтів кожного лог-файлу вже прочитано.
+    pub log_offsets: BTreeMap<String, u64>,
+    /// Посилання-запрошення в команду TarkovTracker (для QR-коду).
+    pub squad_invite: String,
+}
+
+impl Default for Progress {
+    fn default() -> Self {
+        Self {
+            lang: "en".into(),
+            game_mode: "regular".into(),
+            completed_tasks: BTreeMap::new(),
+            hideout_levels: BTreeMap::new(),
+            tracker_tokens: BTreeMap::new(),
+            tracker_sync: true,
+            active_tasks: BTreeMap::new(),
+            collected: BTreeMap::new(),
+            owned_keys: BTreeMap::new(),
+            log_sync: true,
+            game_dir: String::new(),
+            log_offsets: BTreeMap::new(),
+            squad_invite: String::new(),
+        }
+    }
+}
+
+fn set_flag(map: &mut BTreeMap<String, BTreeSet<String>>, mode: &str, id: &str, on: bool) {
+    let set = map.entry(mode.to_string()).or_default();
+    if on {
+        set.insert(id.to_string());
+    } else {
+        set.remove(id);
+    }
+}
+
+impl Progress {
+    pub fn is_active(&self, task_id: &str) -> bool {
+        self.active_tasks
+            .get(&self.game_mode)
+            .is_some_and(|s| s.contains(task_id))
+    }
+
+    pub fn set_active_in(&mut self, mode: &str, task_id: &str, on: bool) {
+        set_flag(&mut self.active_tasks, mode, task_id, on);
+    }
+
+    pub fn set_done_in(&mut self, mode: &str, task_id: &str, on: bool) {
+        set_flag(&mut self.completed_tasks, mode, task_id, on);
+    }
+
+    pub fn replace_active(&mut self, ids: BTreeSet<String>) {
+        self.active_tasks.insert(self.game_mode.clone(), ids);
+    }
+
+    pub fn collected(&self, item_id: &str) -> i64 {
+        self.collected
+            .get(&self.game_mode)
+            .and_then(|m| m.get(item_id))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    pub fn set_collected(&mut self, item_id: &str, n: i64) {
+        let m = self.collected.entry(self.game_mode.clone()).or_default();
+        if n <= 0 {
+            m.remove(item_id);
+        } else {
+            m.insert(item_id.to_string(), n);
+        }
+    }
+
+    pub fn has_key(&self, item_id: &str) -> bool {
+        self.owned_keys
+            .get(&self.game_mode)
+            .is_some_and(|s| s.contains(item_id))
+    }
+
+    pub fn set_key(&mut self, item_id: &str, on: bool) {
+        let mode = self.game_mode.clone();
+        set_flag(&mut self.owned_keys, &mode, item_id, on);
+    }
+
+    pub fn token(&self) -> Option<&str> {
+        self.tracker_tokens
+            .get(&self.game_mode)
+            .map(String::as_str)
+            .filter(|t| !t.trim().is_empty())
+    }
+
+    pub fn set_token(&mut self, token: Option<String>) {
+        match token {
+            Some(t) => self.tracker_tokens.insert(self.game_mode.clone(), t),
+            None => self.tracker_tokens.remove(&self.game_mode),
+        };
+    }
+
+    pub fn replace_done(&mut self, ids: BTreeSet<String>) {
+        self.completed_tasks.insert(self.game_mode.clone(), ids);
+    }
+
+    pub fn is_done(&self, task_id: &str) -> bool {
+        self.completed_tasks
+            .get(&self.game_mode)
+            .is_some_and(|s| s.contains(task_id))
+    }
+
+    pub fn set_done(&mut self, task_id: &str, done: bool) {
+        let set = self
+            .completed_tasks
+            .entry(self.game_mode.clone())
+            .or_default();
+        if done {
+            set.insert(task_id.to_string());
+        } else {
+            set.remove(task_id);
+        }
+    }
+
+    pub fn station_level(&self, station_id: &str) -> i64 {
+        self.hideout_levels
+            .get(&self.game_mode)
+            .and_then(|m| m.get(station_id))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    pub fn set_station_level(&mut self, station_id: &str, level: i64) {
+        self.hideout_levels
+            .entry(self.game_mode.clone())
+            .or_default()
+            .insert(station_id.to_string(), level);
+    }
+
+    pub fn save(&self) {
+        save_json("progress.json", self);
+    }
+}

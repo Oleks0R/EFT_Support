@@ -1,0 +1,670 @@
+//! Клієнт до відкритого GraphQL API https://api.tarkov.dev та моделі даних.
+
+use std::time::Duration;
+
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer, Serialize};
+
+pub const API_URL: &str = "https://api.tarkov.dev/graphql";
+
+/// GraphQL може повертати `null` для списків і рядків — перетворюємо на значення за замовчуванням.
+fn nn<'de, D, T>(d: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de> + Default,
+{
+    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
+}
+
+// ---------------------------------------------------------------- загальне
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Named {
+    #[serde(default, deserialize_with = "nn")]
+    pub id: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+}
+
+/// Короткий опис предмета (з іконкою) — для вимог квестів і схованки.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ItemRef {
+    #[serde(default, deserialize_with = "nn")]
+    pub id: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub short_name: String,
+    #[serde(default)]
+    pub icon_link: Option<String>,
+}
+
+/// Ігрові координати (x, y — висота, z).
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+pub struct Pos {
+    #[serde(default, deserialize_with = "nn")]
+    pub x: f64,
+    #[serde(default, deserialize_with = "nn")]
+    pub y: f64,
+    #[serde(default, deserialize_with = "nn")]
+    pub z: f64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Zone {
+    #[serde(default)]
+    pub map: Option<Named>,
+    #[serde(default)]
+    pub position: Option<Pos>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PossibleLocation {
+    #[serde(default)]
+    pub map: Option<Named>,
+    #[serde(default, deserialize_with = "nn")]
+    pub positions: Vec<Option<Pos>>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Attribute {
+    #[serde(default, deserialize_with = "nn")]
+    pub r#type: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default)]
+    pub value: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Vendor {
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub normalized_name: String,
+}
+
+// ---------------------------------------------------------------- предмети / ціни
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ItemPrice {
+    #[serde(default, deserialize_with = "nn")]
+    pub vendor: Vendor,
+    #[serde(rename = "priceRUB", default)]
+    pub price_rub: Option<i64>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Item {
+    pub id: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub short_name: String,
+    #[serde(default)]
+    pub avg24h_price: Option<i64>,
+    #[serde(default)]
+    pub low24h_price: Option<i64>,
+    #[serde(default)]
+    pub last_low_price: Option<i64>,
+    #[serde(default)]
+    pub change_last48h_percent: Option<f64>,
+    #[serde(default, deserialize_with = "nn")]
+    pub base_price: i64,
+    #[serde(default, deserialize_with = "nn")]
+    pub width: i64,
+    #[serde(default, deserialize_with = "nn")]
+    pub height: i64,
+    #[serde(default)]
+    pub wiki_link: Option<String>,
+    #[serde(default)]
+    pub link: Option<String>,
+    #[serde(default)]
+    pub icon_link: Option<String>,
+    #[serde(default, deserialize_with = "nn")]
+    pub types: Vec<String>,
+    #[serde(default, deserialize_with = "nn")]
+    pub sell_for: Vec<ItemPrice>,
+    #[serde(default, deserialize_with = "nn")]
+    pub buy_for: Vec<ItemPrice>,
+}
+
+pub const ROUBLES_ID: &str = "5449016a4bdc2d6f028b456f";
+
+impl Item {
+    /// Ціна на барахолці (середня за 24 год, або остання найнижча).
+    pub fn flea(&self) -> Option<i64> {
+        self.avg24h_price
+            .filter(|v| *v > 0)
+            .or(self.last_low_price.filter(|v| *v > 0))
+    }
+
+    /// Найвигідніший торговець для продажу (без барахолки).
+    pub fn best_trader(&self) -> Option<&ItemPrice> {
+        self.sell_for
+            .iter()
+            .filter(|p| p.vendor.normalized_name != "flea-market")
+            .max_by_key(|p| p.price_rub.unwrap_or(0))
+    }
+
+    pub fn slots(&self) -> i64 {
+        self.width.max(1) * self.height.max(1)
+    }
+
+    /// Найкраща ціна продажу (барахолка або торговець).
+    pub fn best_value(&self) -> i64 {
+        let trader = self.best_trader().and_then(|p| p.price_rub).unwrap_or(0);
+        self.flea().unwrap_or(0).max(trader)
+    }
+
+    pub fn per_slot(&self) -> i64 {
+        self.best_value() / self.slots()
+    }
+
+    /// Приблизна вартість купівлі однієї штуки (для підрахунку витрат на схованку).
+    pub fn buy_cost(&self) -> Option<i64> {
+        if self.id == ROUBLES_ID {
+            return Some(1);
+        }
+        self.buy_for
+            .iter()
+            .filter_map(|p| p.price_rub)
+            .filter(|v| *v > 0)
+            .min()
+            .or(self.flea())
+    }
+}
+
+// ---------------------------------------------------------------- квести
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Objective {
+    #[serde(default, deserialize_with = "nn")]
+    pub r#type: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub description: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub optional: bool,
+    #[serde(default, deserialize_with = "nn")]
+    pub maps: Vec<Named>,
+    // Поля з конкретних типів цілей (можуть бути відсутні).
+    #[serde(default, deserialize_with = "nn")]
+    pub items: Vec<Option<ItemRef>>,
+    #[serde(default, deserialize_with = "nn")]
+    pub count: i64,
+    #[serde(default, deserialize_with = "nn")]
+    pub found_in_raid: bool,
+    #[serde(default)]
+    pub marker_item: Option<ItemRef>,
+    #[serde(default)]
+    pub quest_item: Option<ItemRef>,
+    #[serde(default, deserialize_with = "nn")]
+    pub use_any: Vec<Option<ItemRef>>,
+    #[serde(default, deserialize_with = "nn")]
+    pub zones: Vec<Option<Zone>>,
+    #[serde(default, deserialize_with = "nn")]
+    pub possible_locations: Vec<Option<PossibleLocation>>,
+    /// Варіанти ключів: кожен внутрішній список — взаємозамінні ключі.
+    #[serde(default, deserialize_with = "nn")]
+    pub required_keys: Vec<Option<Vec<Option<ItemRef>>>>,
+}
+
+impl Objective {
+    pub fn items(&self) -> impl Iterator<Item = &ItemRef> {
+        self.items.iter().flatten()
+    }
+
+    pub fn key_options(&self) -> impl Iterator<Item = Vec<&ItemRef>> {
+        self.required_keys
+            .iter()
+            .flatten()
+            .map(|alts| alts.iter().flatten().collect::<Vec<_>>())
+            .filter(|v| !v.is_empty())
+    }
+
+    pub fn on_map(&self, map_id: &str) -> bool {
+        self.maps.iter().any(|m| m.id == map_id)
+    }
+
+    /// Точки на мапі (зони та можливі місця предметів).
+    pub fn points_on(&self, map_id: &str) -> Vec<Pos> {
+        let mut out = Vec::new();
+        for z in self.zones.iter().flatten() {
+            if z.map.as_ref().is_some_and(|m| m.id == map_id)
+                && let Some(p) = z.position
+            {
+                out.push(p);
+            }
+        }
+        for l in self.possible_locations.iter().flatten() {
+            if l.map.as_ref().is_some_and(|m| m.id == map_id) {
+                out.extend(l.positions.iter().flatten().copied());
+            }
+        }
+        out
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskRequirement {
+    #[serde(default, deserialize_with = "nn")]
+    pub task: Named,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CountedItem {
+    #[serde(default, deserialize_with = "nn")]
+    pub count: f64,
+    #[serde(default, deserialize_with = "nn")]
+    pub item: ItemRef,
+    #[serde(default, deserialize_with = "nn")]
+    pub attributes: Vec<Option<Attribute>>,
+}
+
+impl CountedItem {
+    /// Чи потрібен предмет «знайденим у рейді».
+    pub fn found_in_raid(&self) -> bool {
+        self.attributes.iter().flatten().any(|a| {
+            let key = format!("{} {}", a.r#type, a.name).to_lowercase();
+            (key.contains("foundinraid") || key.contains("found_in_raid") || key.contains("found in raid"))
+                && a.value.as_deref().is_none_or(|v| v != "false")
+        })
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rewards {
+    #[serde(default, deserialize_with = "nn")]
+    pub items: Vec<CountedItem>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Task {
+    pub id: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub min_player_level: i64,
+    #[serde(default, deserialize_with = "nn")]
+    pub experience: i64,
+    #[serde(default, deserialize_with = "nn")]
+    pub kappa_required: bool,
+    #[serde(default, deserialize_with = "nn")]
+    pub lightkeeper_required: bool,
+    #[serde(default)]
+    pub wiki_link: Option<String>,
+    #[serde(default, deserialize_with = "nn")]
+    pub trader: Named,
+    #[serde(default)]
+    pub map: Option<Named>,
+    #[serde(default, deserialize_with = "nn")]
+    pub task_requirements: Vec<TaskRequirement>,
+    #[serde(default, deserialize_with = "nn")]
+    pub objectives: Vec<Objective>,
+    #[serde(default, deserialize_with = "nn")]
+    pub finish_rewards: Rewards,
+}
+
+// ---------------------------------------------------------------- схованка
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StationLevelReq {
+    #[serde(default, deserialize_with = "nn")]
+    pub level: i64,
+    #[serde(default, deserialize_with = "nn")]
+    pub station: Named,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TraderReq {
+    #[serde(default, deserialize_with = "nn")]
+    pub level: i64,
+    #[serde(default, deserialize_with = "nn")]
+    pub trader: Named,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillReq {
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub level: i64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StationLevel {
+    #[serde(default, deserialize_with = "nn")]
+    pub level: i64,
+    #[serde(default, deserialize_with = "nn")]
+    pub construction_time: i64,
+    #[serde(default, deserialize_with = "nn")]
+    pub description: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub item_requirements: Vec<CountedItem>,
+    #[serde(default, deserialize_with = "nn")]
+    pub station_level_requirements: Vec<StationLevelReq>,
+    #[serde(default, deserialize_with = "nn")]
+    pub trader_requirements: Vec<TraderReq>,
+    #[serde(default, deserialize_with = "nn")]
+    pub skill_requirements: Vec<SkillReq>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Station {
+    pub id: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub levels: Vec<StationLevel>,
+}
+
+impl Station {
+    pub fn max_level(&self) -> i64 {
+        self.levels.iter().map(|l| l.level).max().unwrap_or(0)
+    }
+}
+
+// ---------------------------------------------------------------- мапи
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpawnLocation {
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub chance: f64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BossSpawn {
+    #[serde(default, deserialize_with = "nn")]
+    pub boss: Named,
+    #[serde(default, deserialize_with = "nn")]
+    pub spawn_chance: f64,
+    #[serde(default, deserialize_with = "nn")]
+    pub spawn_locations: Vec<SpawnLocation>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Extract {
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub faction: String,
+    #[serde(default)]
+    pub position: Option<Pos>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Transit {
+    #[serde(default, deserialize_with = "nn")]
+    pub description: String,
+    #[serde(default)]
+    pub position: Option<Pos>,
+}
+
+/// Звіт спільноти про те, на якій мапі бачили Goons (Knight, Big Pipe, Birdeye).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoonReport {
+    #[serde(default)]
+    pub map: Option<Named>,
+    #[serde(default, deserialize_with = "nn")]
+    pub timestamp: String,
+}
+
+impl GoonReport {
+    /// Unix-час у секундах (API віддає мілісекунди рядком).
+    pub fn unix_secs(&self) -> Option<u64> {
+        let v: u64 = self.timestamp.trim().parse().ok()?;
+        Some(if v > 10_000_000_000 { v / 1000 } else { v })
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MapInfo {
+    pub id: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub normalized_name: String,
+    /// Внутрішня назва локації в грі (як у логах, напр. `RezervBase`).
+    #[serde(default, deserialize_with = "nn")]
+    pub name_id: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub description: String,
+    #[serde(default)]
+    pub wiki: Option<String>,
+    #[serde(default, deserialize_with = "nn")]
+    pub players: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub raid_duration: i64,
+    #[serde(default, deserialize_with = "nn")]
+    pub enemies: Vec<String>,
+    #[serde(default, deserialize_with = "nn")]
+    pub bosses: Vec<BossSpawn>,
+    #[serde(default, deserialize_with = "nn")]
+    pub extracts: Vec<Extract>,
+    #[serde(default, deserialize_with = "nn")]
+    pub transits: Vec<Transit>,
+}
+
+// ---------------------------------------------------------------- запити
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Items,
+    Tasks,
+    Hideout,
+    Maps,
+    Goons,
+}
+
+const IREF: &str = "{ id name shortName iconLink }";
+const POS: &str = "{ x y z }";
+
+impl Kind {
+    pub fn key(self) -> &'static str {
+        match self {
+            Kind::Items => "items",
+            Kind::Tasks => "tasks",
+            Kind::Hideout => "hideoutStations",
+            Kind::Maps => "maps",
+            Kind::Goons => "goonReports",
+        }
+    }
+
+    /// Варіанти набору полів: від найповнішого до найпростішого (якщо API щось не підтримує).
+    fn field_variants(self) -> Vec<String> {
+        match self {
+            Kind::Items => vec![
+                "{ id name shortName avg24hPrice low24hPrice lastLowPrice changeLast48hPercent \
+                 basePrice width height wikiLink link iconLink types \
+                 sellFor { priceRUB vendor { name normalizedName } } \
+                 buyFor { priceRUB vendor { name normalizedName } } }"
+                    .into(),
+            ],
+            Kind::Tasks => {
+                let geo = format!("zones {{ map {{ id }} position {POS} }} requiredKeys {IREF}");
+                let detailed = format!(
+                    "{{ id name minPlayerLevel experience kappaRequired lightkeeperRequired wikiLink \
+                     trader {{ id name }} map {{ id name }} \
+                     taskRequirements {{ task {{ id name }} }} \
+                     objectives {{ type description optional maps {{ id name }} \
+                       ... on TaskObjectiveBasic {{ {geo} }} \
+                       ... on TaskObjectiveItem {{ items {IREF} count foundInRaid {geo} }} \
+                       ... on TaskObjectiveMark {{ markerItem {IREF} {geo} }} \
+                       ... on TaskObjectiveQuestItem {{ questItem {IREF} count {geo} \
+                             possibleLocations {{ map {{ id }} positions {POS} }} }} \
+                       ... on TaskObjectiveShoot {{ count {geo} }} \
+                       ... on TaskObjectiveUseItem {{ useAny {IREF} count {geo} }} }} \
+                     finishRewards {{ items {{ count item {IREF} }} }} }}"
+                );
+                let basic = "{ id name minPlayerLevel experience kappaRequired lightkeeperRequired wikiLink \
+                     trader { id name } map { id name } \
+                     taskRequirements { task { id name } } \
+                     objectives { type description optional maps { id name } } \
+                     finishRewards { items { count item { id name } } } }"
+                    .to_string();
+                vec![detailed, basic]
+            }
+            Kind::Hideout => vec![
+                format!(
+                    "{{ id name levels {{ level constructionTime description \
+                     itemRequirements {{ count item {IREF} attributes {{ type name value }} }} \
+                     stationLevelRequirements {{ level station {{ id name }} }} \
+                     traderRequirements {{ level trader {{ id name }} }} \
+                     skillRequirements {{ name level }} }} }}"
+                ),
+                "{ id name levels { level constructionTime description \
+                 itemRequirements { count item { id name } } \
+                 stationLevelRequirements { level station { id name } } \
+                 traderRequirements { level trader { id name } } \
+                 skillRequirements { name level } } }"
+                    .into(),
+            ],
+            Kind::Maps => vec![
+                format!(
+                    "{{ id name normalizedName nameId description wiki players raidDuration enemies \
+                     bosses {{ boss {{ id name }} spawnChance spawnLocations {{ name chance }} }} \
+                     extracts {{ name faction position {POS} }} \
+                     transits {{ description position {POS} }} }}"
+                ),
+                "{ id name normalizedName description wiki players raidDuration enemies \
+                 bosses { boss { id name } spawnChance spawnLocations { name chance } } \
+                 extracts { name faction } }"
+                    .into(),
+            ],
+            Kind::Goons => vec!["{ map { id name } timestamp }".into()],
+        }
+    }
+}
+
+/// Режим для tarkov.dev: «Сезон» використовує дані PvP.
+pub fn api_mode(game_mode: &str) -> &'static str {
+    if game_mode == "pve" { "pve" } else { "regular" }
+}
+
+fn client() -> Result<reqwest::blocking::Client, String> {
+    reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(90))
+        .user_agent(concat!("eft-helper/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+/// Завантажує дані одного типу. `lang` — en/ru/…, `mode` — regular (PvP) або pve.
+pub fn fetch<T: DeserializeOwned>(kind: Kind, lang: &str, mode: &str) -> Result<T, String> {
+    let client = client()?;
+    let key = kind.key();
+    let mut last_err = String::new();
+    for fields in kind.field_variants() {
+        // Деякі запити можуть не підтримувати gameMode — тоді пробуємо без нього.
+        let attempts = [
+            format!("{{ {key}(lang: {lang}, gameMode: {mode}) {fields} }}"),
+            format!("{{ {key}(lang: {lang}) {fields} }}"),
+        ];
+        for q in &attempts {
+            match run(&client, q, key) {
+                Ok(v) => return Ok(v),
+                Err(e) => {
+                    // Сервер недоступний — інші варіанти запиту не допоможуть.
+                    let fatal = e.contains("мережа") || e.contains("unavailable");
+                    last_err = e;
+                    if fatal {
+                        return Err(last_err);
+                    }
+                }
+            }
+        }
+    }
+    Err(last_err)
+}
+
+fn run<T: DeserializeOwned>(
+    client: &reqwest::blocking::Client,
+    query: &str,
+    key: &str,
+) -> Result<T, String> {
+    let resp = client
+        .post(API_URL)
+        .json(&serde_json::json!({ "query": query }))
+        .send()
+        .map_err(|e| format!("мережа: {e}"))?;
+    let status = resp.status();
+    let body: serde_json::Value = resp
+        .json()
+        .map_err(|e| format!("некоректна відповідь (HTTP {status}): {e}"))?;
+
+    if let Some(data) = body.get("data").and_then(|d| d.get(key))
+        && !data.is_null()
+    {
+        return serde_json::from_value(data.clone()).map_err(|e| format!("розбір «{key}»: {e}"));
+    }
+    let errs = body
+        .get("errors")
+        .map(|e| e.to_string())
+        .unwrap_or_else(|| format!("HTTP {status}"));
+    Err(format!("API ({key}): {errs}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_items_with_nulls() {
+        let json = r#"[{"id":"a","name":"Salewa","shortName":"Salewa","avg24hPrice":null,
+            "lastLowPrice":25000,"changeLast48hPercent":-3.5,"basePrice":15000,"width":1,"height":2,
+            "wikiLink":null,"link":"https://tarkov.dev/item/salewa","types":null,
+            "sellFor":[{"priceRUB":9000,"vendor":{"name":"Therapist","normalizedName":"therapist"}},
+                       {"priceRUB":25000,"vendor":{"name":"Flea Market","normalizedName":"flea-market"}}],
+            "buyFor":null}]"#;
+        let items: Vec<Item> = serde_json::from_str(json).unwrap();
+        let it = &items[0];
+        assert_eq!(it.flea(), Some(25000));
+        assert_eq!(it.best_trader().unwrap().vendor.name, "Therapist");
+        assert_eq!(it.per_slot(), 12500);
+        assert!(it.buy_for.is_empty());
+    }
+
+    #[test]
+    fn parses_tasks_hideout_maps() {
+        let t: Vec<Task> = serde_json::from_str(r#"[{"id":"t","name":"Debut","minPlayerLevel":null,
+            "experience":1700,"kappaRequired":true,"lightkeeperRequired":null,"wikiLink":null,
+            "trader":{"id":"p","name":"Prapor"},"map":null,"taskRequirements":[],
+            "objectives":[{"type":"shoot","description":"Kill Scavs","optional":false,"maps":[{"id":"c","name":"Customs"}]}],
+            "finishRewards":{"items":[{"count":15000,"item":{"id":"r","name":"Roubles"}}]}}]"#).unwrap();
+        assert_eq!(t[0].objectives[0].maps[0].name, "Customs");
+        let s: Vec<Station> = serde_json::from_str(r#"[{"id":"s","name":"Medstation","levels":[{"level":1,
+            "constructionTime":3600,"description":null,"itemRequirements":[{"count":2,"item":{"id":"x","name":"Bandage"}}],
+            "stationLevelRequirements":null,"traderRequirements":[{"level":1,"trader":{"id":"t","name":"Therapist"}}],
+            "skillRequirements":[]}]}]"#).unwrap();
+        assert_eq!(s[0].max_level(), 1);
+        let m: Vec<MapInfo> = serde_json::from_str(r#"[{"id":"m","name":"Customs","normalizedName":"customs",
+            "description":"x","wiki":null,"players":"8-12","raidDuration":40,"enemies":["Reshala"],
+            "bosses":[{"boss":{"id":"b","name":"Reshala"},"spawnChance":0.38,"spawnLocations":[{"name":"Dorms","chance":0.5}]}],
+            "extracts":[{"name":"ZB-1011","faction":"pmc"}]}]"#).unwrap();
+        assert_eq!(m[0].bosses[0].boss.name, "Reshala");
+    }
+}
