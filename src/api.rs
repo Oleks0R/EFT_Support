@@ -574,7 +574,20 @@ fn client() -> Result<reqwest::blocking::Client, String> {
 }
 
 /// Завантажує дані одного типу. `lang` — en/ru/…, `mode` — regular (PvP) або pve.
+/// Якщо GraphQL-сервер не відповідає, бере ті самі дані зі знімків json.tarkov.dev.
 pub fn fetch<T: DeserializeOwned>(kind: Kind, lang: &str, mode: &str) -> Result<T, String> {
+    match fetch_graphql(kind, lang, mode) {
+        Ok(v) => Ok(v),
+        Err(e) => {
+            let fallback = crate::snapshot::fetch(kind, lang, mode).and_then(|v| {
+                serde_json::from_value(v).map_err(|e| format!("розбір «{}»: {e}", kind.key()))
+            });
+            fallback.map_err(|e2| format!("{e}\nзапасне джерело json.tarkov.dev: {e2}"))
+        }
+    }
+}
+
+fn fetch_graphql<T: DeserializeOwned>(kind: Kind, lang: &str, mode: &str) -> Result<T, String> {
     let client = client()?;
     let key = kind.key();
     let mut last_err = String::new();

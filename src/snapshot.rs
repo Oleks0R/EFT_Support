@@ -1,0 +1,464 @@
+//! Запасне джерело даних: статичні знімки https://json.tarkov.dev.
+//!
+//! Коли GraphQL-сервер tarkov.dev лежить («GraphQL server unavailable»), його
+//! сирі дані все одно лежать тут, оновлюються кожні кілька хвилин і саме з них
+//! сервер будує відповіді. Записи посилаються одне на одного за id, а назви
+//! винесено в окремі файли перекладів (`items_en`, `tasks_ru`…). Цей модуль
+//! збирає з них JSON такої ж форми, як відповідь GraphQL, тож решта програми
+//! не помічає різниці.
+
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{Duration, Instant};
+
+use crate::api::Kind;
+
+const BASE: &str = "https://json.tarkov.dev";
+/// Скільки тримати завантажене в пам'яті: щоб три паралельні запити
+/// (ціни, квести, схованка) не тягнули 17 МБ предметів тричі.
+const TTL: Duration = Duration::from_secs(300);
+
+// ---------------------------------------------------------------- завантаження
+
+fn client() -> Result<reqwest::blocking::Client, String> {
+    reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(120))
+        .user_agent(concat!("eft-helper/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+fn download<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, String> {
+    let url = format!("{BASE}/{path}");
+    let resp = client()?
+        .get(&url)
+        .send()
+        .map_err(|e| format!("мережа ({path}): {e}"))?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(format!("{path}: HTTP {status}"));
+    }
+    let bytes = resp.bytes().map_err(|e| format!("{path}: {e}"))?;
+    serde_json::from_slice(&bytes).map_err(|e| format!("розбір {path}: {e}"))
+}
+
+type Slot = Arc<Mutex<Option<(Instant, Arc<dyn std::any::Any + Send + Sync>)>>>;
+static CACHE: LazyLock<Mutex<HashMap<String, Slot>>> = LazyLock::new(Default::default);
+
+/// Завантажити файл один раз на `TTL`; паралельні виклики чекають на перший.
+fn cached<T: Send + Sync + 'static>(key: &str, load: impl FnOnce() -> Result<T, String>) -> Result<Arc<T>, String> {
+    let slot = CACHE.lock().unwrap().entry(key.to_string()).or_default().clone();
+    let mut guard = slot.lock().unwrap();
+    if let Some((at, v)) = guard.as_ref()
+        && at.elapsed() < TTL
+        && let Ok(v) = v.clone().downcast::<T>()
+    {
+        return Ok(v);
+    }
+    let v = Arc::new(load()?);
+    *guard = Some((Instant::now(), v.clone()));
+    Ok(v)
+}
+
+fn file(mode: &str, name: &str) -> Result<Arc<Value>, String> {
+    cached(&format!("{mode}/{name}"), || download::<Value>(&format!("{mode}/{name}")))
+}
+
+/// Переклади: ключ → текст. Для не-англійської мови недостатні ключі беруться з англійської.
+struct Tr(HashMap<String, String>);
+
+impl Tr {
+    fn t(&self, key: &str) -> String {
+        self.0.get(key).cloned().unwrap_or_else(|| key.to_string())
+    }
+    fn tv(&self, v: &Value) -> String {
+        v.as_str().map(|s| self.t(s)).unwrap_or_default()
+    }
+}
+
+fn tr(mode: &str, base: &str, lang: &str) -> Result<Arc<Tr>, String> {
+    cached(&format!("{mode}/{base}_{lang}#tr"), || {
+        let read = |l: &str| -> Result<HashMap<String, String>, String> {
+            let v = file(mode, &format!("{base}_{l}"))?;
+            Ok(v.get("data")
+                .and_then(Value::as_object)
+                .map(|m| {
+                    m.iter()
+                        .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
+                        .collect()
+                })
+                .unwrap_or_default())
+        };
+        let mut out = read("en")?;
+        if lang != "en"
+            && let Ok(local) = read(lang)
+        {
+            out.extend(local);
+        }
+        Ok(Tr(out))
+    })
+}
+
+// ---------------------------------------------------------------- предмети
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct RawPrice {
+    trader: String,
+    #[serde(rename = "priceRUB")]
+    price_rub: Option<i64>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct RawItem {
+    id: String,
+    name: String,
+    short_name: String,
+    avg24h_price: Option<i64>,
+    low24h_price: Option<i64>,
+    last_low_price: Option<i64>,
+    change_last48h_percent: Option<f64>,
+    base_price: Option<i64>,
+    width: Option<i64>,
+    height: Option<i64>,
+    wiki_link: Option<String>,
+    link: Option<String>,
+    icon_link: Option<String>,
+    types: Vec<String>,
+    buy_from_trader: Vec<RawPrice>,
+    sell_to_trader: Vec<RawPrice>,
+}
+
+#[derive(Deserialize)]
+struct RawItemsFile {
+    data: RawItemsData,
+}
+#[derive(Deserialize)]
+struct RawItemsData {
+    items: HashMap<String, RawItem>,
+}
+
+fn raw_items(mode: &str) -> Result<Arc<HashMap<String, RawItem>>, String> {
+    // 17 МБ: розбираємо одразу в компактні структури, а не в serde_json::Value.
+    cached(&format!("{mode}/items#raw"), || {
+        download::<RawItemsFile>(&format!("{mode}/items")).map(|f| f.data.items)
+    })
+}
+
+/// Усе, що потрібно, щоб перетворити id на назви.
+struct Ctx {
+    items: Arc<HashMap<String, RawItem>>,
+    items_tr: Arc<Tr>,
+    traders: Arc<Value>,
+    traders_tr: Arc<Tr>,
+}
+
+impl Ctx {
+    fn load(mode: &str, lang: &str) -> Result<Self, String> {
+        Ok(Self {
+            items: raw_items(mode)?,
+            items_tr: tr(mode, "items", lang)?,
+            traders: file(mode, "traders")?,
+            traders_tr: tr(mode, "traders", lang)?,
+        })
+    }
+
+    fn item_ref(&self, id: &Value, quest_items: Option<&Value>, quest_tr: Option<&Tr>) -> Value {
+        let Some(id) = id.as_str() else { return Value::Null };
+        if let Some(it) = self.items.get(id) {
+            return json!({
+                "id": id,
+                "name": self.items_tr.t(&it.name),
+                "shortName": self.items_tr.t(&it.short_name),
+                "iconLink": it.icon_link,
+            });
+        }
+        if let (Some(q), Some(t)) = (quest_items.and_then(|q| q.get(id)), quest_tr) {
+            return json!({
+                "id": id,
+                "name": t.tv(&q["name"]),
+                "shortName": t.tv(&q["shortName"]),
+                "iconLink": q.get("iconLink"),
+            });
+        }
+        json!({ "id": id, "name": id, "shortName": "" })
+    }
+
+    fn trader(&self, id: &str) -> Value {
+        let t = &self.traders["data"][id];
+        json!({ "id": id, "name": self.traders_tr.tv(&t["name"]) })
+    }
+
+    fn vendor(&self, id: &str) -> Value {
+        let t = &self.traders["data"][id];
+        json!({ "name": self.traders_tr.tv(&t["name"]), "normalizedName": t["normalizedName"] })
+    }
+}
+
+fn items(mode: &str, lang: &str) -> Result<Value, String> {
+    let c = Ctx::load(mode, lang)?;
+    let flea_name = match c.items_tr.t("FleaMarket") {
+        s if s == "FleaMarket" => "Flea Market".to_string(),
+        s => s,
+    };
+    let flea = json!({ "name": flea_name, "normalizedName": "flea-market" });
+    let price = |p: &RawPrice| json!({ "priceRUB": p.price_rub, "vendor": c.vendor(&p.trader) });
+    let out: Vec<Value> = c
+        .items
+        .values()
+        .map(|it| {
+            let on_flea = !it.types.iter().any(|t| t == "noFlea");
+            let mut sell: Vec<Value> = it.sell_to_trader.iter().map(price).collect();
+            let mut buy: Vec<Value> = it.buy_from_trader.iter().map(price).collect();
+            if on_flea && let Some(p) = it.avg24h_price.filter(|v| *v > 0) {
+                sell.push(json!({ "priceRUB": p, "vendor": flea }));
+            }
+            if on_flea && let Some(p) = it.last_low_price.filter(|v| *v > 0) {
+                buy.push(json!({ "priceRUB": p, "vendor": flea }));
+            }
+            json!({
+                "id": it.id,
+                "name": c.items_tr.t(&it.name),
+                "shortName": c.items_tr.t(&it.short_name),
+                "avg24hPrice": it.avg24h_price,
+                "low24hPrice": it.low24h_price,
+                "lastLowPrice": it.last_low_price,
+                "changeLast48hPercent": it.change_last48h_percent,
+                "basePrice": it.base_price,
+                "width": it.width,
+                "height": it.height,
+                "wikiLink": it.wiki_link,
+                "link": it.link,
+                "iconLink": it.icon_link,
+                "types": it.types,
+                "sellFor": sell,
+                "buyFor": buy,
+            })
+        })
+        .collect();
+    Ok(Value::Array(out))
+}
+
+// ---------------------------------------------------------------- квести
+
+fn arr(v: &Value) -> &[Value] {
+    v.as_array().map(Vec::as_slice).unwrap_or(&[])
+}
+
+fn named_map(maps: &Value, maps_tr: &Tr, id: &Value) -> Value {
+    match id.as_str() {
+        Some(id) => json!({ "id": id, "name": maps_tr.tv(&maps["data"]["maps"][id]["name"]) }),
+        None => Value::Null,
+    }
+}
+
+fn tasks(mode: &str, lang: &str) -> Result<Value, String> {
+    let c = Ctx::load(mode, lang)?;
+    let raw = file(mode, "tasks")?;
+    let ttr = tr(mode, "tasks", lang)?;
+    let maps = file(mode, "maps")?;
+    let mtr = tr(mode, "maps", lang)?;
+    let all = &raw["data"]["tasks"];
+    let quest_items = &raw["data"]["questItems"];
+    let iref = |v: &Value| c.item_ref(v, Some(quest_items), Some(&ttr));
+    let mapn = |v: &Value| named_map(&maps, &mtr, v);
+    let pos_list = |v: &Value| Value::Array(arr(v).to_vec());
+
+    let objective = |o: &Value| {
+        let mut items: Vec<Value> = arr(&o["items"]).iter().map(iref).collect();
+        if items.is_empty() && o["item"].is_string() {
+            items.push(iref(&o["item"])); // buildWeapon
+        }
+        json!({
+            "type": o["type"],
+            "description": ttr.tv(&o["description"]),
+            "optional": o["optional"],
+            "maps": arr(&o["maps"]).iter().map(mapn).collect::<Vec<_>>(),
+            "items": items,
+            "count": o["count"],
+            "foundInRaid": o["foundInRaid"],
+            "markerItem": iref(&o["markerItem"]),
+            "questItem": iref(&o["questItem"]),
+            "useAny": arr(&o["useAny"]).iter().map(iref).collect::<Vec<_>>(),
+            "zones": arr(&o["zones"]).iter().map(|z| json!({
+                "map": { "id": z["map"] },
+                "position": z["position"],
+            })).collect::<Vec<_>>(),
+            "possibleLocations": arr(&o["possibleLocations"]).iter().map(|l| json!({
+                "map": { "id": l["map"] },
+                "positions": pos_list(&l["positions"]),
+            })).collect::<Vec<_>>(),
+            "requiredKeys": arr(&o["requiredKeys"]).iter().map(|alts| {
+                arr(alts).iter().map(iref).collect::<Vec<_>>()
+            }).collect::<Vec<_>>(),
+        })
+    };
+
+    let out: Vec<Value> = all
+        .as_object()
+        .map(|m| m.values().collect::<Vec<_>>())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|t| {
+            json!({
+                "id": t["id"],
+                "name": ttr.tv(&t["name"]),
+                "minPlayerLevel": t["minPlayerLevel"],
+                "experience": t["experience"],
+                "kappaRequired": t["kappaRequired"],
+                "lightkeeperRequired": t["lightkeeperRequired"],
+                "wikiLink": t["wikiLink"],
+                "trader": t["trader"].as_str().map(|id| c.trader(id)),
+                "map": mapn(&t["map"]),
+                "taskRequirements": arr(&t["taskRequirements"]).iter().map(|r| {
+                    let id = r["task"].as_str().unwrap_or_default();
+                    json!({ "task": { "id": id, "name": ttr.tv(&all[id]["name"]) } })
+                }).collect::<Vec<_>>(),
+                "objectives": arr(&t["objectives"]).iter().map(objective).collect::<Vec<_>>(),
+                "finishRewards": {
+                    "items": arr(&t["finishRewards"]["items"]).iter().map(|r| json!({
+                        "count": r["count"],
+                        "item": iref(&r["item"]),
+                    })).collect::<Vec<_>>(),
+                },
+            })
+        })
+        .collect();
+    Ok(Value::Array(out))
+}
+
+// ---------------------------------------------------------------- схованка
+
+fn hideout(mode: &str, lang: &str) -> Result<Value, String> {
+    let c = Ctx::load(mode, lang)?;
+    let raw = file(mode, "hideout")?;
+    let htr = tr(mode, "hideout", lang)?;
+    let stations = raw["data"].as_object().cloned().unwrap_or_default();
+    let station_name = |id: &str| htr.tv(&stations.get(id).map(|s| s["name"].clone()).unwrap_or_default());
+
+    let out: Vec<Value> = stations
+        .values()
+        .map(|s| {
+            let levels: Vec<Value> = arr(&s["levels"])
+                .iter()
+                .map(|l| {
+                    json!({
+                        "level": l["level"],
+                        "constructionTime": l["constructionTime"],
+                        "description": htr.tv(&l["description"]),
+                        "itemRequirements": arr(&l["itemRequirements"]).iter().map(|r| {
+                            let fir = r["attributes"]["foundInRaid"].as_bool().unwrap_or(false);
+                            json!({
+                                "count": r["count"],
+                                "item": c.item_ref(&r["item"], None, None),
+                                "attributes": if fir {
+                                    json!([{ "type": "foundInRaid", "name": "foundInRaid", "value": "true" }])
+                                } else {
+                                    json!([])
+                                },
+                            })
+                        }).collect::<Vec<_>>(),
+                        "stationLevelRequirements": arr(&l["stationLevelRequirements"]).iter().map(|r| {
+                            let id = r["station"].as_str().unwrap_or_default();
+                            json!({ "level": r["level"], "station": { "id": id, "name": station_name(id) } })
+                        }).collect::<Vec<_>>(),
+                        "traderRequirements": arr(&l["traderRequirements"]).iter()
+                            .filter(|r| r["requirementType"].as_str().is_none_or(|t| t == "level"))
+                            .map(|r| json!({
+                                "level": r["value"],
+                                "trader": c.trader(r["trader"].as_str().unwrap_or_default()),
+                            })).collect::<Vec<_>>(),
+                        "skillRequirements": arr(&l["skillRequirements"]).iter().map(|r| json!({
+                            "name": htr.tv(&r["skill"]),
+                            "level": r["level"],
+                        })).collect::<Vec<_>>(),
+                    })
+                })
+                .collect();
+            json!({ "id": s["id"], "name": htr.tv(&s["name"]), "levels": levels })
+        })
+        .collect();
+    Ok(Value::Array(out))
+}
+
+// ---------------------------------------------------------------- мапи
+
+fn maps(mode: &str, lang: &str) -> Result<Value, String> {
+    let raw = file(mode, "maps")?;
+    let mtr = tr(mode, "maps", lang)?;
+    let out: Vec<Value> = raw["data"]["maps"]
+        .as_object()
+        .map(|m| m.values().collect::<Vec<_>>())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|m| {
+            json!({
+                "id": m["id"],
+                "name": mtr.tv(&m["name"]),
+                "normalizedName": m["normalizedName"],
+                "nameId": m["nameId"],
+                "description": mtr.tv(&m["description"]),
+                "wiki": m["wiki"],
+                "players": m["players"],
+                "raidDuration": m["raidDuration"],
+                "enemies": arr(&m["enemies"]).iter().map(|e| mtr.tv(e)).collect::<Vec<_>>(),
+                "bosses": arr(&m["bosses"]).iter().map(|b| json!({
+                    "boss": { "id": b["mob"], "name": mtr.tv(&b["mob"]) },
+                    "spawnChance": b["spawnChance"],
+                    "spawnLocations": arr(&b["spawnLocations"]).iter().map(|l| json!({
+                        "name": mtr.tv(&l["name"]),
+                        "chance": l["chance"],
+                    })).collect::<Vec<_>>(),
+                })).collect::<Vec<_>>(),
+                "extracts": arr(&m["extracts"]).iter().map(|e| json!({
+                    "name": mtr.tv(&e["name"]),
+                    "faction": e["faction"],
+                    "position": e["position"],
+                })).collect::<Vec<_>>(),
+                "transits": arr(&m["transits"]).iter().map(|t| json!({
+                    "description": mtr.tv(&t["description"]),
+                    "position": t["position"],
+                })).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    Ok(Value::Array(out))
+}
+
+fn goons(mode: &str, lang: &str) -> Result<Value, String> {
+    let raw = file(mode, "maps")?;
+    let mtr = tr(mode, "maps", lang)?;
+    let out: Vec<Value> = arr(&raw["data"]["goonReports"])
+        .iter()
+        .map(|g| {
+            // Мапа може бути id-рядком або вже об'єктом.
+            let map = match &g["map"] {
+                Value::String(id) => named_map(&raw, &mtr, &Value::String(id.clone())),
+                other => other.clone(),
+            };
+            let ts = match &g["timestamp"] {
+                Value::Number(n) => Value::String(n.to_string()),
+                other => other.clone(),
+            };
+            let mut o = Map::new();
+            o.insert("map".into(), map);
+            o.insert("timestamp".into(), ts);
+            Value::Object(o)
+        })
+        .collect();
+    Ok(Value::Array(out))
+}
+
+/// Дані одного типу у формі відповіді GraphQL. `mode` — regular або pve.
+pub fn fetch(kind: Kind, lang: &str, mode: &str) -> Result<Value, String> {
+    match kind {
+        Kind::Items => items(mode, lang),
+        Kind::Tasks => tasks(mode, lang),
+        Kind::Hideout => hideout(mode, lang),
+        Kind::Maps => maps(mode, lang),
+        Kind::Goons => goons(mode, lang),
+    }
+}

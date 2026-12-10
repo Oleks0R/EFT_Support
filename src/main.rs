@@ -7,6 +7,7 @@ mod tracker;
 mod gamelog;
 mod images;
 mod mapview;
+mod snapshot;
 mod updater;
 
 use eframe::egui;
@@ -24,6 +25,96 @@ fn check() {
     one::<api::Task>(Kind::Tasks);
     one::<api::Station>(Kind::Hideout);
     one::<api::MapInfo>(Kind::Maps);
+
+    // Зразки вмісту (`--check ru pve`), щоб побачити, що назви й поля на місці.
+    let args: Vec<String> = std::env::args().collect();
+    if !args.iter().any(|a| a == "--samples") {
+        return;
+    }
+    let lang = if args.iter().any(|a| a == "ru") { "ru" } else { "en" };
+    let mode = if args.iter().any(|a| a == "pve") { "pve" } else { "regular" };
+    if let Ok(items) = api::fetch::<Vec<api::Item>>(Kind::Items, lang, mode)
+        && let Some(it) = items.iter().find(|i| i.short_name == "Salewa" || i.id == "544fb45d4bdc2dee738b4568")
+    {
+        println!(
+            "\nпредмет: {} [{}] flea={:?} 48h={:?}% торговець={:?} купити={:?} слотів={} іконка={}",
+            it.name,
+            it.short_name,
+            it.flea(),
+            it.change_last48h_percent,
+            it.best_trader().map(|p| (&p.vendor.name, p.price_rub)),
+            it.buy_cost(),
+            it.slots(),
+            it.icon_link.is_some()
+        );
+    }
+    if let Ok(tasks) = api::fetch::<Vec<api::Task>>(Kind::Tasks, lang, mode) {
+        let with = |f: &dyn Fn(&api::Objective) -> bool| tasks.iter().find(|t| t.objectives.iter().any(f));
+        for t in [
+            with(&|o| o.r#type == "plantItem" && !o.zones.is_empty()),
+            with(&|o| !o.required_keys.is_empty()),
+            with(&|o| o.quest_item.is_some() && !o.possible_locations.is_empty()),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            println!(
+                "\nквест: {} — {} (мапа {:?}), рівень {}, kappa={}, до нього: {:?}",
+                t.name,
+                t.trader.name,
+                t.map.as_ref().map(|m| &m.name),
+                t.min_player_level,
+                t.kappa_required,
+                t.task_requirements.iter().map(|r| &r.task.name).collect::<Vec<_>>()
+            );
+            for o in &t.objectives {
+                println!(
+                    "   [{}] {} | мапи {:?} | предмети {:?} x{} FIR={} | квест-предмет {:?} | ключі {:?} | точок на мапі {}",
+                    o.r#type,
+                    o.description,
+                    o.maps.iter().map(|m| &m.name).collect::<Vec<_>>(),
+                    o.items().map(|i| &i.name).take(3).collect::<Vec<_>>(),
+                    o.count,
+                    o.found_in_raid,
+                    o.quest_item.as_ref().map(|i| &i.name),
+                    o.key_options().map(|k| k.iter().map(|i| i.short_name.clone()).collect::<Vec<_>>()).collect::<Vec<_>>(),
+                    o.maps.first().map_or(0, |m| o.points_on(&m.id).len())
+                );
+            }
+            println!("   нагороди: {:?}", t.finish_rewards.items.iter().map(|r| (&r.item.name, r.count)).collect::<Vec<_>>());
+        }
+    }
+    if let Ok(st) = api::fetch::<Vec<api::Station>>(Kind::Hideout, lang, mode)
+        && let Some(s) = st.iter().find(|s| s.levels.len() > 1)
+        && let Some(l) = s.levels.get(1)
+    {
+        println!(
+            "\nсхованка: {} рів.{} ({} с) «{}»\n   предмети: {:?}\n   модулі: {:?}\n   торговці: {:?}\n   навички: {:?}",
+            s.name,
+            l.level,
+            l.construction_time,
+            l.description,
+            l.item_requirements.iter().map(|r| (&r.item.name, r.count, r.found_in_raid())).collect::<Vec<_>>(),
+            l.station_level_requirements.iter().map(|r| (&r.station.name, r.level)).collect::<Vec<_>>(),
+            l.trader_requirements.iter().map(|r| (&r.trader.name, r.level)).collect::<Vec<_>>(),
+            l.skill_requirements.iter().map(|r| (&r.name, r.level)).collect::<Vec<_>>()
+        );
+    }
+    if let Ok(maps) = api::fetch::<Vec<api::MapInfo>>(Kind::Maps, lang, mode)
+        && let Some(m) = maps.iter().find(|m| m.normalized_name == "customs")
+    {
+        println!(
+            "\nмапа: {} ({}) {} хв, {} гравців\n   вороги: {:?}\n   боси: {:?}\n   виходи: {:?}\n   переходи: {:?}",
+            m.name,
+            m.name_id,
+            m.raid_duration,
+            m.players,
+            m.enemies,
+            m.bosses.iter().map(|b| (&b.boss.name, b.spawn_chance, b.spawn_locations.iter().map(|l| &l.name).collect::<Vec<_>>())).collect::<Vec<_>>(),
+            m.extracts.iter().map(|e| (&e.name, &e.faction, e.position.is_some())).take(6).collect::<Vec<_>>(),
+            m.transits.iter().map(|t| (&t.description, t.position.is_some())).collect::<Vec<_>>()
+        );
+    }
 }
 
 /// `eft_helper --render-map customs out.png` — склеїти тайли й позначити підписи (перевірка проєкції).
