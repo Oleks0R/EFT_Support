@@ -35,13 +35,13 @@ fn download<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, String> {
     let resp = client()?
         .get(&url)
         .send()
-        .map_err(|e| format!("мережа ({path}): {e}"))?;
+        .map_err(|e| tf!("мережа ({}): {}", path, e))?;
     let status = resp.status();
     if !status.is_success() {
         return Err(format!("{path}: HTTP {status}"));
     }
     let bytes = resp.bytes().map_err(|e| format!("{path}: {e}"))?;
-    serde_json::from_slice(&bytes).map_err(|e| format!("розбір {path}: {e}"))
+    serde_json::from_slice(&bytes).map_err(|e| tf!("розбір {}: {}", path, e))
 }
 
 type Slot = Arc<Mutex<Option<(Instant, Arc<dyn std::any::Any + Send + Sync>)>>>;
@@ -450,6 +450,39 @@ fn goons(mode: &str, lang: &str) -> Result<Value, String> {
         })
         .collect();
     Ok(Value::Array(out))
+}
+
+/// Лише назви предметів або квестів мовою `lang` (для пошуку двома мовами).
+pub fn names(kind: Kind, lang: &str) -> Result<Vec<crate::api::NameRow>, String> {
+    use crate::api::NameRow;
+    let mode = "regular";
+    match kind {
+        Kind::Items => {
+            let items = raw_items(mode)?;
+            let t = tr(mode, "items", lang)?;
+            Ok(items
+                .values()
+                .map(|it| NameRow { id: it.id.clone(), name: t.t(&it.name), short_name: t.t(&it.short_name) })
+                .collect())
+        }
+        Kind::Tasks => {
+            let raw = file(mode, "tasks")?;
+            let t = tr(mode, "tasks", lang)?;
+            Ok(raw["data"]["tasks"]
+                .as_object()
+                .map(|m| {
+                    m.values()
+                        .map(|v| NameRow {
+                            id: v["id"].as_str().unwrap_or_default().to_string(),
+                            name: t.tv(&v["name"]),
+                            short_name: String::new(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default())
+        }
+        _ => Ok(Vec::new()),
+    }
 }
 
 /// Дані одного типу у формі відповіді GraphQL. `mode` — regular або pve.

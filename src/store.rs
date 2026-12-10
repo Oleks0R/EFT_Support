@@ -53,7 +53,10 @@ pub struct Cached<T> {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Progress {
+    /// Мова назв з гри (предмети, квести, мапи): en або ru.
     pub lang: String,
+    /// Мова інтерфейсу: uk, en або ru.
+    pub ui_lang: String,
     pub game_mode: String,
     pub completed_tasks: BTreeMap<String, BTreeSet<String>>,
     pub hideout_levels: BTreeMap<String, BTreeMap<String, i64>>,
@@ -81,6 +84,7 @@ impl Default for Progress {
     fn default() -> Self {
         Self {
             lang: "en".into(),
+            ui_lang: "uk".into(),
             game_mode: "regular".into(),
             completed_tasks: BTreeMap::new(),
             hideout_levels: BTreeMap::new(),

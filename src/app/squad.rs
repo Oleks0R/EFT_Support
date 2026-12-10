@@ -7,6 +7,7 @@ use eframe::egui::{self, RichText};
 
 use super::{theme, App, GOLD, GREEN, Msg, Payload, RED, Tab};
 use crate::api::Task;
+use crate::i18n::{fold, tr};
 use crate::tracker::{self, Member, TaskStatus, Team, TokenInfo};
 
 /// Як часто автоматично оновлювати загін, поки відкрита вкладка (API просить ≥ 60 с).
@@ -64,10 +65,10 @@ enum SquadAction {
 
 pub fn status_badge(ui: &mut egui::Ui, st: TaskStatus) {
     match st {
-        TaskStatus::Done => ui.colored_label(GREEN, "✔").on_hover_text("виконано"),
-        TaskStatus::Active => ui.colored_label(GOLD, "●").on_hover_text("прийнято, в процесі"),
-        TaskStatus::Failed => ui.colored_label(RED, "✖").on_hover_text("провалено"),
-        TaskStatus::None => ui.weak("·").on_hover_text("не прийнято"),
+        TaskStatus::Done => ui.colored_label(GREEN, "✔").on_hover_text(tr("виконано")),
+        TaskStatus::Active => ui.colored_label(GOLD, "●").on_hover_text(tr("прийнято, в процесі")),
+        TaskStatus::Failed => ui.colored_label(RED, "✖").on_hover_text(tr("провалено")),
+        TaskStatus::None => ui.weak("·").on_hover_text(tr("не прийнято")),
     };
 }
 
@@ -82,7 +83,7 @@ fn task_maps(task: &Task) -> String {
         }
     }
     if names.is_empty() {
-        "будь-яка".into()
+        tr("будь-яка").into()
     } else {
         names.into_iter().collect::<Vec<_>>().join(", ")
     }
@@ -170,7 +171,7 @@ impl App {
                     _ => "pvp",
                 };
                 if info.game_mode != want {
-                    self.tt.notice = Some(format!(
+                    self.tt.notice = Some(tf!(
                         "Увага: токен для режиму «{}», а в програмі обрано «{}».",
                         info.game_mode, want
                     ));
@@ -182,7 +183,7 @@ impl App {
                 self.tt.busy = false;
                 self.tt.info = None;
                 self.tt.team = None;
-                self.tt.error = Some(format!("Не вдалося підключитися: {e}"));
+                self.tt.error = Some(tf!("Не вдалося підключитися: {}", e));
             }
             TrackerMsg::Team(r) => {
                 self.tt.busy = false;
@@ -191,7 +192,7 @@ impl App {
                         self.tt.team = Some(t);
                         self.tt.error = None;
                     }
-                    Err(e) => self.tt.error = Some(format!("Не вдалося оновити загін: {e}")),
+                    Err(e) => self.tt.error = Some(tf!("Не вдалося оновити загін: {}", e)),
                 }
             }
             TrackerMsg::Mine(r) => {
@@ -214,16 +215,17 @@ impl App {
                         self.progress.replace_done(ids);
                         self.progress.replace_active(active);
                         self.progress.save();
-                        self.tt.notice = Some(format!(
-                            "Прогрес взято з TarkovTracker: виконаних квестів — {n}."
+                        self.tt.notice = Some(tf!(
+                            "Прогрес взято з TarkovTracker: виконаних квестів — {}.",
+                            n
                         ));
                     }
-                    Err(e) => self.tt.error = Some(format!("Не вдалося отримати прогрес: {e}")),
+                    Err(e) => self.tt.error = Some(tf!("Не вдалося отримати прогрес: {}", e)),
                 }
             }
             TrackerMsg::Written(Ok(())) => {}
             TrackerMsg::Written(Err(e)) => {
-                self.tt.error = Some(format!("Позначку не відправлено в TarkovTracker: {e}"));
+                self.tt.error = Some(tf!("Позначку не відправлено в TarkovTracker: {}", e));
             }
         }
     }
@@ -299,14 +301,14 @@ impl App {
     }
 
     fn squad_header(&mut self, ui: &mut egui::Ui, actions: &mut Vec<SquadAction>) {
-        let mode_name = match self.progress.game_mode.as_str() { "pve" => "PvE", "seasonal" => "Сезон", _ => "PvP" };
+        let mode_name = match self.progress.game_mode.as_str() { "pve" => "PvE", "seasonal" => tr("Сезон"), _ => "PvP" };
         let prefix = tracker::expected_prefix(&self.progress.game_mode);
-        ui.label(theme::title(theme::with_icon(theme::I_SQUAD, &format!("Загін · {mode_name}"))));
+        ui.label(theme::title(theme::with_icon(theme::I_SQUAD, &tf!("Загін · {}", mode_name))));
 
         let connected = self.progress.token().is_some();
         if !connected {
             ui.add_space(6.0);
-            ui.label(theme::muted("Загін працює через TarkovTracker: учасники бачать квести один одного й спільні цілі на мапах."));
+            ui.label(theme::muted(tr("Загін працює через TarkovTracker: учасники бачать квести один одного й спільні цілі на мапах.")));
             ui.add_space(8.0);
             let step = |ui: &mut egui::Ui, n: u32, add: &mut dyn FnMut(&mut egui::Ui)| {
                 ui.horizontal(|ui| {
@@ -326,26 +328,27 @@ impl App {
             };
             theme::card(ui, |ui| {
                 ui.set_max_width(720.0);
-                ui.label(theme::subtitle("Як під'єднатися"));
+                ui.label(theme::subtitle(tr("Як під'єднатися")));
                 ui.add_space(8.0);
                 step(ui, 1, &mut |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label("Увійдіть на");
+                        ui.label(tr("Увійдіть на"));
                         ui.hyperlink_to("tarkovtracker.org", tracker::SITE);
-                        ui.label(theme::muted("(через Discord, Twitch або Google)"));
+                        ui.label(theme::muted(tr("(через Discord, Twitch або Google)")));
                     });
                 });
                 step(ui, 2, &mut |ui| {
-                    ui.label("У розділі Team створіть команду або вступіть у команду друга за його запрошенням.");
+                    ui.label(tr("У розділі Team створіть команду або вступіть у команду друга за його запрошенням."));
                 });
                 step(ui, 3, &mut |ui| {
-                    ui.label(format!("У налаштуваннях акаунта створіть API-токен для режиму {mode_name}."));
-                    ui.label(theme::small(format!(
-                        "Він починається з {prefix}. Увімкніть дозволи: читання прогресу, прогрес команди, за бажанням — запис."
+                    ui.label(tf!("У налаштуваннях акаунта створіть API-токен для режиму {}.", mode_name));
+                    ui.label(theme::small(tf!(
+                        "Він починається з {}. Увімкніть дозволи: читання прогресу, прогрес команди, за бажанням — запис.",
+                        prefix
                     )));
                 });
                 step(ui, 4, &mut |ui| {
-                    ui.label("Вставте токен сюди. Кожен учасник загону робить те саме у своїй програмі.");
+                    ui.label(tr("Вставте токен сюди. Кожен учасник загону робить те саме у своїй програмі."));
                 });
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
@@ -361,13 +364,13 @@ impl App {
                                     egui::TextEdit::singleline(&mut self.tt.token_input)
                                         .password(true)
                                         .frame(egui::Frame::NONE)
-                                        .hint_text(format!("API-токен {prefix}…"))
+                                        .hint_text(tf!("API-токен {}…", prefix))
                                         .desired_width(380.0),
                                 );
                             });
                         });
                     let ok = !self.tt.token_input.trim().is_empty() && !self.tt.busy;
-                    if ui.add_enabled(ok, theme::primary("Підключити")).clicked() {
+                    if ui.add_enabled(ok, theme::primary(tr("Підключити"))).clicked() {
                         actions.push(SquadAction::Connect(self.tt.token_input.clone()));
                     }
                 });
@@ -376,7 +379,7 @@ impl App {
                     ui.label(
                         RichText::new(theme::with_icon(
                             theme::I_WARN,
-                            &format!("Токен для режиму {mode_name} має починатися з {prefix}. Режим перемикається вгорі справа."),
+                            &tf!("Токен для режиму {} має починатися з {}. Режим перемикається вгорі справа.", mode_name, prefix),
                         ))
                         .color(GOLD),
                     );
@@ -384,45 +387,45 @@ impl App {
                 ui.add_space(4.0);
                 ui.label(theme::small(theme::with_icon(
                     theme::I_INFO,
-                    "Токен зберігається лише на цьому комп'ютері. Нікому його не показуйте.",
+                    tr("Токен зберігається лише на цьому комп'ютері. Нікому його не показуйте."),
                 )));
             });
         }
         ui.horizontal_wrapped(|ui| {
             if self.tt.busy {
                 ui.spinner();
-                ui.label("Зв'язок з TarkovTracker…");
+                ui.label(tr("Зв'язок з TarkovTracker…"));
             }
             if let Some(info) = &self.tt.info {
-                let perms: Vec<&str> = [("GP", "мій прогрес"), ("TP", "загін"), ("WP", "запис")]
+                let perms: Vec<&str> = [("GP", tr("мій прогрес")), ("TP", tr("загін")), ("WP", tr("запис"))]
                     .iter()
                     .filter(|(p, _)| info.can(p))
                     .map(|(_, n)| *n)
                     .collect();
-                ui.colored_label(GREEN, "Підключено");
-                ui.weak(format!("· дозволи: {}", perms.join(", ")));
+                ui.colored_label(GREEN, tr("Підключено"));
+                ui.weak(tf!("· дозволи: {}", perms.join(", ")));
                 if !info.note.is_empty() {
                     ui.weak(format!("· «{}»", info.note));
                 }
             }
             if connected {
-                if ui.add_enabled(!self.tt.busy && self.tt.info.as_ref().is_some_and(|i| i.can("TP")), egui::Button::new("Оновити загін")).clicked() {
+                if ui.add_enabled(!self.tt.busy && self.tt.info.as_ref().is_some_and(|i| i.can("TP")), egui::Button::new(tr("Оновити загін"))).clicked() {
                     actions.push(SquadAction::RefreshTeam);
                 }
                 if ui
                     .add_enabled(
                         !self.tt.busy && self.tt.info.as_ref().is_some_and(|i| i.can("GP")),
-                        egui::Button::new("Взяти мій прогрес з TarkovTracker"),
+                        egui::Button::new(tr("Взяти мій прогрес з TarkovTracker")),
                     )
-                    .on_hover_text("Замінить локальні позначки «Виконано» для цього режиму на дані з TarkovTracker")
+                    .on_hover_text(tr("Замінить локальні позначки «Виконано» для цього режиму на дані з TarkovTracker"))
                     .clicked()
                 {
                     actions.push(SquadAction::Import);
                 }
-                if ui.button("Відключити").clicked() {
+                if ui.button(tr("Відключити")).clicked() {
                     actions.push(SquadAction::Disconnect);
                 }
-                if self.tt.info.is_none() && !self.tt.busy && ui.button("Повторити").clicked() {
+                if self.tt.info.is_none() && !self.tt.busy && ui.button(tr("Повторити")).clicked() {
                     // повторна спроба з тим самим токеном
                     if let Some(t) = self.progress.token() {
                         actions.push(SquadAction::Connect(t.to_string()));
@@ -435,15 +438,15 @@ impl App {
             let mut sync = self.progress.tracker_sync;
             let resp = ui.add_enabled(
                 info.can("WP"),
-                egui::Checkbox::new(&mut sync, "Відправляти мої позначки «Виконано» у TarkovTracker"),
+                egui::Checkbox::new(&mut sync, tr("Відправляти мої позначки «Виконано» у TarkovTracker")),
             );
             if !info.can("WP") {
-                resp.on_disabled_hover_text("Токен без дозволу на запис");
+                resp.on_disabled_hover_text(tr("Токен без дозволу на запис"));
             } else if sync != self.progress.tracker_sync {
                 actions.push(SquadAction::SetSync(sync));
             }
             if !info.can("TP") {
-                ui.colored_label(GOLD, "Токен без дозволу на прогрес команди — створіть токен з цим дозволом, щоб бачити загін.");
+                ui.colored_label(GOLD, tr("Токен без дозволу на прогрес команди — створіть токен з цим дозволом, щоб бачити загін."));
             }
         }
         if connected {
@@ -469,38 +472,38 @@ impl App {
             }
         }
 
-        ui.label(RichText::new("Спільні квести").strong().size(16.0));
+        ui.label(RichText::new(tr("Спільні квести")).strong().size(16.0));
         ui.horizontal_wrapped(|ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut self.tt.query)
-                    .hint_text("Пошук квесту…")
+                    .hint_text(tr("Пошук квесту…"))
                     .desired_width(200.0),
             );
             egui::ComboBox::from_id_salt("squad_map")
-                .selected_text(if self.tt.map.is_empty() { "Усі мапи" } else { &self.tt.map })
+                .selected_text(if self.tt.map.is_empty() { tr("Усі мапи") } else { &self.tt.map })
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.tt.map, String::new(), "Усі мапи");
+                    ui.selectable_value(&mut self.tt.map, String::new(), tr("Усі мапи"));
                     for m in &maps {
                         ui.selectable_value(&mut self.tt.map, m.clone(), m);
                     }
                 });
-            ui.checkbox(&mut self.tt.only_active, "Лише прийняті");
-            ui.label("Потрібен щонайменше");
+            ui.checkbox(&mut self.tt.only_active, tr("Лише прийняті"));
+            ui.label(tr("Потрібен щонайменше"));
             ui.add(egui::Slider::new(&mut self.tt.min_members, 1..=n));
-            ui.label("учасникам");
+            ui.label(tr("учасникам"));
         });
 
         if self.tasks.data.is_empty() {
-            ui.weak("Список квестів ще не завантажено з tarkov.dev — назви з'являться після оновлення даних.");
+            ui.weak(tr("Список квестів ще не завантажено з tarkov.dev — назви з'являться після оновлення даних."));
             return;
         }
 
-        let q = self.tt.query.trim().to_lowercase();
+        let q = fold(self.tt.query.trim());
         let mut rows: Vec<(&Task, Vec<TaskStatus>, usize)> = self
             .tasks
             .data
             .iter()
-            .filter(|t| q.is_empty() || t.name.to_lowercase().contains(&q))
+            .filter(|t| super::name_matches(&q, &t.id, &t.name, "", &self.alt_tasks))
             .filter(|t| {
                 self.tt.map.is_empty()
                     || t.map.as_ref().is_some_and(|m| m.name == self.tt.map)
@@ -523,7 +526,7 @@ impl App {
             .collect();
         rows.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.name.cmp(&b.0.name)));
 
-        ui.weak(format!(
+        ui.weak(tf!(
             "Квестів: {} · ✔ виконано · ● прийнято · ✖ провалено · · не прийнято. Клік по назві відкриває квест.",
             rows.len()
         ));
@@ -534,13 +537,13 @@ impl App {
                 .num_columns(4 + team.members.len())
                 .spacing([16.0, 6.0])
                 .show(ui, |ui| {
-                    ui.label(RichText::new("Квест").strong());
-                    ui.label(RichText::new("Торговець").strong());
-                    ui.label(RichText::new("Мапа").strong());
+                    ui.label(RichText::new(tr("Квест")).strong());
+                    ui.label(RichText::new(tr("Торговець")).strong());
+                    ui.label(RichText::new(tr("Мапа")).strong());
                     for m in &team.members {
                         ui.label(RichText::new(m.name()).strong());
                     }
-                    ui.label(RichText::new("Потрібно").strong());
+                    ui.label(RichText::new(tr("Потрібно")).strong());
                     ui.end_row();
 
                     for (task, st, need) in &rows {
@@ -565,18 +568,18 @@ impl App {
 }
 
 fn squad_members(ui: &mut egui::Ui, team: &Team) {
-    ui.label(RichText::new(format!("Учасники ({})", team.members.len())).strong().size(16.0));
+    ui.label(RichText::new(tf!("Учасники ({})", team.members.len())).strong().size(16.0));
     ui.horizontal_wrapped(|ui| {
         for m in &team.members {
             egui::Frame::group(ui.style()).show(ui, |ui| {
                 ui.vertical(|ui| {
                     let me = !team.self_id.is_empty() && m.user_id == team.self_id;
                     ui.label(
-                        RichText::new(format!("{}{}", m.name(), if me { " (ви)" } else { "" }))
+                        RichText::new(format!("{}{}", m.name(), if me { tr(" (ви)") } else { "" }))
                             .strong()
                             .color(if me { GOLD } else { ui.visuals().text_color() }),
                     );
-                    ui.weak(format!(
+                    ui.weak(tf!(
                         "рів. {} · {} · виконано {}",
                         m.player_level,
                         if m.pmc_faction.is_empty() { "—" } else { &m.pmc_faction },
@@ -628,18 +631,18 @@ impl App {
         let score = |r: &(&str, Vec<usize>, usize)| r.2 * 3 + r.1.iter().sum::<usize>();
         rows.sort_by(|a, b| score(b).cmp(&score(a)).then_with(|| a.0.cmp(b.0)));
 
-        egui::CollapsingHeader::new(RichText::new("Квести по мапах").strong().size(16.0))
+        egui::CollapsingHeader::new(RichText::new(tr("Квести по мапах")).strong().size(16.0))
             .default_open(true)
             .show(ui, |ui| {
                 if rows.is_empty() {
-                    ui.weak("Ніхто з загону ще не прийняв квестів на конкретних мапах.");
+                    ui.weak(tr("Ніхто з загону ще не прийняв квестів на конкретних мапах."));
                     return;
                 }
                 let best = &rows[0];
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new("Почніть разом з:").strong());
+                    ui.label(RichText::new(tr("Почніть разом з:")).strong());
                     ui.label(RichText::new(best.0).strong().size(16.0).color(GOLD));
-                    ui.weak(format!(
+                    ui.weak(tf!(
                         "— спільних квестів: {}, усього прийнятих у загону: {}",
                         best.2,
                         best.1.iter().sum::<usize>()
@@ -654,14 +657,14 @@ impl App {
                             .num_columns(2 + team.members.len())
                             .spacing([16.0, 4.0])
                             .show(ui, |ui| {
-                                ui.label(RichText::new("Мапа").strong());
+                                ui.label(RichText::new(tr("Мапа")).strong());
                                 for m in &team.members {
                                     ui.label(RichText::new(m.name()).strong());
                                 }
-                                ui.label(RichText::new("Спільні").strong());
+                                ui.label(RichText::new(tr("Спільні")).strong());
                                 ui.end_row();
                                 for (name, per, shared) in &rows {
-                                    if ui.link(*name).on_hover_text("Показати квести цієї мапи в таблиці нижче").clicked() {
+                                    if ui.link(*name).on_hover_text(tr("Показати квести цієї мапи в таблиці нижче")).clicked() {
                                         actions.push(SquadAction::FilterMap(name.to_string()));
                                     }
                                     for n in per {
@@ -686,20 +689,20 @@ impl App {
 
 /// Поле для посилання-запрошення в команду TarkovTracker і QR-код до нього.
 fn invite_qr(ui: &mut egui::Ui, invite: &mut String) {
-    egui::CollapsingHeader::new("Запросити друзів (посилання або QR-код)")
+    egui::CollapsingHeader::new(tr("Запросити друзів (посилання або QR-код)"))
         .default_open(false)
         .show(ui, |ui| {
-            ui.weak("Скопіюйте посилання-запрошення зі сторінки команди на tarkovtracker.org і вставте сюди — друзі зможуть відсканувати QR-код телефоном.");
+            ui.weak(tr("Скопіюйте посилання-запрошення зі сторінки команди на tarkovtracker.org і вставте сюди — друзі зможуть відсканувати QR-код телефоном."));
             ui.horizontal(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(invite)
                         .hint_text("https://tarkovtracker.org/…")
                         .desired_width(420.0),
                 );
-                if ui.button("Копіювати").clicked() {
+                if ui.button(tr("Копіювати")).clicked() {
                     ui.ctx().copy_text(invite.clone());
                 }
-                ui.hyperlink_to("Сторінка команди", tracker::SITE);
+                ui.hyperlink_to(tr("Сторінка команди"), tracker::SITE);
             });
             let link = invite.trim();
             if link.is_empty() {
@@ -725,7 +728,7 @@ fn invite_qr(ui: &mut egui::Ui, invite: &mut String) {
                     }
                 }
                 Err(e) => {
-                    ui.colored_label(RED, format!("Не вдалося створити QR-код: {e}"));
+                    ui.colored_label(RED, tf!("Не вдалося створити QR-код: {}", e));
                 }
             }
         });

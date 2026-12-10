@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[macro_use]
+mod i18n;
 mod api;
 mod app;
 mod store;
@@ -221,9 +223,11 @@ fn main() -> eframe::Result<()> {
         }
         return Ok(());
     }
+    let progress: store::Progress = store::load_json("progress.json").unwrap_or_default();
+    i18n::set(i18n::Lang::from_code(&progress.ui_lang));
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("EFT Помічник")
+            .with_title(i18n::tr("EFT Помічник"))
             .with_inner_size([1280.0, 820.0])
             .with_min_inner_size([900.0, 560.0]),
         ..Default::default()

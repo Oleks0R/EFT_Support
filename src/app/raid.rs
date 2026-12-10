@@ -12,6 +12,7 @@ use super::livemap::{fmt_ago, latest_goons};
 use super::{theme, App, GOLD, GREEN, Msg, Payload, RED, Tab};
 use crate::api::{ItemRef, MapInfo, Task};
 use crate::gamelog::{self, LogUpdate, QuestEvent};
+use crate::i18n::tr;
 
 #[derive(Default)]
 pub struct LogState {
@@ -129,9 +130,9 @@ impl App {
                     .map(|t| t.name.clone())
                     .unwrap_or_else(|| e.task_id.clone());
                 let what = match e.kind {
-                    QuestEvent::Started => "прийнято",
-                    QuestEvent::Finished => "виконано",
-                    QuestEvent::Failed => "провалено",
+                    QuestEvent::Started => tr("прийнято"),
+                    QuestEvent::Finished => tr("виконано"),
+                    QuestEvent::Failed => tr("провалено"),
                 };
                 self.log.recent.push(format!("{name} — {what}"));
                 if self.log.recent.len() > 8 {
@@ -199,9 +200,9 @@ impl App {
                 theme::segmented(
                     ui,
                     &mut self.raid.source,
-                    &[(Source::Active, "Прийняті квести"), (Source::Available, "Доступні")],
+                    &[(Source::Active, tr("Прийняті квести")), (Source::Available, tr("Доступні"))],
                 );
-                ui.checkbox(&mut self.raid.kappa_only, "Лише для Kappa");
+                ui.checkbox(&mut self.raid.kappa_only, tr("Лише для Kappa"));
                 if let Some((gmap, ago)) = latest_goons(self) {
                     ui.horizontal_wrapped(|ui| {
                         theme::chip(ui, theme::with_icon(theme::I_WARN, "Goons"), RED, theme::RED_BG);
@@ -211,14 +212,14 @@ impl App {
                 ui.separator();
 
                 if self.tasks.data.is_empty() || self.maps.data.is_empty() {
-                    super::empty_state(ui, self.tasks.loading || self.maps.loading, "квестів і мап");
+                    super::empty_state(ui, self.tasks.loading || self.maps.loading, tr("квестів і мап"));
                     return;
                 }
                 let plan = self.plan_tasks();
                 if plan.is_empty() {
                     ui.weak(match self.raid.source {
-                        Source::Active => "Прийнятих квестів не знайдено. Увімкніть читання логів гри, візьміть прогрес з TarkovTracker (вкладка «Загін») або перемкніться на «Доступні».",
-                        Source::Available => "Усі доступні квести виконано.",
+                        Source::Active => tr("Прийнятих квестів не знайдено. Увімкніть читання логів гри, візьміть прогрес з TarkovTracker (вкладка «Загін») або перемкніться на «Доступні»."),
+                        Source::Available => tr("Усі доступні квести виконано."),
                     });
                     return;
                 }
@@ -242,7 +243,7 @@ impl App {
                     .filter(|t| self.maps.data.iter().all(|m| !touches(t, &m.id)))
                     .count();
 
-                ui.label(theme::subtitle("Пріоритет мап"));
+                ui.label(theme::subtitle(tr("Пріоритет мап")));
                 let current = self.current_map().map(|m| m.id.clone());
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
@@ -255,7 +256,7 @@ impl App {
                                 ui.spacing_mut().item_spacing.y = 0.0;
                                 let name = RichText::new(&m.name).family(theme::semibold());
                                 ui.label(if i == 0 { name.color(GOLD) } else { name });
-                                let mut sub = format!("квестів: {n}");
+                                let mut sub = tf!("квестів: {}", n);
                                 if *kappa > 0 {
                                     sub.push_str(&format!(" · Kappa: {kappa}"));
                                 }
@@ -263,8 +264,8 @@ impl App {
                             });
                             if here {
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    theme::chip(ui, theme::with_icon(theme::I_PIN, "ви тут"), theme::GREEN, theme::GREEN_BG)
-                                        .on_hover_text("Остання локація з логів гри");
+                                    theme::chip(ui, theme::with_icon(theme::I_PIN, tr("ви тут")), theme::GREEN, theme::GREEN_BG)
+                                        .on_hover_text(tr("Остання локація з логів гри"));
                                 });
                             }
                         });
@@ -275,7 +276,7 @@ impl App {
                     }
                     if anywhere > 0 {
                         ui.add_space(4.0);
-                        ui.weak(format!("Ще {anywhere} квестів можна виконати на будь-якій мапі."));
+                        ui.weak(tf!("Ще {} квестів можна виконати на будь-якій мапі.", anywhere));
                     }
                 });
                 // Новий рейд у логах — знову показуємо поточну мапу.
@@ -307,7 +308,7 @@ impl App {
                 .and_then(|id| self.maps.data.iter().find(|m| &m.id == id))
                 .cloned()
             else {
-                theme::empty(ui, theme::I_RAID, "Оберіть мапу ліворуч", "Тут з'явиться план рейду: що взяти, які ключі й квести.");
+                theme::empty(ui, theme::I_RAID, tr("Оберіть мапу ліворуч"), tr("Тут з'явиться план рейду: що взяти, які ключі й квести."));
                 return;
             };
             self.raid_plan(ui, &map, &mut actions);
@@ -347,8 +348,8 @@ impl App {
     fn log_panel(&mut self, ui: &mut egui::Ui, actions: &mut Vec<RaidAction>) {
         let mut on = self.progress.log_sync;
         if ui
-            .checkbox(&mut on, RichText::new("Синхронізувати квести з гри").strong())
-            .on_hover_text("Програма читає логи гри: прийняті й виконані квести позначаються самі")
+            .checkbox(&mut on, RichText::new(tr("Синхронізувати квести з гри")).strong())
+            .on_hover_text(tr("Програма читає логи гри: прийняті й виконані квести позначаються самі"))
             .changed()
         {
             actions.push(RaidAction::ToggleLogs(on));
@@ -361,10 +362,10 @@ impl App {
                 ui.colored_label(RED, e);
             }
             (Some(d), None) => {
-                ui.weak(format!("Гра: {d}"));
+                ui.weak(tf!("Гра: {}", d));
             }
             (None, None) => {
-                ui.weak("Пошук папки гри…");
+                ui.weak(tr("Пошук папки гри…"));
             }
         }
         if self.log.error.is_some() || !self.progress.game_dir.is_empty() {
@@ -374,26 +375,26 @@ impl App {
                 }
                 ui.add(
                     egui::TextEdit::singleline(&mut self.log.dir_input)
-                        .hint_text(r"напр. G:\BSG")
+                        .hint_text(tf!("напр. {}", r"G:\BSG"))
                         .desired_width(200.0),
                 );
-                if ui.button("Застосувати").clicked() {
+                if ui.button(tr("Застосувати")).clicked() {
                     actions.push(RaidAction::SetGameDir(self.log.dir_input.trim().to_string()));
                 }
             });
         }
         if let Some(m) = self.current_map() {
-            ui.label(format!("Останній рейд: {}", m.name));
+            ui.label(tf!("Останній рейд: {}", m.name));
         }
         if let Some(mode) = &self.log.session_mode
             && *mode != self.progress.game_mode
         {
             let name = match mode.as_str() {
                 "pve" => "PvE",
-                "seasonal" => "Сезон",
+                "seasonal" => tr("Сезон"),
                 _ => "PvP",
             };
-            ui.colored_label(GOLD, format!("Гра зараз у режимі {name} — перемкніть режим угорі, щоб бачити ці квести."));
+            ui.colored_label(GOLD, tf!("Гра зараз у режимі {} — перемкніть режим угорі, щоб бачити ці квести.", name));
         }
         for r in self.log.recent.iter().rev().take(3) {
             ui.colored_label(GREEN, r);
@@ -409,9 +410,9 @@ impl App {
             .collect();
 
         ui.horizontal(|ui| {
-            ui.label(theme::title(format!("План рейду: {}", map.name)));
+            ui.label(theme::title(tf!("План рейду: {}", map.name)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(theme::with_icon(theme::I_MAPS, "Відкрити на мапі")).clicked() {
+                if ui.button(theme::with_icon(theme::I_MAPS, tr("Відкрити на мапі"))).clicked() {
                     actions.push(RaidAction::OpenMap(map.id.clone()));
                 }
             });
@@ -475,9 +476,9 @@ impl App {
 
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             // --- що взяти
-            theme::section(ui, theme::I_COLLECT, "Взяти з собою", |ui| {
+            theme::section(ui, theme::I_COLLECT, tr("Взяти з собою"), |ui| {
                 if bring.is_empty() {
-                    ui.label(theme::muted("Нічого закладати чи використовувати не потрібно."));
+                    ui.label(theme::muted(tr("Нічого закладати чи використовувати не потрібно.")));
                     return;
                 }
                 let (icon_w, need_w, have_w) = (40.0, 150.0, 120.0);
@@ -498,9 +499,9 @@ impl App {
                         );
                         theme::cell(ui, need_w, egui::Align::Min, |ui| {
                             if have >= b.count {
-                                ui.label(RichText::new(theme::with_icon(theme::I_CHECK, &format!("є {}", b.count))).color(GREEN));
+                                ui.label(RichText::new(theme::with_icon(theme::I_CHECK, &tf!("є {}", b.count))).color(GREEN));
                             } else {
-                                ui.label(format!("потрібно {}", b.count));
+                                ui.label(tf!("потрібно {}", b.count));
                                 ui.label(RichText::new(format!("−{}", b.count - have)).color(RED));
                             }
                         });
@@ -515,9 +516,9 @@ impl App {
 
             // --- ключі
             ui.add_space(8.0);
-            theme::section(ui, theme::I_KEY, "Ключі", |ui| {
+            theme::section(ui, theme::I_KEY, tr("Ключі"), |ui| {
                 if keys.is_empty() {
-                    ui.label(theme::muted("Ключі для цих квестів не потрібні."));
+                    ui.label(theme::muted(tr("Ключі для цих квестів не потрібні.")));
                     return;
                 }
                 let missing = keys
@@ -526,14 +527,14 @@ impl App {
                     .count();
                 if missing > 0 {
                     ui.label(
-                        RichText::new(theme::with_icon(theme::I_WARN, &format!("Бракує ключів: {missing}. Позначте ті, що вже є.")))
+                        RichText::new(theme::with_icon(theme::I_WARN, &tf!("Бракує ключів: {}. Позначте ті, що вже є.", missing)))
                             .color(RED),
                     );
                 }
                 for (opts, why) in keys.values() {
                     ui.horizontal_wrapped(|ui| {
                         if opts.len() > 1 {
-                            ui.label(theme::muted("Одне з:"));
+                            ui.label(theme::muted(tr("Одне з:")));
                         }
                         for k in opts {
                             icon(&mut self.images, ui, k.icon_link.as_deref(), 28.0);
@@ -550,7 +551,7 @@ impl App {
             // --- знайти
             if !find.is_empty() {
                 ui.add_space(8.0);
-                theme::section(ui, theme::I_SEARCH, "Знайти на локації", |ui| {
+                theme::section(ui, theme::I_SEARCH, tr("Знайти на локації"), |ui| {
                     for (item, why) in find.values() {
                         ui.horizontal(|ui| {
                             icon(&mut self.images, ui, item.icon_link.as_deref(), 28.0);
@@ -563,7 +564,7 @@ impl App {
 
             // --- квести
             ui.add_space(8.0);
-            theme::section(ui, theme::I_QUESTS, &format!("Квести на цій мапі ({})", tasks.len()), |ui| {
+            theme::section(ui, theme::I_QUESTS, &tf!("Квести на цій мапі ({})", tasks.len()), |ui| {
                 for (i, t) in tasks.iter().enumerate() {
                     if i > 0 {
                         ui.add_space(4.0);
@@ -573,7 +574,7 @@ impl App {
                         if t.kappa_required {
                             name = name.color(GOLD);
                         }
-                        if ui.link(name).on_hover_text("Відкрити квест").clicked() {
+                        if ui.link(name).on_hover_text(tr("Відкрити квест")).clicked() {
                             actions.push(RaidAction::OpenTask(t.id.clone()));
                         }
                         ui.label(theme::small(&t.trader.name));
@@ -587,7 +588,7 @@ impl App {
                             ui.label(theme::muted(theme::I_CHEVRON).size(10.0));
                             ui.label(&o.description);
                             if o.optional {
-                                ui.label(theme::small("(необов'язково)"));
+                                ui.label(theme::small(format!("({})", tr("необов'язково"))));
                             }
                         });
                     }

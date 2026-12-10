@@ -56,6 +56,7 @@ pub const I_CHEVRON: &str = "\u{E76C}";
 pub const I_PLUS: &str = "\u{E710}";
 pub const I_MINUS: &str = "\u{E738}";
 pub const I_TROPHY: &str = "\u{EC27}";
+pub const I_GLOBE: &str = "\u{E774}";
 
 pub fn semibold() -> FontFamily {
     FontFamily::Name("semibold".into())
@@ -380,7 +381,7 @@ pub fn search(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> Respons
                         .frame(egui::Frame::NONE)
                         .desired_width(width - 60.0),
                 );
-                if !text.is_empty() && ui.small_button(I_CLOSE).on_hover_text("Очистити").clicked() {
+                if !text.is_empty() && ui.small_button(I_CLOSE).on_hover_text(crate::i18n::tr("Очистити")).clicked() {
                     text.clear();
                 }
                 resp

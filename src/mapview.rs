@@ -7,6 +7,7 @@ use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use serde::{Deserialize, Serialize};
 
 use crate::api::{MapInfo, Pos, Task};
+use crate::i18n::tr;
 use crate::images::ImageCache;
 use crate::store::{self, Cached};
 
@@ -127,9 +128,9 @@ pub fn load_meta(force: bool) -> Result<Vec<MapMeta>, String> {
             .get(META_URL)
             .send()
             .and_then(|r| r.text())
-            .map_err(|e| format!("мережа: {e}"))?;
+            .map_err(|e| tf!("мережа: {}", e))?;
         let groups: Vec<MapGroup> =
-            serde_json::from_str(&text).map_err(|e| format!("розбір maps.json: {e}"))?;
+            serde_json::from_str(&text).map_err(|e| tf!("розбір {}: {}", "maps.json", e))?;
         Ok(groups
             .into_iter()
             .flat_map(|g| g.maps)
@@ -224,13 +225,13 @@ impl MapView {
             let has_tiles = meta.tile_path.is_some();
             let has_svg = meta.svg_path.is_some();
             if has_tiles && has_svg {
-                ui.selectable_value(&mut self.use_svg, false, "Вид зверху");
-                ui.selectable_value(&mut self.use_svg, true, "Схема");
+                ui.selectable_value(&mut self.use_svg, false, tr("Вид зверху"));
+                ui.selectable_value(&mut self.use_svg, true, tr("Схема"));
                 ui.separator();
             }
             if !meta.layers.is_empty() {
-                ui.label("Поверх:");
-                ui.selectable_value(&mut self.layer, None, "Земля");
+                ui.label(tr("Поверх:"));
+                ui.selectable_value(&mut self.layer, None, tr("Земля"));
                 for (i, l) in meta.layers.iter().enumerate() {
                     if !l.name.is_empty() {
                         ui.selectable_value(&mut self.layer, Some(i), &l.name);
@@ -238,18 +239,18 @@ impl MapView {
                 }
                 ui.separator();
             }
-            ui.checkbox(&mut self.show_pmc, RichText::new("Виходи ЧВК").color(PMC));
-            ui.checkbox(&mut self.show_scav, RichText::new("Виходи Дикого").color(SCAV));
-            ui.checkbox(&mut self.show_shared, RichText::new("Спільні").color(SHARED));
-            ui.checkbox(&mut self.show_transits, RichText::new("Переходи").color(TRANSIT));
+            ui.checkbox(&mut self.show_pmc, RichText::new(tr("Виходи ЧВК")).color(PMC));
+            ui.checkbox(&mut self.show_scav, RichText::new(tr("Виходи Дикого")).color(SCAV));
+            ui.checkbox(&mut self.show_shared, RichText::new(tr("Спільні")).color(SHARED));
+            ui.checkbox(&mut self.show_transits, RichText::new(tr("Переходи")).color(TRANSIT));
             ui.separator();
-            ui.label(RichText::new("Квести:").color(QUEST));
-            ui.selectable_value(&mut self.quest_points, QuestPoints::Mine, "мої прийняті");
-            ui.selectable_value(&mut self.quest_points, QuestPoints::AllOpen, "усі невиконані");
-            ui.selectable_value(&mut self.quest_points, QuestPoints::Off, "сховати");
+            ui.label(RichText::new(tr("Квести:")).color(QUEST));
+            ui.selectable_value(&mut self.quest_points, QuestPoints::Mine, tr("мої прийняті"));
+            ui.selectable_value(&mut self.quest_points, QuestPoints::AllOpen, tr("усі невиконані"));
+            ui.selectable_value(&mut self.quest_points, QuestPoints::Off, tr("сховати"));
             ui.separator();
-            ui.checkbox(&mut self.show_labels, "Підписи");
-            if ui.button("Вмістити").clicked() {
+            ui.checkbox(&mut self.show_labels, tr("Підписи"));
+            if ui.button(tr("Вмістити")).clicked() {
                 self.fitted = false;
             }
         });
@@ -388,7 +389,7 @@ impl MapView {
                     ui.label(&detail);
                 }
                 if has_task {
-                    ui.weak("Клік — відкрити квест");
+                    ui.weak(tr("Клік — відкрити квест"));
                 }
             });
             if resp.clicked() {
@@ -399,7 +400,7 @@ impl MapView {
         painter.text(
             rect.left_bottom() + Vec2::new(8.0, -8.0),
             egui::Align2::LEFT_BOTTOM,
-            "Коліщатко — масштаб, перетягування — рух. Мапи: tarkov.dev",
+            tr("Коліщатко — масштаб, перетягування — рух. Мапи: tarkov.dev"),
             egui::FontId::proportional(12.0),
             Color32::from_gray(150),
         );
@@ -486,7 +487,7 @@ impl MapView {
                 painter.text(
                     rect.center(),
                     egui::Align2::CENTER_CENTER,
-                    "Завантаження мапи…",
+                    tr("Завантаження мапи…"),
                     egui::FontId::proportional(18.0),
                     Color32::GRAY,
                 );
@@ -506,16 +507,16 @@ impl MapView {
         for e in &map.extracts {
             let Some(p) = e.position else { continue };
             let (show, color, who) = match e.faction.to_lowercase().as_str() {
-                "pmc" => (self.show_pmc, PMC, "ЧВК"),
-                "scav" => (self.show_scav, SCAV, "Дикий"),
-                _ => (self.show_shared, SHARED, "Спільний"),
+                "pmc" => (self.show_pmc, PMC, tr("ЧВК")),
+                "scav" => (self.show_scav, SCAV, tr("Дикий")),
+                _ => (self.show_shared, SHARED, tr("Спільний")),
             };
             if show {
                 out.push(Marker {
                     pos: meta.project(p),
                     color,
                     label: e.name.clone(),
-                    detail: format!("Вихід: {who}"),
+                    detail: tf!("Вихід: {}", who),
                     task_id: None,
                     diamond: false,
                 });
@@ -527,8 +528,8 @@ impl MapView {
                 out.push(Marker {
                     pos: meta.project(p),
                     color: TRANSIT,
-                    label: if t.description.is_empty() { "Перехід".into() } else { t.description.clone() },
-                    detail: "Перехід на іншу локацію".into(),
+                    label: if t.description.is_empty() { tr("Перехід").into() } else { t.description.clone() },
+                    detail: tr("Перехід на іншу локацію").into(),
                     task_id: None,
                     diamond: false,
                 });

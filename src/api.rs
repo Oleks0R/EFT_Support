@@ -584,13 +584,36 @@ pub fn fetch<T: DeserializeOwned>(kind: Kind, lang: &str, mode: &str) -> Result<
         }
         Err(e) => {
             let fallback = crate::snapshot::fetch(kind, lang, mode).and_then(|v| {
-                serde_json::from_value(v).map_err(|e| format!("розбір «{}»: {e}", kind.key()))
+                serde_json::from_value(v).map_err(|e| tf!("розбір «{}»: {}", kind.key(), e))
             });
             if fallback.is_ok() {
                 USED_FALLBACK.store(true, Ordering::Relaxed);
             }
-            fallback.map_err(|e2| format!("{e}\nзапасне джерело json.tarkov.dev: {e2}"))
+            fallback.map_err(|e2| format!("{e}\n{}: {e2}", crate::i18n::tr("запасне джерело json.tarkov.dev")))
         }
+    }
+}
+
+/// Назва предмета або квесту іншою мовою — щоб шукати і англійською, і російською.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NameRow {
+    pub id: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub short_name: String,
+}
+
+/// Лише id і назви предметів (`Kind::Items`) або квестів (`Kind::Tasks`) мовою `lang`.
+pub fn fetch_names(kind: Kind, lang: &str) -> Result<Vec<NameRow>, String> {
+    let fields = if kind == Kind::Items { "{ id name shortName }" } else { "{ id name }" };
+    let key = kind.key();
+    let query = format!("{{ {key}(lang: {lang}) {fields} }}");
+    match client().and_then(|c| run(&c, &query, key)) {
+        Ok(v) => Ok(v),
+        Err(e) => crate::snapshot::names(kind, lang)
+            .map_err(|e2| format!("{e}\n{}: {e2}", crate::i18n::tr("запасне джерело json.tarkov.dev"))),
     }
 }
 
@@ -612,7 +635,7 @@ fn fetch_graphql<T: DeserializeOwned>(kind: Kind, lang: &str, mode: &str) -> Res
                 Ok(v) => return Ok(v),
                 Err(e) => {
                     // Сервер недоступний — інші варіанти запиту не допоможуть.
-                    let fatal = e.contains("мережа") || e.contains("unavailable");
+                    let fatal = e.contains(crate::i18n::tr("мережа")) || e.contains("unavailable");
                     last_err = e;
                     if fatal {
                         return Err(last_err);
@@ -633,16 +656,16 @@ fn run<T: DeserializeOwned>(
         .post(API_URL)
         .json(&serde_json::json!({ "query": query }))
         .send()
-        .map_err(|e| format!("мережа: {e}"))?;
+        .map_err(|e| tf!("мережа: {}", e))?;
     let status = resp.status();
     let body: serde_json::Value = resp
         .json()
-        .map_err(|e| format!("некоректна відповідь (HTTP {status}): {e}"))?;
+        .map_err(|e| tf!("некоректна відповідь (HTTP {}): {}", status, e))?;
 
     if let Some(data) = body.get("data").and_then(|d| d.get(key))
         && !data.is_null()
     {
-        return serde_json::from_value(data.clone()).map_err(|e| format!("розбір «{key}»: {e}"));
+        return serde_json::from_value(data.clone()).map_err(|e| tf!("розбір «{}»: {}", key, e));
     }
     let errs = body
         .get("errors")

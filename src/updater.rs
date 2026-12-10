@@ -84,19 +84,19 @@ fn client(timeout: u64) -> Result<reqwest::blocking::Client, String> {
 
 /// `Ok(None)` — оновлень немає.
 pub fn check() -> Result<Option<Update>, String> {
-    let repo = repo().ok_or("у цій збірці не вказано репозиторій GitHub")?;
+    let repo = repo().ok_or(crate::i18n::tr("у цій збірці не вказано репозиторій GitHub"))?;
     let resp = client(20)?
         .get(format!("https://api.github.com/repos/{repo}/releases/latest"))
         .header("Accept", "application/vnd.github+json")
         .send()
-        .map_err(|e| format!("немає зв'язку з GitHub: {e}"))?;
+        .map_err(|e| tf!("немає зв'язку з GitHub: {}", e))?;
     match resp.status().as_u16() {
         200 => {}
         404 => return Ok(None), // релізів ще немає (або репозиторій приватний)
-        403 | 429 => return Err("GitHub тимчасово обмежив запити — спробуйте пізніше".into()),
-        s => return Err(format!("GitHub відповів {s}")),
+        403 | 429 => return Err(crate::i18n::tr("GitHub тимчасово обмежив запити — спробуйте пізніше").into()),
+        s => return Err(tf!("GitHub відповів {}", s)),
     }
-    let rel: Release = resp.json().map_err(|e| format!("незрозуміла відповідь GitHub: {e}"))?;
+    let rel: Release = resp.json().map_err(|e| tf!("незрозуміла відповідь GitHub: {}", e))?;
     if !is_newer(&rel.tag_name, CURRENT) {
         return Ok(None);
     }
@@ -105,7 +105,7 @@ pub fn check() -> Result<Option<Update>, String> {
         .iter()
         .find(|a| a.name.eq_ignore_ascii_case(ASSET))
         .or_else(|| rel.assets.iter().find(|a| a.name.to_lowercase().ends_with(".exe")))
-        .ok_or_else(|| format!("у релізі {} немає файлу {ASSET}", rel.tag_name))?;
+        .ok_or_else(|| tf!("у релізі {} немає файлу {}", rel.tag_name, ASSET))?;
     Ok(Some(Update {
         version: rel.tag_name.clone(),
         notes: rel.body.clone().unwrap_or_default().trim().to_string(),
@@ -136,14 +136,14 @@ pub fn install(u: &Update, done: &AtomicU64) -> Result<PathBuf, String> {
         .get(&u.url)
         .send()
         .and_then(|r| r.error_for_status())
-        .map_err(|e| format!("не вдалося завантажити: {e}"))?;
+        .map_err(|e| tf!("не вдалося завантажити: {}", e))?;
     let mut write = || -> Result<u64, String> {
-        let mut file = fs::File::create(&new).map_err(|e| format!("не вдалося створити файл: {e}"))?;
+        let mut file = fs::File::create(&new).map_err(|e| tf!("не вдалося створити файл: {}", e))?;
         let mut buf = vec![0u8; 64 * 1024];
         let mut total = 0u64;
         let mut head = [0u8; 2];
         loop {
-            let n = resp.read(&mut buf).map_err(|e| format!("завантаження перервалося: {e}"))?;
+            let n = resp.read(&mut buf).map_err(|e| tf!("завантаження перервалося: {}", e))?;
             if n == 0 {
                 break;
             }
@@ -156,7 +156,7 @@ pub fn install(u: &Update, done: &AtomicU64) -> Result<PathBuf, String> {
         }
         file.sync_all().map_err(|e| e.to_string())?;
         if &head != b"MZ" {
-            return Err("завантажений файл не схожий на програму Windows".into());
+            return Err(crate::i18n::tr("завантажений файл не схожий на програму Windows").into());
         }
         Ok(total)
     };
@@ -165,15 +165,15 @@ pub fn install(u: &Update, done: &AtomicU64) -> Result<PathBuf, String> {
     })?;
     if u.size > 0 && total != u.size {
         let _ = fs::remove_file(&new);
-        return Err(format!("файл завантажився не повністю ({total} з {} байт)", u.size));
+        return Err(tf!("файл завантажився не повністю ({} з {} байт)", total, u.size));
     }
 
     let old = old_path(&exe);
     let _ = fs::remove_file(&old);
-    fs::rename(&exe, &old).map_err(|e| format!("не вдалося замінити програму: {e}"))?;
+    fs::rename(&exe, &old).map_err(|e| tf!("не вдалося замінити програму: {}", e))?;
     if let Err(e) = fs::rename(&new, &exe) {
         let _ = fs::rename(&old, &exe); // повернути як було
-        return Err(format!("не вдалося замінити програму: {e}"));
+        return Err(tf!("не вдалося замінити програму: {}", e));
     }
     Ok(exe)
 }

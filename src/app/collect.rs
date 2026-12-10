@@ -6,6 +6,7 @@ use eframe::egui::{self, RichText, Vec2};
 
 use super::{App, GOLD, GREEN, RED, theme};
 use crate::api::ItemRef;
+use crate::i18n::{fold, tr};
 use crate::images::ImageCache;
 
 /// Гроші не «збирають» — їх не показуємо.
@@ -38,7 +39,7 @@ pub fn counter(ui: &mut egui::Ui, id: &str, value: i64) -> Option<i64> {
             ui.spacing_mut().item_spacing.x = 2.0;
             ui.spacing_mut().interact_size.y = 22.0;
             let small = |t: &str| egui::Button::new(RichText::new(t).size(11.0)).min_size(Vec2::splat(22.0));
-            if ui.add(small(theme::I_MINUS)).on_hover_text("Мінус один").clicked() && value > 0 {
+            if ui.add(small(theme::I_MINUS)).on_hover_text(tr("Мінус один")).clicked() && value > 0 {
                 out = Some(value - 1);
             }
             let mut v = value;
@@ -48,7 +49,7 @@ pub fn counter(ui: &mut egui::Ui, id: &str, value: i64) -> Option<i64> {
             {
                 out = Some(v);
             }
-            if ui.add(small(theme::I_PLUS)).on_hover_text("Плюс один").clicked() {
+            if ui.add(small(theme::I_PLUS)).on_hover_text(tr("Плюс один")).clicked() {
                 out = Some(value + 1);
             }
         });
@@ -142,12 +143,12 @@ impl App {
                         }
                         "plantItem" => {
                             if let Some(i) = o.items().next() {
-                                add(i, o.count, false, format!("{} (закласти)", t.name), false);
+                                add(i, o.count, false, tf!("{} (закласти)", t.name), false);
                             }
                         }
                         "mark" => {
                             if let Some(i) = &o.marker_item {
-                                add(i, 1, false, format!("{} (позначити)", t.name), false);
+                                add(i, 1, false, tf!("{} (позначити)", t.name), false);
                             }
                         }
                         _ => {}
@@ -164,42 +165,38 @@ impl App {
             .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(12)))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(theme::title("Що зібрати"));
+                    ui.label(theme::title(tr("Що зібрати")));
                     ui.add_space(8.0);
                     theme::segmented(
                         ui,
                         &mut self.collect.filter,
-                        &[(Filter::All, "Усе"), (Filter::Hideout, "Схованка"), (Filter::Quests, "Квести")],
+                        &[(Filter::All, tr("Усе")), (Filter::Hideout, tr("Схованка")), (Filter::Quests, tr("Квести"))],
                     );
                     ui.add_space(4.0);
-                    theme::search(ui, &mut self.collect.query, "Пошук предмета…", 240.0);
+                    theme::search(ui, &mut self.collect.query, tr("Пошук предмета…"), 240.0);
                 });
                 ui.horizontal(|ui| {
-                    ui.checkbox(&mut self.collect.fir_only, "Лише «знайдено в рейді»");
-                    ui.checkbox(&mut self.collect.hide_done, "Сховати зібране");
-                    ui.checkbox(&mut self.collect.kappa_only, "Квести лише для Kappa");
+                    ui.checkbox(&mut self.collect.fir_only, tr("Лише «знайдено в рейді»"));
+                    ui.checkbox(&mut self.collect.hide_done, tr("Сховати зібране"));
+                    ui.checkbox(&mut self.collect.kappa_only, tr("Квести лише для Kappa"));
                 });
                 ui.label(theme::small(theme::with_icon(
                     theme::I_INFO,
-                    "Рівні схованки беруться з вкладки «Схованка», виконані квести — з «Квестів».",
+                    tr("Рівні схованки беруться з вкладки «Схованка», виконані квести — з «Квестів»."),
                 )));
                 ui.add_space(6.0);
 
                 if self.tasks.data.is_empty() && self.stations.data.is_empty() {
-                    super::empty_state(ui, self.tasks.loading || self.stations.loading, "квестів і схованки");
+                    super::empty_state(ui, self.tasks.loading || self.stations.loading, tr("квестів і схованки"));
                     return;
                 }
 
-                let q = self.collect.query.trim().to_lowercase();
+                let q = fold(self.collect.query.trim());
                 let mut needs: Vec<Need> = self
                     .collect_needs()
                     .into_iter()
                     .filter(|n| !self.collect.fir_only || n.fir > 0)
-                    .filter(|n| {
-                        q.is_empty()
-                            || n.item.name.to_lowercase().contains(&q)
-                            || n.item.short_name.to_lowercase().contains(&q)
-                    })
+                    .filter(|n| super::name_matches(&q, &n.item.id, &n.item.name, &n.item.short_name, &self.alt_items))
                     .filter(|n| !self.collect.hide_done || self.progress.collected(&n.item.id) < n.total)
                     .collect();
                 needs.sort_by(|a, b| {
@@ -208,7 +205,7 @@ impl App {
                     rb.cmp(&ra).then_with(|| a.item.name.cmp(&b.item.name))
                 });
                 if needs.is_empty() {
-                    theme::empty(ui, theme::I_DONE, "Усе зібрано", "Для обраних фільтрів більше нічого не потрібно.");
+                    theme::empty(ui, theme::I_DONE, tr("Усе зібрано"), tr("Для обраних фільтрів більше нічого не потрібно."));
                     return;
                 }
 
@@ -216,7 +213,7 @@ impl App {
                     .iter()
                     .map(|n| (n.total - self.progress.collected(&n.item.id)).max(0))
                     .sum();
-                ui.label(theme::small(format!("Позицій: {} · ще потрібно штук: {total_left}", needs.len())));
+                ui.label(theme::small(tf!("Позицій: {} · ще потрібно штук: {}", needs.len(), total_left)));
 
                 let (icon_w, need_w, have_w) = (44.0, 110.0, 150.0);
                 let rest = ui.available_width() - icon_w - need_w - have_w - 4.0 * 8.0 - 24.0;
@@ -226,10 +223,10 @@ impl App {
                     ui,
                     &[
                         (icon_w, egui::Align::Min, ""),
-                        (name_w, egui::Align::Min, "Предмет"),
-                        (need_w, egui::Align::Min, "Потрібно"),
-                        (have_w, egui::Align::Min, "Зібрано"),
-                        (why_w, egui::Align::Min, "Для чого"),
+                        (name_w, egui::Align::Min, tr("Предмет")),
+                        (need_w, egui::Align::Min, tr("Потрібно")),
+                        (have_w, egui::Align::Min, tr("Зібрано")),
+                        (why_w, egui::Align::Min, tr("Для чого")),
                     ],
                 );
                 let images = &mut self.images;
@@ -256,7 +253,7 @@ impl App {
                                     ui.label(RichText::new(n.total.to_string()).family(theme::semibold()).size(16.0));
                                     if n.fir > 0 {
                                         theme::chip(ui, format!("FIR {}", n.fir), GOLD, theme::ACCENT_BG)
-                                            .on_hover_text("Потрібно «знайдене в рейді»");
+                                            .on_hover_text(tr("Потрібно «знайдене в рейді»"));
                                     }
                                 });
                                 theme::cell(ui, have_w, egui::Align::Min, |ui| {
@@ -264,10 +261,10 @@ impl App {
                                         changes.push((n.item.id.clone(), v));
                                     }
                                     if done {
-                                        ui.label(RichText::new(theme::I_CHECK).color(GREEN)).on_hover_text("Зібрано");
+                                        ui.label(RichText::new(theme::I_CHECK).color(GREEN)).on_hover_text(tr("Зібрано"));
                                     } else {
                                         ui.label(RichText::new(format!("−{}", n.total - have)).color(RED))
-                                            .on_hover_text("Скільки ще бракує");
+                                            .on_hover_text(tr("Скільки ще бракує"));
                                     }
                                 });
                                 let mut parts: Vec<String> = Vec::new();

@@ -91,7 +91,7 @@ impl Member {
 
     pub fn name(&self) -> &str {
         if self.display_name.is_empty() {
-            "Без імені"
+            crate::i18n::tr("Без імені")
         } else {
             &self.display_name
         }
@@ -128,7 +128,7 @@ fn send<T: DeserializeOwned>(req: RequestBuilder) -> Result<Envelope<T>, String>
 }
 
 fn send_json<T: DeserializeOwned>(req: RequestBuilder) -> Result<T, String> {
-    let resp = req.send().map_err(|e| format!("мережа: {e}"))?;
+    let resp = req.send().map_err(|e| tf!("мережа: {}", e))?;
     let status = resp.status();
     let retry = resp
         .headers()
@@ -137,7 +137,7 @@ fn send_json<T: DeserializeOwned>(req: RequestBuilder) -> Result<T, String> {
         .map(str::to_string);
     let text = resp.text().unwrap_or_default();
     if status.is_success() {
-        return serde_json::from_str(&text).map_err(|e| format!("некоректна відповідь: {e}"));
+        return serde_json::from_str(&text).map_err(|e| tf!("некоректна відповідь: {}", e));
     }
     let detail = serde_json::from_str::<serde_json::Value>(&text)
         .ok()
@@ -149,14 +149,15 @@ fn send_json<T: DeserializeOwned>(req: RequestBuilder) -> Result<T, String> {
         .unwrap_or_default();
     let human = match status {
         StatusCode::UNAUTHORIZED => {
-            "токен недійсний, відкликаний або не для цього режиму (PvP/PvE)".to_string()
+            crate::i18n::tr("токен недійсний, відкликаний або не для цього режиму (PvP/PvE)").to_string()
         }
-        StatusCode::FORBIDDEN => "токену бракує потрібного дозволу".to_string(),
+        StatusCode::FORBIDDEN => crate::i18n::tr("токену бракує потрібного дозволу").to_string(),
         StatusCode::TOO_MANY_REQUESTS => format!(
-            "перевищено ліміт запитів TarkovTracker{}",
-            retry.map(|s| format!(", спробуйте через {s} с")).unwrap_or_default()
+            "{}{}",
+            crate::i18n::tr("перевищено ліміт запитів TarkovTracker"),
+            retry.map(|s| tf!(", спробуйте через {} с", s)).unwrap_or_default()
         ),
-        StatusCode::CONFLICT => "трекінг цього сезону призупинено".to_string(),
+        StatusCode::CONFLICT => crate::i18n::tr("трекінг цього сезону призупинено").to_string(),
         _ => format!("HTTP {status}"),
     };
     Err(if detail.is_empty() {

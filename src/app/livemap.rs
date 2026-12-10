@@ -4,6 +4,7 @@ use eframe::egui::{self, RichText};
 
 use super::{App, GOLD, Msg, Payload, RED, Tab, map_details};
 use crate::api::MapInfo;
+use crate::i18n::tr;
 use crate::mapview::{self, MapMeta, MapView};
 use crate::store;
 
@@ -75,10 +76,10 @@ pub fn latest_goons(app: &App) -> Option<(String, u64)> {
 
 pub fn fmt_ago(secs: u64) -> String {
     match secs {
-        0..60 => "щойно".into(),
-        60..3600 => format!("{} хв тому", secs / 60),
-        3600..86400 => format!("{} год тому", secs / 3600),
-        _ => format!("{} дн тому", secs / 86400),
+        0..60 => tr("щойно").into(),
+        60..3600 => tf!("{} хв тому", secs / 60),
+        3600..86400 => tf!("{} год тому", secs / 3600),
+        _ => tf!("{} дн тому", secs / 86400),
     }
 }
 
@@ -101,8 +102,8 @@ impl App {
         ui.horizontal(|ui| {
             ui.heading(RichText::new(&map.name).strong());
             ui.separator();
-            ui.selectable_value(&mut self.live.show_info, false, "Мапа");
-            ui.selectable_value(&mut self.live.show_info, true, "Інформація");
+            ui.selectable_value(&mut self.live.show_info, false, tr("Мапа"));
+            ui.selectable_value(&mut self.live.show_info, true, tr("Інформація"));
             if let Some((gmap, ago)) = latest_goons(self) {
                 ui.separator();
                 let here = gmap == map.name;
@@ -125,16 +126,16 @@ impl App {
             if self.live.loading {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Завантаження геометрії мап…");
+                    ui.label(tr("Завантаження геометрії мап…"));
                 });
             } else if let Some(e) = &self.live.error {
-                ui.colored_label(RED, format!("Не вдалося завантажити мапи: {e}"));
-                if ui.button("Спробувати ще").clicked() {
+                ui.colored_label(RED, tf!("Не вдалося завантажити мапи: {}", e));
+                if ui.button(tr("Спробувати ще")).clicked() {
                     let ctx = ui.ctx().clone();
                     self.load_map_meta(&ctx, true);
                 }
             } else {
-                ui.weak("Для цієї локації немає інтерактивної мапи.");
+                ui.weak(tr("Для цієї локації немає інтерактивної мапи."));
             }
             return;
         };
@@ -143,7 +144,7 @@ impl App {
         if map.extracts.iter().all(|e| e.position.is_none()) {
             ui.colored_label(
                 GOLD,
-                "Координати виходів ще не завантажені з tarkov.dev — натисніть «Оновити дані», коли API буде доступне.",
+                tr("Координати виходів ще не завантажені з tarkov.dev — натисніть «Оновити дані», коли API буде доступне."),
             );
         }
 

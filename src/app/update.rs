@@ -1,6 +1,7 @@
 //! Кнопка «Оновити» у верхній панелі.
 
 use super::{App, Msg, Payload, RED, theme};
+use crate::i18n::tr;
 use crate::updater::{self, Update};
 use eframe::egui::{self, RichText};
 use std::path::PathBuf;
@@ -66,7 +67,7 @@ impl App {
                     Ok(None) => {
                         self.upd.available = None;
                         if manual {
-                            self.upd.status = Some(("✓ це остання версія".into(), false));
+                            self.upd.status = Some((tr("✓ це остання версія").into(), false));
                         }
                     }
                     // Тиха перевірка під час запуску не лякає помилками без мережі.
@@ -82,7 +83,7 @@ impl App {
                         self.upd.installing = None;
                         self.upd.available = None;
                         self.upd.status = Some((
-                            format!("Оновлено, але не вдалося перезапустити ({e}) — запустіть програму вручну."),
+                            tf!("Оновлено, але не вдалося перезапустити ({}) — запустіть програму вручну.", e),
                             true,
                         ));
                     }
@@ -103,9 +104,9 @@ impl App {
             let got = done.load(Ordering::Relaxed);
             let total = self.upd.available.as_ref().map_or(0, |u| u.size);
             let text = if total > 0 {
-                format!("Оновлення… {:.1} / {:.1} МБ", mb(got), mb(total))
+                tf!("Оновлення… {} / {} МБ", format!("{:.1}", mb(got)), format!("{:.1}", mb(total)))
             } else {
-                format!("Оновлення… {:.1} МБ", mb(got))
+                tf!("Оновлення… {} МБ", format!("{:.1}", mb(got)))
             };
             ui.label(theme::small(text));
             ui.spinner();
@@ -113,19 +114,19 @@ impl App {
             return;
         }
         let Some(u) = self.upd.available.clone() else { return };
-        let mut hover = format!("Зараз у вас v{}. Програма завантажить нову версію й перезапуститься.", updater::CURRENT);
+        let mut hover = tf!("Зараз у вас v{}. Програма завантажить нову версію й перезапуститься.", updater::CURRENT);
         if !u.notes.is_empty() {
-            hover.push_str("\n\nЩо нового:\n");
+            hover.push_str(&format!("\n\n{}\n", tr("Що нового:")));
             hover.push_str(&u.notes);
         }
         let resp = ui
-            .add(theme::primary(theme::with_icon(theme::I_DOWNLOAD, &format!("Оновити до {}", u.version))))
+            .add(theme::primary(theme::with_icon(theme::I_DOWNLOAD, &tf!("Оновити до {}", u.version))))
             .on_hover_text(hover);
         if resp.clicked() {
             self.update_install(&ctx, u);
         }
         resp.context_menu(|ui| {
-            if ui.button("Відкрити сторінку релізу").clicked() {
+            if ui.button(tr("Відкрити сторінку релізу")).clicked() {
                 let _ = open::that(&self.upd.available.as_ref().map(|u| u.page.clone()).unwrap_or_default());
                 ui.close();
             }
@@ -140,8 +141,8 @@ impl App {
                 .frame(false),
         );
         let version = match updater::repo() {
-            Some(repo) => version.on_hover_text(format!("Натисніть, щоб перевірити оновлення ({repo})")),
-            None => version.on_hover_text("Ця збірка не прив'язана до GitHub — оновлення вимкнені."),
+            Some(repo) => version.on_hover_text(tf!("Натисніть, щоб перевірити оновлення ({})", repo)),
+            None => version.on_hover_text(tr("Ця збірка не прив'язана до GitHub — оновлення вимкнені.")),
         };
         if version.clicked() {
             self.update_check(&ctx, true);

@@ -199,7 +199,7 @@ impl Watcher {
         let mut dirs: Vec<PathBuf> = match std::fs::read_dir(&logs) {
             Ok(rd) => rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect(),
             Err(e) => {
-                up.error = Some(format!("не вдалося відкрити {}: {e}", logs.display()));
+                up.error = Some(tf!("не вдалося відкрити {}: {}", logs.display(), e));
                 return up;
             }
         };
@@ -283,7 +283,7 @@ pub fn spawn_watcher(
                     if !reported_missing {
                         send(LogUpdate {
                             error: Some(
-                                "папку гри не знайдено — вкажіть її вручну (де лежить папка Logs)"
+                                crate::i18n::tr("папку гри не знайдено — вкажіть її вручну (де лежить папка Logs)")
                                     .into(),
                             ),
                             ..Default::default()
