@@ -39,8 +39,12 @@ if (-not $tagExists) { Invoke-Checked "Тег" { git tag -a "v$Version" -m "Ве
 git push --follow-tags origin HEAD
 if ($LASTEXITCODE -ne 0) {
     Write-Host ""
-    Write-Host "Git не зміг увійти в GitHub (вхід зберігає лише GitHub Desktop)." -ForegroundColor Yellow
-    Write-Host "Відкрийте GitHub Desktop і натисніть «Push origin»: він відправить коміт і тег v$Version." -ForegroundColor Yellow
+    Write-Host "Git не зміг увійти в GitHub (вхід зберігає лише GitHub Desktop). Версію змінено й закомічено локально." -ForegroundColor Yellow
+    git tag -d "v$Version" | Out-Null   # GitHub Desktop відправляє лише теги, створені в ньому
+    Write-Host "У GitHub Desktop:" -ForegroundColor Yellow
+    Write-Host "  1. Push origin (відправити коміт, якщо він є)." -ForegroundColor Yellow
+    Write-Host "  2. History → правий клік на верхньому коміті → Create Tag… → v$Version → Create Tag." -ForegroundColor Yellow
+    Write-Host "  3. Push origin ще раз — тег піде на GitHub і почнеться збірка релізу." -ForegroundColor Yellow
     exit 1
 }
 
