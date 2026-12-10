@@ -5,7 +5,9 @@ param([Parameter(Mandatory = $true)][string]$Version)
 
 $ErrorActionPreference = 'Stop'
 function Invoke-Checked([string]$what, [scriptblock]$cmd) {
-    & $cmd
+    # cargo і git пишуть хід роботи в stderr; у PowerShell 5.1 з 'Stop' це стало б помилкою.
+    $ErrorActionPreference = 'Continue'
+    & $cmd 2>&1 | ForEach-Object { "$_" }
     if ($LASTEXITCODE -ne 0) { throw "$what — не вдалося (код $LASTEXITCODE)" }
 }
 
@@ -36,7 +38,8 @@ if (-not $tagExists -and $new -ne $old) {
 }
 # Анотований тег: GitHub Desktop відправляє такі разом з комітами (Push origin).
 if (-not $tagExists) { Invoke-Checked "Тег" { git tag -a "v$Version" -m "Версія $Version" } }
-git push --follow-tags origin HEAD
+$ErrorActionPreference = 'Continue'
+git push --follow-tags origin HEAD 2>&1 | ForEach-Object { "$_" }
 if ($LASTEXITCODE -ne 0) {
     Write-Host ""
     Write-Host "Git не зміг увійти в GitHub (вхід зберігає лише GitHub Desktop). Версію змінено й закомічено локально." -ForegroundColor Yellow
