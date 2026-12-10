@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use eframe::egui::{self, RichText, Vec2};
 
-use super::{App, GOLD, GREEN, RED};
+use super::{App, GOLD, GREEN, RED, theme};
 use crate::api::ItemRef;
 use crate::images::ImageCache;
 
@@ -35,7 +35,10 @@ pub fn counter(ui: &mut egui::Ui, id: &str, value: i64) -> Option<i64> {
     let mut out = None;
     ui.push_id(id, |ui| {
         ui.horizontal(|ui| {
-            if ui.small_button("−").clicked() && value > 0 {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            ui.spacing_mut().interact_size.y = 22.0;
+            let small = |t: &str| egui::Button::new(RichText::new(t).size(11.0)).min_size(Vec2::splat(22.0));
+            if ui.add(small(theme::I_MINUS)).on_hover_text("Мінус один").clicked() && value > 0 {
                 out = Some(value - 1);
             }
             let mut v = value;
@@ -45,7 +48,7 @@ pub fn counter(ui: &mut egui::Ui, id: &str, value: i64) -> Option<i64> {
             {
                 out = Some(v);
             }
-            if ui.small_button("+").clicked() {
+            if ui.add(small(theme::I_PLUS)).on_hover_text("Плюс один").clicked() {
                 out = Some(value + 1);
             }
         });
@@ -157,116 +160,139 @@ impl App {
 
     pub(super) fn collect_tab(&mut self, ui: &mut egui::Ui) {
         let mut changes: Vec<(String, i64)> = Vec::new();
-        egui::CentralPanel::default().show(ui, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                ui.heading(RichText::new("Що зібрати").strong());
-                ui.separator();
-                ui.selectable_value(&mut self.collect.filter, Filter::All, "Усе");
-                ui.selectable_value(&mut self.collect.filter, Filter::Hideout, "Схованка");
-                ui.selectable_value(&mut self.collect.filter, Filter::Quests, "Квести");
-                ui.separator();
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.collect.query)
-                        .hint_text("Пошук предмета…")
-                        .desired_width(200.0),
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(12)))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(theme::title("Що зібрати"));
+                    ui.add_space(8.0);
+                    theme::segmented(
+                        ui,
+                        &mut self.collect.filter,
+                        &[(Filter::All, "Усе"), (Filter::Hideout, "Схованка"), (Filter::Quests, "Квести")],
+                    );
+                    ui.add_space(4.0);
+                    theme::search(ui, &mut self.collect.query, "Пошук предмета…", 240.0);
+                });
+                ui.horizontal(|ui| {
+                    ui.checkbox(&mut self.collect.fir_only, "Лише «знайдено в рейді»");
+                    ui.checkbox(&mut self.collect.hide_done, "Сховати зібране");
+                    ui.checkbox(&mut self.collect.kappa_only, "Квести лише для Kappa");
+                });
+                ui.label(theme::small(theme::with_icon(
+                    theme::I_INFO,
+                    "Рівні схованки беруться з вкладки «Схованка», виконані квести — з «Квестів».",
+                )));
+                ui.add_space(6.0);
+
+                if self.tasks.data.is_empty() && self.stations.data.is_empty() {
+                    super::empty_state(ui, self.tasks.loading || self.stations.loading, "квестів і схованки");
+                    return;
+                }
+
+                let q = self.collect.query.trim().to_lowercase();
+                let mut needs: Vec<Need> = self
+                    .collect_needs()
+                    .into_iter()
+                    .filter(|n| !self.collect.fir_only || n.fir > 0)
+                    .filter(|n| {
+                        q.is_empty()
+                            || n.item.name.to_lowercase().contains(&q)
+                            || n.item.short_name.to_lowercase().contains(&q)
+                    })
+                    .filter(|n| !self.collect.hide_done || self.progress.collected(&n.item.id) < n.total)
+                    .collect();
+                needs.sort_by(|a, b| {
+                    let ra = a.total - self.progress.collected(&a.item.id);
+                    let rb = b.total - self.progress.collected(&b.item.id);
+                    rb.cmp(&ra).then_with(|| a.item.name.cmp(&b.item.name))
+                });
+                if needs.is_empty() {
+                    theme::empty(ui, theme::I_DONE, "Усе зібрано", "Для обраних фільтрів більше нічого не потрібно.");
+                    return;
+                }
+
+                let total_left: i64 = needs
+                    .iter()
+                    .map(|n| (n.total - self.progress.collected(&n.item.id)).max(0))
+                    .sum();
+                ui.label(theme::small(format!("Позицій: {} · ще потрібно штук: {total_left}", needs.len())));
+
+                let (icon_w, need_w, have_w) = (44.0, 110.0, 150.0);
+                let rest = ui.available_width() - icon_w - need_w - have_w - 4.0 * 8.0 - 24.0;
+                let name_w = (rest * 0.45).max(180.0);
+                let why_w = (rest - name_w).max(160.0);
+                theme::header_row(
+                    ui,
+                    &[
+                        (icon_w, egui::Align::Min, ""),
+                        (name_w, egui::Align::Min, "Предмет"),
+                        (need_w, egui::Align::Min, "Потрібно"),
+                        (have_w, egui::Align::Min, "Зібрано"),
+                        (why_w, egui::Align::Min, "Для чого"),
+                    ],
                 );
-                ui.checkbox(&mut self.collect.fir_only, "Лише «знайдено в рейді»");
-                ui.checkbox(&mut self.collect.hide_done, "Сховати зібране");
-                ui.checkbox(&mut self.collect.kappa_only, "Квести лише для Kappa");
-            });
-            ui.weak("Рівні схованки враховуються з вкладки «Схованка», виконані квести — з вкладки «Квести».");
-            ui.separator();
-
-            if self.tasks.data.is_empty() && self.stations.data.is_empty() {
-                super::empty_state(ui, self.tasks.loading || self.stations.loading, "квестів і схованки");
-                return;
-            }
-
-            let q = self.collect.query.trim().to_lowercase();
-            let mut needs: Vec<Need> = self
-                .collect_needs()
-                .into_iter()
-                .filter(|n| !self.collect.fir_only || n.fir > 0)
-                .filter(|n| {
-                    q.is_empty()
-                        || n.item.name.to_lowercase().contains(&q)
-                        || n.item.short_name.to_lowercase().contains(&q)
-                })
-                .filter(|n| !self.collect.hide_done || self.progress.collected(&n.item.id) < n.total)
-                .collect();
-            needs.sort_by(|a, b| {
-                let ra = a.total - self.progress.collected(&a.item.id);
-                let rb = b.total - self.progress.collected(&b.item.id);
-                rb.cmp(&ra).then_with(|| a.item.name.cmp(&b.item.name))
-            });
-
-            let total_left: i64 = needs
-                .iter()
-                .map(|n| (n.total - self.progress.collected(&n.item.id)).max(0))
-                .sum();
-            ui.label(format!("Позицій: {} · ще потрібно штук: {total_left}", needs.len()));
-
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                egui::Grid::new("collect_grid")
-                    .striped(true)
-                    .num_columns(5)
-                    .spacing([14.0, 6.0])
-                    .show(ui, |ui| {
-                        for h in ["", "Предмет", "Потрібно", "Зібрано", "Для чого"] {
-                            ui.label(RichText::new(h).strong());
-                        }
-                        ui.end_row();
-                        for n in &needs {
-                            let have = self.progress.collected(&n.item.id);
-                            icon(&mut self.images, ui, n.item.icon_link.as_deref(), 40.0);
-                            ui.vertical(|ui| {
-                                let mut name = RichText::new(&n.item.name).strong();
-                                if have >= n.total {
+                let images = &mut self.images;
+                let progress = &self.progress;
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show_rows(
+                    ui,
+                    50.0,
+                    needs.len(),
+                    |ui, range| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        for n in &needs[range] {
+                            let have = progress.collected(&n.item.id);
+                            let done = have >= n.total;
+                            theme::row(ui, false, 50.0, |ui| {
+                                theme::cell(ui, icon_w, egui::Align::Min, |ui| {
+                                    icon(images, ui, n.item.icon_link.as_deref(), 40.0)
+                                });
+                                let mut name = RichText::new(&n.item.name);
+                                if done {
                                     name = name.color(GREEN);
                                 }
-                                ui.label(name);
-                                if !n.item.short_name.is_empty() {
-                                    ui.weak(&n.item.short_name);
-                                }
-                            });
-                            ui.vertical(|ui| {
-                                ui.label(RichText::new(n.total.to_string()).size(16.0));
-                                if n.fir > 0 {
-                                    ui.colored_label(GOLD, format!("FIR: {}", n.fir))
-                                        .on_hover_text("Потрібно «знайдене в рейді»");
-                                }
-                            });
-                            ui.vertical(|ui| {
-                                if let Some(v) = counter(ui, &format!("col_{}", n.item.id), have) {
-                                    changes.push((n.item.id.clone(), v));
-                                }
-                                let left = n.total - have;
-                                if left > 0 {
-                                    ui.colored_label(RED, format!("бракує {left}"));
-                                } else {
-                                    ui.colored_label(GREEN, "готово");
-                                }
-                            });
-                            ui.vertical(|ui| {
-                                let mut lines: Vec<String> = Vec::new();
+                                theme::two_lines(ui, name_w, name, theme::small(&n.item.short_name));
+                                theme::cell(ui, need_w, egui::Align::Min, |ui| {
+                                    ui.label(RichText::new(n.total.to_string()).family(theme::semibold()).size(16.0));
+                                    if n.fir > 0 {
+                                        theme::chip(ui, format!("FIR {}", n.fir), GOLD, theme::ACCENT_BG)
+                                            .on_hover_text("Потрібно «знайдене в рейді»");
+                                    }
+                                });
+                                theme::cell(ui, have_w, egui::Align::Min, |ui| {
+                                    if let Some(v) = counter(ui, &format!("col_{}", n.item.id), have) {
+                                        changes.push((n.item.id.clone(), v));
+                                    }
+                                    if done {
+                                        ui.label(RichText::new(theme::I_CHECK).color(GREEN)).on_hover_text("Зібрано");
+                                    } else {
+                                        ui.label(RichText::new(format!("−{}", n.total - have)).color(RED))
+                                            .on_hover_text("Скільки ще бракує");
+                                    }
+                                });
+                                let mut parts: Vec<String> = Vec::new();
                                 if !n.hideout.is_empty() {
-                                    lines.push(format!("Схованка: {}", n.hideout.join(", ")));
+                                    parts.push(format!("{}  {}", theme::I_HIDEOUT, n.hideout.join(", ")));
                                 }
                                 if !n.quests.is_empty() {
-                                    lines.push(format!("Квести: {}", n.quests.join(", ")));
+                                    parts.push(format!("{}  {}", theme::I_QUESTS, n.quests.join(", ")));
                                 }
-                                let full = lines.join("\n");
-                                let short: String = full.chars().take(140).collect();
-                                let resp = ui.label(if short.len() < full.len() { format!("{short}…") } else { full.clone() });
-                                if short.len() < full.len() {
-                                    resp.on_hover_text(full);
-                                }
+                                let full = parts.join("\n");
+                                theme::cell(ui, why_w, egui::Align::Min, |ui| {
+                                    ui.vertical(|ui| {
+                                        ui.spacing_mut().item_spacing.y = 1.0;
+                                        for p in &parts {
+                                            ui.add(egui::Label::new(theme::small(p).color(theme::TEXT)).truncate());
+                                        }
+                                    })
+                                    .response
+                                    .on_hover_text(full);
+                                });
                             });
-                            ui.end_row();
                         }
-                    });
+                    },
+                );
             });
-        });
         if !changes.is_empty() {
             for (id, v) in changes {
                 self.progress.set_collected(&id, v);

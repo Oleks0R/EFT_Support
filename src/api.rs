@@ -576,16 +576,26 @@ fn client() -> Result<reqwest::blocking::Client, String> {
 /// Завантажує дані одного типу. `lang` — en/ru/…, `mode` — regular (PvP) або pve.
 /// Якщо GraphQL-сервер не відповідає, бере ті самі дані зі знімків json.tarkov.dev.
 pub fn fetch<T: DeserializeOwned>(kind: Kind, lang: &str, mode: &str) -> Result<T, String> {
+    use std::sync::atomic::Ordering;
     match fetch_graphql(kind, lang, mode) {
-        Ok(v) => Ok(v),
+        Ok(v) => {
+            USED_FALLBACK.store(false, Ordering::Relaxed);
+            Ok(v)
+        }
         Err(e) => {
             let fallback = crate::snapshot::fetch(kind, lang, mode).and_then(|v| {
                 serde_json::from_value(v).map_err(|e| format!("розбір «{}»: {e}", kind.key()))
             });
+            if fallback.is_ok() {
+                USED_FALLBACK.store(true, Ordering::Relaxed);
+            }
             fallback.map_err(|e2| format!("{e}\nзапасне джерело json.tarkov.dev: {e2}"))
         }
     }
 }
+
+/// Чи останні дані прийшли із запасного джерела (для рядка стану).
+pub static USED_FALLBACK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn fetch_graphql<T: DeserializeOwned>(kind: Kind, lang: &str, mode: &str) -> Result<T, String> {
     let client = client()?;

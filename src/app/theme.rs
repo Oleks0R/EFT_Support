@@ -1,0 +1,415 @@
+//! Оформлення: темна «тактична» палітра з бурштиновим акцентом, шрифти й
+//! спільні елементи (картки, рядки списків, вкладки, перемикачі, значки).
+
+use eframe::egui::{
+    self, Align, Color32, CornerRadius, FontFamily, FontId, Layout, Margin, Response, RichText,
+    Sense, Stroke, TextStyle, Ui, Vec2,
+};
+
+// ---------------------------------------------------------------- палітра
+
+pub const BG: Color32 = Color32::from_rgb(18, 20, 23);
+pub const PANEL: Color32 = Color32::from_rgb(23, 26, 30);
+pub const CARD: Color32 = Color32::from_rgb(29, 33, 38);
+pub const CARD_HI: Color32 = Color32::from_rgb(35, 39, 45);
+pub const FIELD: Color32 = Color32::from_rgb(15, 17, 20);
+pub const BORDER: Color32 = Color32::from_rgb(44, 49, 55);
+pub const HOVER: Color32 = Color32::from_rgb(36, 40, 46);
+pub const TEXT: Color32 = Color32::from_rgb(222, 218, 207);
+pub const MUTED: Color32 = Color32::from_rgb(140, 137, 127);
+pub const ACCENT: Color32 = Color32::from_rgb(226, 190, 102);
+pub const ACCENT_BG: Color32 = Color32::from_rgb(48, 41, 22);
+pub const GREEN: Color32 = Color32::from_rgb(128, 196, 138);
+pub const GREEN_BG: Color32 = Color32::from_rgb(27, 44, 31);
+pub const RED: Color32 = Color32::from_rgb(226, 124, 108);
+pub const RED_BG: Color32 = Color32::from_rgb(52, 29, 27);
+pub const BLUE: Color32 = Color32::from_rgb(120, 172, 226);
+pub const BLUE_BG: Color32 = Color32::from_rgb(25, 37, 52);
+
+// ---------------------------------------------------------------- піктограми (Segoe Fluent Icons)
+
+pub const I_PRICES: &str = "\u{E8EC}";
+pub const I_QUESTS: &str = "\u{E9D5}";
+pub const I_RAID: &str = "\u{E7C1}";
+pub const I_COLLECT: &str = "\u{E7B8}";
+pub const I_HIDEOUT: &str = "\u{E80F}";
+pub const I_MAPS: &str = "\u{E81E}";
+pub const I_SQUAD: &str = "\u{E716}";
+pub const I_SEARCH: &str = "\u{E721}";
+pub const I_REFRESH: &str = "\u{E72C}";
+pub const I_CLOSE: &str = "\u{E711}";
+pub const I_CHECK: &str = "\u{E73E}";
+pub const I_DONE: &str = "\u{E930}";
+pub const I_DOT: &str = "\u{EA3A}";
+pub const I_KEY: &str = "\u{E8D7}";
+pub const I_STAR: &str = "\u{E735}";
+pub const I_WARN: &str = "\u{E7BA}";
+pub const I_INFO: &str = "\u{E946}";
+pub const I_CLOUD: &str = "\u{E753}";
+pub const I_LINK: &str = "\u{E8A7}";
+pub const I_PIN: &str = "\u{E81D}";
+pub const I_CLOCK: &str = "\u{E823}";
+pub const I_DOWNLOAD: &str = "\u{E896}";
+pub const I_TARGET: &str = "\u{F272}";
+pub const I_GAME: &str = "\u{E7FC}";
+pub const I_CHEVRON: &str = "\u{E76C}";
+pub const I_PLUS: &str = "\u{E710}";
+pub const I_MINUS: &str = "\u{E738}";
+pub const I_TROPHY: &str = "\u{EC27}";
+
+pub fn semibold() -> FontFamily {
+    FontFamily::Name("semibold".into())
+}
+
+/// Заголовок розділу.
+pub fn title(text: impl Into<String>) -> RichText {
+    RichText::new(text).family(semibold()).size(20.0).color(TEXT)
+}
+
+pub fn subtitle(text: impl Into<String>) -> RichText {
+    RichText::new(text).family(semibold()).size(15.5).color(TEXT)
+}
+
+pub fn muted(text: impl Into<String>) -> RichText {
+    RichText::new(text).color(MUTED)
+}
+
+pub fn small(text: impl Into<String>) -> RichText {
+    RichText::new(text).size(12.5).color(MUTED)
+}
+
+/// Піктограма з підписом.
+pub fn with_icon(icon: &str, text: &str) -> String {
+    format!("{icon}  {text}")
+}
+
+// ---------------------------------------------------------------- налаштування
+
+pub fn apply(ctx: &egui::Context) {
+    setup_fonts(ctx);
+    ctx.set_theme(egui::ThemePreference::Dark);
+    ctx.style_mut_of(egui::Theme::Dark, style);
+}
+
+fn setup_fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    let read = |paths: &[&str]| paths.iter().find_map(|p| std::fs::read(p).ok());
+    let mut prop: Vec<String> = Vec::new();
+
+    if let Some(b) = read(&[r"C:\Windows\Fonts\segoeui.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]) {
+        fonts.font_data.insert("ui".into(), egui::FontData::from_owned(b).into());
+        prop.push("ui".into());
+    }
+    // Піктограми — у приватній області Unicode, тож не заважають звичайному тексту.
+    if let Some(b) = read(&[r"C:\Windows\Fonts\SegoeIcons.ttf", r"C:\Windows\Fonts\segmdl2.ttf"]) {
+        let mut data = egui::FontData::from_owned(b);
+        data.tweak.y_offset_factor = 0.08;
+        fonts.font_data.insert("icons".into(), data.into());
+        prop.push("icons".into());
+    }
+    let defaults = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+
+    let mut semi = Vec::new();
+    if let Some(b) = read(&[r"C:\Windows\Fonts\seguisb.ttf"]) {
+        fonts.font_data.insert("ui_semibold".into(), egui::FontData::from_owned(b).into());
+        semi.push("ui_semibold".to_string());
+    }
+    semi.extend(prop.iter().cloned());
+    semi.extend(defaults.iter().cloned());
+    prop.extend(defaults);
+
+    fonts.families.insert(FontFamily::Proportional, prop);
+    fonts.families.insert(semibold(), semi);
+    ctx.set_fonts(fonts);
+}
+
+fn style(s: &mut egui::Style) {
+    use TextStyle::*;
+    s.text_styles = [
+        (Heading, FontId::new(20.0, semibold())),
+        (Body, FontId::proportional(14.5)),
+        (Button, FontId::proportional(14.5)),
+        (Small, FontId::proportional(12.5)),
+        (Monospace, FontId::monospace(13.5)),
+    ]
+    .into();
+
+    let sp = &mut s.spacing;
+    sp.item_spacing = Vec2::new(8.0, 6.0);
+    sp.button_padding = Vec2::new(10.0, 4.0);
+    sp.interact_size = Vec2::new(40.0, 26.0);
+    sp.window_margin = Margin::same(12);
+    sp.menu_margin = Margin::same(6);
+    sp.indent = 16.0;
+    sp.combo_width = 120.0;
+    sp.icon_width = 16.0;
+    sp.icon_spacing = 6.0;
+    sp.scroll.bar_width = 8.0;
+    sp.scroll.floating = true;
+
+    let v = &mut s.visuals;
+    let r = CornerRadius::same(6);
+    v.dark_mode = true;
+    v.override_text_color = None;
+    v.panel_fill = PANEL;
+    v.window_fill = CARD;
+    v.window_stroke = Stroke::new(1.0, BORDER);
+    v.window_corner_radius = CornerRadius::same(10);
+    v.menu_corner_radius = CornerRadius::same(8);
+    v.extreme_bg_color = FIELD;
+    v.faint_bg_color = Color32::from_rgb(26, 29, 33);
+    v.code_bg_color = FIELD;
+    v.hyperlink_color = BLUE;
+    v.warn_fg_color = ACCENT;
+    v.error_fg_color = RED;
+    v.selection.bg_fill = ACCENT_BG;
+    v.selection.stroke = Stroke::new(1.0, ACCENT);
+    v.striped = false;
+
+    let w = &mut v.widgets;
+    w.noninteractive.bg_fill = PANEL;
+    w.noninteractive.weak_bg_fill = PANEL;
+    w.noninteractive.bg_stroke = Stroke::new(1.0, BORDER);
+    w.noninteractive.fg_stroke = Stroke::new(1.0, TEXT);
+    w.noninteractive.corner_radius = r;
+
+    w.inactive.bg_fill = CARD_HI;
+    w.inactive.weak_bg_fill = CARD_HI;
+    w.inactive.bg_stroke = Stroke::new(1.0, BORDER);
+    w.inactive.fg_stroke = Stroke::new(1.0, TEXT);
+    w.inactive.corner_radius = r;
+
+    w.hovered.bg_fill = Color32::from_rgb(44, 49, 56);
+    w.hovered.weak_bg_fill = Color32::from_rgb(44, 49, 56);
+    w.hovered.bg_stroke = Stroke::new(1.0, Color32::from_rgb(92, 84, 60));
+    w.hovered.fg_stroke = Stroke::new(1.5, Color32::WHITE);
+    w.hovered.corner_radius = r;
+    w.hovered.expansion = 0.0;
+
+    w.active.bg_fill = ACCENT_BG;
+    w.active.weak_bg_fill = ACCENT_BG;
+    w.active.bg_stroke = Stroke::new(1.0, ACCENT);
+    w.active.fg_stroke = Stroke::new(1.5, ACCENT);
+    w.active.corner_radius = r;
+    w.active.expansion = 0.0;
+
+    w.open.bg_fill = CARD_HI;
+    w.open.weak_bg_fill = CARD_HI;
+    w.open.bg_stroke = Stroke::new(1.0, ACCENT);
+    w.open.fg_stroke = Stroke::new(1.0, TEXT);
+    w.open.corner_radius = r;
+}
+
+// ---------------------------------------------------------------- елементи
+
+/// Картка: заокруглений блок на тлі панелі.
+pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    egui::Frame::new()
+        .fill(CARD)
+        .stroke(Stroke::new(1.0, BORDER))
+        .corner_radius(10)
+        .inner_margin(Margin::same(14))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui)
+        })
+        .inner
+}
+
+/// Розділ з заголовком і вмістом у картці.
+pub fn section<R>(ui: &mut Ui, icon: &str, heading: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    card(ui, |ui| {
+        ui.label(subtitle(with_icon(icon, heading)).color(ACCENT));
+        ui.add_space(4.0);
+        add(ui)
+    })
+}
+
+/// Рядок списку: підсвічується під мишею, клікабельний.
+pub fn row(ui: &mut Ui, selected: bool, height: f32, add: impl FnOnce(&mut Ui)) -> Response {
+    let width = ui.available_width();
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
+    if ui.is_rect_visible(rect) {
+        let fill = if selected {
+            ACCENT_BG
+        } else if resp.hovered() {
+            HOVER
+        } else {
+            Color32::TRANSPARENT
+        };
+        ui.painter().rect_filled(rect, 6.0, fill);
+        if selected {
+            let bar = egui::Rect::from_min_size(rect.min + Vec2::new(0.0, 6.0), Vec2::new(3.0, rect.height() - 12.0));
+            ui.painter().rect_filled(bar, 2.0, ACCENT);
+        }
+        let inner = rect.shrink2(Vec2::new(10.0, 4.0));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(Layout::left_to_right(Align::Center)));
+        add(&mut child);
+    }
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    resp
+}
+
+/// Комірка фіксованої ширини (для рівних колонок у рядках).
+pub fn cell<R>(ui: &mut Ui, width: f32, align: Align, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let h = ui.available_height().max(ui.spacing().interact_size.y);
+    let layout = if align == Align::Max {
+        Layout::right_to_left(Align::Center)
+    } else {
+        Layout::left_to_right(Align::Center)
+    };
+    ui.allocate_ui_with_layout(Vec2::new(width, h), layout, |ui| {
+        ui.set_width(width);
+        add(ui)
+    })
+    .inner
+}
+
+/// Дворядкова комірка: назва й дрібний підпис під нею.
+pub fn two_lines(ui: &mut Ui, width: f32, top: RichText, bottom: RichText) {
+    cell(ui, width, Align::Min, |ui| {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 1.0;
+            ui.add(egui::Label::new(top).truncate());
+            ui.add(egui::Label::new(bottom).truncate());
+        });
+    });
+}
+
+/// Вкладка верхньої панелі.
+pub fn tab(ui: &mut Ui, selected: bool, icon: &str, label: &str) -> Response {
+    let text = RichText::new(with_icon(icon, label)).size(14.5).color(if selected { ACCENT } else { MUTED });
+    let btn = egui::Button::new(text)
+        .fill(if selected { ACCENT_BG } else { Color32::TRANSPARENT })
+        .stroke(Stroke::NONE)
+        .corner_radius(7)
+        .min_size(Vec2::new(0.0, 30.0));
+    let resp = ui.add(btn);
+    if resp.hovered() && !selected {
+        ui.painter().rect_stroke(resp.rect, 7.0, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+    }
+    resp
+}
+
+/// Перемикач з кількох варіантів (сегментований).
+pub fn segmented<T: PartialEq + Clone>(ui: &mut Ui, value: &mut T, options: &[(T, &str)]) -> bool {
+    let mut changed = false;
+    // У розкладці справа наліво ряд іде у зворотному порядку — тоді й варіанти перевертаємо.
+    let rtl = ui.layout().prefer_right_to_left();
+    let ordered: Vec<&(T, &str)> = if rtl { options.iter().rev().collect() } else { options.iter().collect() };
+    egui::Frame::new()
+        .fill(FIELD)
+        .stroke(Stroke::new(1.0, BORDER))
+        .corner_radius(7)
+        .inner_margin(Margin::same(2))
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            ui.horizontal(|ui| {
+                for (v, label) in ordered {
+                    let on = value == v;
+                    let btn = egui::Button::new(RichText::new(*label).size(13.5).color(if on { ACCENT } else { MUTED }))
+                        .fill(if on { ACCENT_BG } else { Color32::TRANSPARENT })
+                        .stroke(Stroke::NONE)
+                        .corner_radius(5)
+                        .min_size(Vec2::new(0.0, 22.0));
+                    if ui.add(btn).clicked() && !on {
+                        *value = v.clone();
+                        changed = true;
+                    }
+                }
+            });
+        });
+    changed
+}
+
+/// Невеликий значок з тлом.
+pub fn chip(ui: &mut Ui, text: impl Into<String>, fg: Color32, bg: Color32) -> Response {
+    let galley = ui.painter().layout_no_wrap(text.into(), FontId::proportional(12.5), fg);
+    let size = galley.size() + Vec2::new(14.0, 4.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
+    if ui.is_rect_visible(rect) {
+        ui.painter().rect_filled(rect, 5.0, bg);
+        ui.painter().galley(rect.center() - galley.size() / 2.0, galley, fg);
+    }
+    resp
+}
+
+/// Блок показника: дрібний підпис над великим числом.
+pub fn stat(ui: &mut Ui, width: f32, label: &str, value: RichText) {
+    egui::Frame::new()
+        .fill(CARD_HI)
+        .corner_radius(8)
+        .inner_margin(Margin::symmetric(10, 7))
+        .show(ui, |ui| {
+            ui.set_width(width - 20.0);
+            ui.spacing_mut().item_spacing.y = 1.0;
+            ui.label(small(label));
+            ui.label(value.size(16.5).family(semibold()));
+        });
+}
+
+/// Основна кнопка (акцентна).
+pub fn primary(text: impl Into<String>) -> egui::Button<'static> {
+    egui::Button::new(RichText::new(text.into()).color(Color32::from_rgb(30, 24, 10)).family(semibold()))
+        .fill(ACCENT)
+        .stroke(Stroke::NONE)
+        .min_size(Vec2::new(0.0, 28.0))
+}
+
+/// Тиха кнопка з піктограмою.
+pub fn icon_button(ui: &mut Ui, icon: &str, hint: &str) -> Response {
+    ui.add(egui::Button::new(RichText::new(icon).size(15.0)).fill(Color32::TRANSPARENT).min_size(Vec2::splat(28.0)))
+        .on_hover_text(hint)
+}
+
+/// Поле пошуку з піктограмою.
+pub fn search(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> Response {
+    egui::Frame::new()
+        .fill(FIELD)
+        .stroke(Stroke::new(1.0, BORDER))
+        .corner_radius(8)
+        .inner_margin(Margin::symmetric(9, 3))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(I_SEARCH).color(MUTED));
+                let resp = ui.add(
+                    egui::TextEdit::singleline(text)
+                        .hint_text(hint)
+                        .frame(egui::Frame::NONE)
+                        .desired_width(width - 60.0),
+                );
+                if !text.is_empty() && ui.small_button(I_CLOSE).on_hover_text("Очистити").clicked() {
+                    text.clear();
+                }
+                resp
+            })
+            .inner
+        })
+        .inner
+}
+
+/// Порожній стан по центру: піктограма, заголовок, підказка.
+pub fn empty(ui: &mut Ui, icon: &str, heading: &str, hint: &str) {
+    ui.vertical_centered(|ui| {
+        ui.add_space((ui.available_height() * 0.3).min(160.0));
+        ui.label(RichText::new(icon).size(36.0).color(BORDER));
+        ui.add_space(6.0);
+        ui.label(subtitle(heading));
+        ui.label(muted(hint));
+    });
+}
+
+/// Заголовки колонок для рядків-списків.
+pub fn header_row(ui: &mut Ui, cols: &[(f32, Align, &str)]) {
+    ui.horizontal(|ui| {
+        ui.add_space(10.0);
+        for (w, a, t) in cols {
+            cell(ui, *w, *a, |ui| ui.label(small(*t)));
+        }
+    });
+    let r = ui.available_rect_before_wrap();
+    ui.painter().hline(r.x_range(), r.top(), Stroke::new(1.0, BORDER));
+    ui.add_space(2.0);
+}

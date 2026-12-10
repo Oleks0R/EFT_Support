@@ -1,6 +1,6 @@
 //! Кнопка «Оновити» у верхній панелі.
 
-use super::{App, GOLD, Msg, Payload, RED};
+use super::{App, Msg, Payload, RED, theme};
 use crate::updater::{self, Update};
 use eframe::egui::{self, RichText};
 use std::path::PathBuf;
@@ -95,60 +95,62 @@ impl App {
         }
     }
 
-    /// Малюється у правій частині верхньої панелі (розкладка справа наліво).
-    pub(crate) fn update_widget(&mut self, ui: &mut egui::Ui) {
+    /// Кнопка «Оновити до vX» або хід завантаження (верхня панель, справа наліво).
+    pub(crate) fn update_button(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         if let Some(done) = &self.upd.installing {
             let mb = |b: u64| b as f64 / 1_048_576.0;
             let got = done.load(Ordering::Relaxed);
             let total = self.upd.available.as_ref().map_or(0, |u| u.size);
-            if total > 0 {
-                ui.label(format!("Оновлення… {:.1} / {:.1} МБ", mb(got), mb(total)));
+            let text = if total > 0 {
+                format!("Оновлення… {:.1} / {:.1} МБ", mb(got), mb(total))
             } else {
-                ui.label(format!("Оновлення… {:.1} МБ", mb(got)));
-            }
+                format!("Оновлення… {:.1} МБ", mb(got))
+            };
+            ui.label(theme::small(text));
             ui.spinner();
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
             return;
         }
-
-        if let Some(u) = self.upd.available.clone() {
-            let btn = egui::Button::new(RichText::new(format!("⬆ Оновити до {}", u.version)).strong().color(egui::Color32::BLACK))
-                .fill(GOLD);
-            let mut hover = format!("Зараз у вас v{}. Програма завантажить нову версію й перезапуститься.", updater::CURRENT);
-            if !u.notes.is_empty() {
-                hover.push_str("\n\nЩо нового:\n");
-                hover.push_str(&u.notes);
-            }
-            let resp = ui.add(btn).on_hover_text(hover);
-            if resp.clicked() {
-                self.update_install(&ctx, u);
-            }
-            resp.context_menu(|ui| {
-                if ui.button("Відкрити сторінку релізу").clicked() {
-                    let _ = open::that(&self.upd.available.as_ref().map(|u| u.page.clone()).unwrap_or_default());
-                    ui.close();
-                }
-            });
+        let Some(u) = self.upd.available.clone() else { return };
+        let mut hover = format!("Зараз у вас v{}. Програма завантажить нову версію й перезапуститься.", updater::CURRENT);
+        if !u.notes.is_empty() {
+            hover.push_str("\n\nЩо нового:\n");
+            hover.push_str(&u.notes);
         }
-
-        if self.upd.checking {
-            ui.spinner();
+        let resp = ui
+            .add(theme::primary(theme::with_icon(theme::I_DOWNLOAD, &format!("Оновити до {}", u.version))))
+            .on_hover_text(hover);
+        if resp.clicked() {
+            self.update_install(&ctx, u);
         }
-        let version = ui.add(egui::Button::new(RichText::new(format!("v{}", updater::CURRENT)).weak().small()).frame(false));
+        resp.context_menu(|ui| {
+            if ui.button("Відкрити сторінку релізу").clicked() {
+                let _ = open::that(&self.upd.available.as_ref().map(|u| u.page.clone()).unwrap_or_default());
+                ui.close();
+            }
+        });
+    }
+
+    /// Версія в рядку стану: клік перевіряє оновлення.
+    pub(crate) fn version_widget(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let version = ui.add(
+            egui::Button::new(theme::small(format!("v{}", updater::CURRENT)))
+                .frame(false),
+        );
         let version = match updater::repo() {
             Some(repo) => version.on_hover_text(format!("Натисніть, щоб перевірити оновлення ({repo})")),
-            None => version.on_hover_text("Ця збірка не прив'язана до GitHub — оновлення вимкнені. Див. README, розділ «Оновлення»."),
+            None => version.on_hover_text("Ця збірка не прив'язана до GitHub — оновлення вимкнені."),
         };
         if version.clicked() {
             self.update_check(&ctx, true);
         }
+        if self.upd.checking {
+            ui.add(egui::Spinner::new().size(12.0));
+        }
         if let Some((text, err)) = &self.upd.status {
-            if *err {
-                ui.colored_label(RED, text);
-            } else {
-                ui.weak(text);
-            }
+            ui.label(RichText::new(text).size(12.5).color(if *err { RED } else { theme::MUTED }));
         }
     }
 }

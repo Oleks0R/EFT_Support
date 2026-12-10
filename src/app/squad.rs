@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, RichText};
 
-use super::{App, GOLD, GREEN, Msg, Payload, RED, Tab};
+use super::{theme, App, GOLD, GREEN, Msg, Payload, RED, Tab};
 use crate::api::Task;
 use crate::tracker::{self, Member, TaskStatus, Team, TokenInfo};
 
@@ -256,7 +256,9 @@ impl App {
         ctx.request_repaint_after(TEAM_REFRESH);
 
         let mut actions: Vec<SquadAction> = Vec::new();
-        egui::CentralPanel::default().show(ui, |ui| {
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(14)))
+            .show(ui, |ui| {
             self.squad_header(ui, &mut actions);
             if let Some(team) = &self.tt.team {
                 ui.separator();
@@ -299,48 +301,93 @@ impl App {
     fn squad_header(&mut self, ui: &mut egui::Ui, actions: &mut Vec<SquadAction>) {
         let mode_name = match self.progress.game_mode.as_str() { "pve" => "PvE", "seasonal" => "Сезон", _ => "PvP" };
         let prefix = tracker::expected_prefix(&self.progress.game_mode);
-        ui.heading(RichText::new(format!("Загін · {mode_name}")).strong());
+        ui.label(theme::title(theme::with_icon(theme::I_SQUAD, &format!("Загін · {mode_name}"))));
 
         let connected = self.progress.token().is_some();
         if !connected {
-            ui.add_space(4.0);
-            ui.label("Загін працює через TarkovTracker: учасники бачать квести один одного.");
-            ui.label(RichText::new("Як під'єднатися:").strong());
-            ui.horizontal(|ui| {
-                ui.label("1. Увійдіть на");
-                ui.hyperlink_to("tarkovtracker.org", tracker::SITE);
-                ui.label("(можна через Discord/Twitch/Google).");
-            });
-            ui.label("2. У розділі команди (Team) створіть команду або вступіть у команду друга за його посиланням-запрошенням.");
-            ui.label(format!(
-                "3. У налаштуваннях акаунта створіть API-токен для режиму {mode_name} (починається з {prefix}) \
-                 з дозволами на читання прогресу, читання прогресу команди та, за бажанням, запис прогресу."
-            ));
-            ui.label("4. Вставте токен нижче. Кожен учасник загону робить те саме у своїй програмі.");
-            ui.weak("Токен зберігається лише на цьому комп'ютері (eft_data/progress.json). Нікому його не показуйте.");
             ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                ui.label("API-токен:");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.tt.token_input)
-                        .password(true)
-                        .hint_text(format!("{prefix}…"))
-                        .desired_width(360.0),
-                );
-                let ok = !self.tt.token_input.trim().is_empty() && !self.tt.busy;
-                if ui.add_enabled(ok, egui::Button::new("Підключити")).clicked() {
-                    actions.push(SquadAction::Connect(self.tt.token_input.clone()));
+            ui.label(theme::muted("Загін працює через TarkovTracker: учасники бачать квести один одного й спільні цілі на мапах."));
+            ui.add_space(8.0);
+            let step = |ui: &mut egui::Ui, n: u32, add: &mut dyn FnMut(&mut egui::Ui)| {
+                ui.horizontal(|ui| {
+                    let (rect, _) = ui.allocate_exact_size(egui::vec2(26.0, 26.0), egui::Sense::hover());
+                    ui.painter().circle_filled(rect.center(), 13.0, theme::ACCENT_BG);
+                    ui.painter().text(
+                        rect.center(),
+                        egui::Align2::CENTER_CENTER,
+                        n.to_string(),
+                        egui::FontId::new(14.0, theme::semibold()),
+                        GOLD,
+                    );
+                    ui.add_space(4.0);
+                    ui.vertical(|ui| add(ui));
+                });
+                ui.add_space(6.0);
+            };
+            theme::card(ui, |ui| {
+                ui.set_max_width(720.0);
+                ui.label(theme::subtitle("Як під'єднатися"));
+                ui.add_space(8.0);
+                step(ui, 1, &mut |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label("Увійдіть на");
+                        ui.hyperlink_to("tarkovtracker.org", tracker::SITE);
+                        ui.label(theme::muted("(через Discord, Twitch або Google)"));
+                    });
+                });
+                step(ui, 2, &mut |ui| {
+                    ui.label("У розділі Team створіть команду або вступіть у команду друга за його запрошенням.");
+                });
+                step(ui, 3, &mut |ui| {
+                    ui.label(format!("У налаштуваннях акаунта створіть API-токен для режиму {mode_name}."));
+                    ui.label(theme::small(format!(
+                        "Він починається з {prefix}. Увімкніть дозволи: читання прогресу, прогрес команди, за бажанням — запис."
+                    )));
+                });
+                step(ui, 4, &mut |ui| {
+                    ui.label("Вставте токен сюди. Кожен учасник загону робить те саме у своїй програмі.");
+                });
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    egui::Frame::new()
+                        .fill(theme::FIELD)
+                        .stroke(egui::Stroke::new(1.0, theme::BORDER))
+                        .corner_radius(8)
+                        .inner_margin(egui::Margin::symmetric(9, 5))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(theme::I_KEY).color(theme::MUTED));
+                                ui.add(
+                                    egui::TextEdit::singleline(&mut self.tt.token_input)
+                                        .password(true)
+                                        .frame(egui::Frame::NONE)
+                                        .hint_text(format!("API-токен {prefix}…"))
+                                        .desired_width(380.0),
+                                );
+                            });
+                        });
+                    let ok = !self.tt.token_input.trim().is_empty() && !self.tt.busy;
+                    if ui.add_enabled(ok, theme::primary("Підключити")).clicked() {
+                        actions.push(SquadAction::Connect(self.tt.token_input.clone()));
+                    }
+                });
+                let t = self.tt.token_input.trim();
+                if !t.is_empty() && !t.starts_with(prefix) {
+                    ui.label(
+                        RichText::new(theme::with_icon(
+                            theme::I_WARN,
+                            &format!("Токен для режиму {mode_name} має починатися з {prefix}. Режим перемикається вгорі справа."),
+                        ))
+                        .color(GOLD),
+                    );
                 }
+                ui.add_space(4.0);
+                ui.label(theme::small(theme::with_icon(
+                    theme::I_INFO,
+                    "Токен зберігається лише на цьому комп'ютері. Нікому його не показуйте.",
+                )));
             });
-            let t = self.tt.token_input.trim();
-            if !t.is_empty() && !t.starts_with(prefix) {
-                ui.colored_label(
-                    GOLD,
-                    format!("Токен для режиму {mode_name} має починатися з {prefix}. Режим перемикається вгорі справа."),
-                );
-            }
         }
-
         ui.horizontal_wrapped(|ui| {
             if self.tt.busy {
                 ui.spinner();

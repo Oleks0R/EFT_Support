@@ -4,6 +4,7 @@ mod collect;
 mod livemap;
 mod raid;
 mod squad;
+mod theme;
 mod update;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -16,10 +17,9 @@ use serde::de::DeserializeOwned;
 use crate::api::{self, GoonReport, Item, Kind, MapInfo, Station, Task};
 use crate::store::{self, Cached, Progress};
 
-const GREEN: Color32 = Color32::from_rgb(110, 200, 120);
-const RED: Color32 = Color32::from_rgb(230, 95, 85);
-const GOLD: Color32 = Color32::from_rgb(220, 185, 90);
-const MAX_ROWS: usize = 400;
+const GREEN: Color32 = theme::GREEN;
+const RED: Color32 = theme::RED;
+const GOLD: Color32 = theme::ACCENT;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -188,7 +188,7 @@ pub struct App {
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        setup_fonts(&cc.egui_ctx);
+        theme::apply(&cc.egui_ctx);
         let progress: Progress = store::load_json("progress.json").unwrap_or_default();
         let (tx, rx) = channel();
         let tag = format!("{}_{}", progress.lang, api::api_mode(&progress.game_mode));
@@ -246,6 +246,20 @@ impl App {
             };
         }
         app.selected_map = arg("--map");
+        // Для перевірки: одразу відкрити картку (`--item Salewa`, `--task "Debut"`, `--station Medstation`).
+        fn find<'a>(q: &str, mut names: impl Iterator<Item = (&'a str, &'a str)>) -> Option<String> {
+            let q = q.to_lowercase();
+            names.find(|(_, n)| n.to_lowercase().contains(&q)).map(|(id, _)| id.to_string())
+        }
+        if let Some(q) = arg("--item") {
+            app.selected_item = find(&q, app.items.data.iter().map(|i| (i.id.as_str(), i.short_name.as_str())));
+        }
+        if let Some(q) = arg("--task") {
+            app.selected_task = find(&q, app.tasks.data.iter().map(|t| (t.id.as_str(), t.name.as_str())));
+        }
+        if let Some(q) = arg("--station") {
+            app.selected_station = find(&q, app.stations.data.iter().map(|s| (s.id.as_str(), s.name.as_str())));
+        }
         app
     }
 
@@ -307,88 +321,76 @@ impl App {
         let mut do_refresh = false;
         let mut settings_changed = false;
 
-        egui::Panel::top("top").show(ui, |ui| {
-            ui.add_space(4.0);
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("EFT Помічник").strong().size(20.0).color(GOLD));
-                ui.separator();
-                ui.selectable_value(&mut self.tab, Tab::Prices, RichText::new("Ціни").size(16.0));
-                ui.selectable_value(&mut self.tab, Tab::Quests, RichText::new("Квести").size(16.0));
-                ui.selectable_value(&mut self.tab, Tab::Raid, RichText::new("Рейд").size(16.0));
-                ui.selectable_value(&mut self.tab, Tab::Collect, RichText::new("Збір").size(16.0));
-                ui.selectable_value(&mut self.tab, Tab::Hideout, RichText::new("Схованка").size(16.0));
-                ui.selectable_value(&mut self.tab, Tab::Maps, RichText::new("Мапи").size(16.0));
-                ui.selectable_value(&mut self.tab, Tab::Squad, RichText::new("Загін").size(16.0));
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let loading = self.any_loading();
-                    if ui
-                        .add_enabled(!loading, egui::Button::new("Оновити дані"))
-                        .clicked()
-                    {
-                        do_refresh = true;
-                    }
-                    self.update_widget(ui);
-
-                    let mut lang = self.progress.lang.clone();
-                    egui::ComboBox::from_id_salt("lang")
-                        .selected_text(if lang == "ru" { "Дані: RU" } else { "Дані: EN" })
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut lang, "en".to_string(), "English");
-                            ui.selectable_value(&mut lang, "ru".to_string(), "Русский");
-                        });
-
-                    let mut mode = self.progress.game_mode.clone();
-                    egui::ComboBox::from_id_salt("mode")
-                        .selected_text(match mode.as_str() { "pve" => "PvE", "seasonal" => "Сезон", _ => "PvP" })
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut mode, "regular".to_string(), "PvP");
-                            ui.selectable_value(&mut mode, "pve".to_string(), "PvE");
-                            ui.selectable_value(&mut mode, "seasonal".to_string(), "Сезон");
-                        });
-
-                    if lang != self.progress.lang || mode != self.progress.game_mode {
-                        self.progress.lang = lang;
-                        self.progress.game_mode = mode;
-                        settings_changed = true;
+        egui::Panel::top("top")
+            .frame(
+                egui::Frame::new()
+                    .fill(theme::BG)
+                    .inner_margin(egui::Margin::symmetric(12, 8)),
+            )
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(theme::with_icon(theme::I_TARGET, "EFT Помічник"))
+                            .family(theme::semibold())
+                            .size(17.0)
+                            .color(GOLD),
+                    );
+                    ui.add_space(12.0);
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    for (t, icon, label) in [
+                        (Tab::Prices, theme::I_PRICES, "Ціни"),
+                        (Tab::Quests, theme::I_QUESTS, "Квести"),
+                        (Tab::Raid, theme::I_RAID, "Рейд"),
+                        (Tab::Collect, theme::I_COLLECT, "Збір"),
+                        (Tab::Hideout, theme::I_HIDEOUT, "Схованка"),
+                        (Tab::Maps, theme::I_MAPS, "Мапи"),
+                        (Tab::Squad, theme::I_SQUAD, "Загін"),
+                    ] {
+                        if theme::tab(ui, self.tab == t, icon, label).clicked() {
+                            self.tab = t;
+                        }
                     }
 
-                    if loading {
-                        ui.spinner();
-                        ui.label("Завантаження…");
-                    } else if let Some(t) = self.items.fetched_at {
-                        ui.weak(format!("оновлено {}", ago(t)));
-                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        if self.any_loading() {
+                            ui.add(egui::Spinner::new().size(18.0))
+                                .on_hover_text("Завантаження даних…");
+                        } else if theme::icon_button(ui, theme::I_REFRESH, "Оновити дані").clicked() {
+                            do_refresh = true;
+                        }
+
+                        let mut lang = self.progress.lang.clone();
+                        egui::ComboBox::from_id_salt("lang")
+                            .width(56.0)
+                            .selected_text(if lang == "ru" { "RU" } else { "EN" })
+                            .show_ui(ui, |ui| {
+                                ui.selectable_value(&mut lang, "en".to_string(), "English");
+                                ui.selectable_value(&mut lang, "ru".to_string(), "Русский");
+                            })
+                            .response
+                            .on_hover_text("Мова назв предметів і квестів (української в tarkov.dev немає)");
+
+                        let mut mode = self.progress.game_mode.clone();
+                        theme::segmented(
+                            ui,
+                            &mut mode,
+                            &[
+                                ("regular".to_string(), "PvP"),
+                                ("pve".to_string(), "PvE"),
+                                ("seasonal".to_string(), "Сезон"),
+                            ],
+                        );
+
+                        if lang != self.progress.lang || mode != self.progress.game_mode {
+                            self.progress.lang = lang;
+                            self.progress.game_mode = mode;
+                            settings_changed = true;
+                        }
+                        self.update_button(ui);
+                    });
                 });
             });
-
-            let errors: Vec<(&str, &String)> = [
-                ("ціни", self.items.error.as_ref()),
-                ("квести", self.tasks.error.as_ref()),
-                ("схованка", self.stations.error.as_ref()),
-                ("мапи", self.maps.error.as_ref()),
-            ]
-            .into_iter()
-            .filter_map(|(n, e)| e.map(|e| (n, e)))
-            .collect();
-            if !errors.is_empty() {
-                let names: Vec<&str> = errors.iter().map(|(n, _)| *n).collect();
-                let details: String = errors
-                    .iter()
-                    .map(|(n, e)| format!("{n}: {e}"))
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                ui.colored_label(
-                    RED,
-                    format!(
-                        "Не вдалося оновити ({}) — показано збережені дані, якщо вони є. Наведіть, щоб побачити деталі.",
-                        names.join(", ")
-                    ),
-                )
-                .on_hover_text(details);
-            }
-            ui.add_space(2.0);
-        });
 
         if settings_changed {
             self.progress.save();
@@ -402,124 +404,247 @@ impl App {
         }
     }
 
+    /// Рядок стану внизу: звідки дані, коли оновлено, помилки, версія.
+    fn status_bar(&mut self, ui: &mut egui::Ui) {
+        egui::Panel::bottom("status")
+            .frame(
+                egui::Frame::new()
+                    .fill(theme::BG)
+                    .inner_margin(egui::Margin::symmetric(12, 4)),
+            )
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    let fallback = api::USED_FALLBACK.load(std::sync::atomic::Ordering::Relaxed);
+                    let source = if fallback {
+                        "Дані: запасне джерело json.tarkov.dev"
+                    } else {
+                        "Дані: tarkov.dev"
+                    };
+                    let mut src = ui.label(theme::small(theme::with_icon(theme::I_CLOUD, source)));
+                    if fallback {
+                        src = src.on_hover_text("Основний сервер tarkov.dev не відповідає, тож дані беруться з його знімків. Вони оновлюються кожні кілька хвилин.");
+                    }
+                    let _ = src;
+                    if self.any_loading() {
+                        ui.label(theme::small("· оновлюю…"));
+                    } else if let Some(t) = self.items.fetched_at.or(self.tasks.fetched_at) {
+                        ui.label(theme::small(format!("· оновлено {}", ago(t))));
+                    }
+
+                    let errors: Vec<(&str, &String)> = [
+                        ("ціни", self.items.error.as_ref()),
+                        ("квести", self.tasks.error.as_ref()),
+                        ("схованка", self.stations.error.as_ref()),
+                        ("мапи", self.maps.error.as_ref()),
+                    ]
+                    .into_iter()
+                    .filter_map(|(n, e)| e.map(|e| (n, e)))
+                    .collect();
+                    if !errors.is_empty() {
+                        let names: Vec<&str> = errors.iter().map(|(n, _)| *n).collect();
+                        let details: String = errors
+                            .iter()
+                            .map(|(n, e)| format!("{n}: {e}"))
+                            .collect::<Vec<_>>()
+                            .join("\n\n");
+                        ui.add_space(8.0);
+                        ui.label(
+                            RichText::new(theme::with_icon(
+                                theme::I_WARN,
+                                &format!("Не вдалося оновити: {} (показано збережене)", names.join(", ")),
+                            ))
+                            .size(12.5)
+                            .color(RED),
+                        )
+                        .on_hover_text(details);
+                    }
+
+                    if self.progress.log_sync
+                        && let Some(m) = self.current_map_name()
+                    {
+                        ui.add_space(8.0);
+                        ui.label(theme::small(theme::with_icon(theme::I_GAME, &format!("Останній рейд: {m}"))));
+                    }
+
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        self.version_widget(ui);
+                    });
+                });
+            });
+    }
     // ------------------------------------------------------------ ЦІНИ
 
     fn prices_tab(&mut self, ui: &mut egui::Ui) {
         if let Some(id) = self.selected_item.clone() {
-            let mut close = false;
-            if let Some(item) = self.items.data.iter().find(|i| i.id == id) {
-                egui::Panel::right("item_details")
-                    .resizable(true)
-                    .default_size(380.0)
-                    .show(ui, |ui| {
-                        close = item_details(ui, item);
-                    });
-            } else {
-                close = true;
-            }
-            if close {
-                self.selected_item = None;
+            match self.items.data.iter().find(|i| i.id == id).cloned() {
+                Some(item) => {
+                    let uses = self.item_uses(&item.id);
+                    let mut close = false;
+                    egui::Panel::right("item_details")
+                        .resizable(true)
+                        .default_size(390.0)
+                        .min_size(320.0)
+                        .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(12)))
+                        .show(ui, |ui| {
+                            close = item_details(ui, &mut self.images, &item, &uses);
+                        });
+                    if close {
+                        self.selected_item = None;
+                    }
+                }
+                None => self.selected_item = None,
             }
         }
 
         let mut clicked: Option<String> = None;
-        egui::CentralPanel::default().show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label("Пошук:");
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.item_query)
-                        .hint_text("назва або скорочення, напр. LEDX, Salewa")
-                        .desired_width(320.0),
-                );
-                ui.label("Сортування:");
-                egui::ComboBox::from_id_salt("item_sort")
-                    .selected_text(self.item_sort.label())
-                    .show_ui(ui, |ui| {
-                        for s in [ItemSort::Flea, ItemSort::Trader, ItemSort::PerSlot, ItemSort::Name] {
-                            ui.selectable_value(&mut self.item_sort, s, s.label());
-                        }
-                    });
-            });
-            ui.separator();
-
-            if self.items.data.is_empty() {
-                empty_state(ui, self.items.loading, "цін");
-                return;
-            }
-
-            let q = self.item_query.trim().to_lowercase();
-            let mut list: Vec<&Item> = self
-                .items
-                .data
-                .iter()
-                .filter(|i| {
-                    q.is_empty()
-                        || i.name.to_lowercase().contains(&q)
-                        || i.short_name.to_lowercase().contains(&q)
-                })
-                .collect();
-            match self.item_sort {
-                ItemSort::Name => list.sort_by(|a, b| a.name.cmp(&b.name)),
-                ItemSort::Flea => list.sort_by_key(|i| std::cmp::Reverse(i.flea().unwrap_or(0))),
-                ItemSort::Trader => list.sort_by_key(|i| {
-                    std::cmp::Reverse(i.best_trader().and_then(|p| p.price_rub).unwrap_or(0))
-                }),
-                ItemSort::PerSlot => list.sort_by_key(|i| std::cmp::Reverse(i.per_slot())),
-            }
-
-            let total = list.len();
-            ui.weak(if total > MAX_ROWS {
-                format!("Знайдено {total}, показано перші {MAX_ROWS}. Уточніть пошук.")
-            } else {
-                format!("Знайдено: {total}")
-            });
-
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    egui::Grid::new("items_grid")
-                        .striped(true)
-                        .num_columns(6)
-                        .spacing([18.0, 6.0])
-                        .show(ui, |ui| {
-                            for h in ["Предмет", "Барахолка (24г)", "Зміна 48г", "Найкращий торговець", "₽ / слот", "Розмір"] {
-                                ui.label(RichText::new(h).strong());
-                            }
-                            ui.end_row();
-
-                            for item in list.iter().take(MAX_ROWS) {
-                                let text = format!("{}  ({})", item.name, item.short_name);
-                                if ui.link(text).clicked() {
-                                    clicked = Some(item.id.clone());
-                                }
-                                ui.label(item.flea().map(fmt_rub).unwrap_or_else(|| "—".into()));
-                                match item.change_last48h_percent {
-                                    Some(c) if c.abs() > 0.01 => {
-                                        let color = if c > 0.0 { GREEN } else { RED };
-                                        ui.colored_label(color, format!("{c:+.1}%"));
-                                    }
-                                    _ => {
-                                        ui.weak("—");
-                                    }
-                                }
-                                match item.best_trader() {
-                                    Some(p) => ui.label(format!(
-                                        "{} — {}",
-                                        p.vendor.name,
-                                        fmt_rub(p.price_rub.unwrap_or(0))
-                                    )),
-                                    None => ui.weak("—"),
-                                };
-                                ui.label(fmt_rub(item.per_slot()));
-                                ui.weak(format!("{}×{}", item.width, item.height));
-                                ui.end_row();
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(12)))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    theme::search(ui, &mut self.item_query, "Назва або скорочення: LEDX, Salewa, ключ…", 380.0);
+                    ui.add_space(8.0);
+                    ui.label(theme::muted("Сортувати:"));
+                    egui::ComboBox::from_id_salt("item_sort")
+                        .width(150.0)
+                        .selected_text(self.item_sort.label())
+                        .show_ui(ui, |ui| {
+                            for s in [ItemSort::Flea, ItemSort::Trader, ItemSort::PerSlot, ItemSort::Name] {
+                                ui.selectable_value(&mut self.item_sort, s, s.label());
                             }
                         });
                 });
-        });
+                ui.add_space(8.0);
+
+                if self.items.data.is_empty() {
+                    empty_state(ui, self.items.loading, "цін");
+                    return;
+                }
+
+                let q = self.item_query.trim().to_lowercase();
+                let mut list: Vec<&Item> = self
+                    .items
+                    .data
+                    .iter()
+                    .filter(|i| {
+                        q.is_empty()
+                            || i.name.to_lowercase().contains(&q)
+                            || i.short_name.to_lowercase().contains(&q)
+                    })
+                    .collect();
+                match self.item_sort {
+                    ItemSort::Name => list.sort_by(|a, b| a.name.cmp(&b.name)),
+                    ItemSort::Flea => list.sort_by_key(|i| std::cmp::Reverse(i.flea().unwrap_or(0))),
+                    ItemSort::Trader => list.sort_by_key(|i| {
+                        std::cmp::Reverse(i.best_trader().and_then(|p| p.price_rub).unwrap_or(0))
+                    }),
+                    ItemSort::PerSlot => list.sort_by_key(|i| std::cmp::Reverse(i.per_slot())),
+                }
+                if list.is_empty() {
+                    theme::empty(ui, theme::I_SEARCH, "Нічого не знайдено", "Спробуйте коротшу назву або скорочення, наприклад «GPU».");
+                    return;
+                }
+
+                let (icon_w, flea_w, change_w, trader_w) = (36.0, 120.0, 84.0, 190.0);
+                let name_w = (ui.available_width() - icon_w - flea_w - change_w - trader_w - 4.0 * 8.0 - 24.0).max(160.0);
+                ui.label(theme::small(format!("Предметів: {}", list.len())));
+                theme::header_row(
+                    ui,
+                    &[
+                        (icon_w, egui::Align::Min, ""),
+                        (name_w, egui::Align::Min, "Предмет"),
+                        (flea_w, egui::Align::Max, "Барахолка, 24 год"),
+                        (change_w, egui::Align::Max, "48 год"),
+                        (trader_w, egui::Align::Max, "Торговцю"),
+                    ],
+                );
+                let selected = self.selected_item.clone();
+                let images = &mut self.images;
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show_rows(ui, 44.0, list.len(), |ui, range| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        for item in &list[range] {
+                            let resp = theme::row(ui, selected.as_deref() == Some(item.id.as_str()), 44.0, |ui| {
+                                theme::cell(ui, icon_w, egui::Align::Min, |ui| {
+                                    collect::icon(images, ui, item.icon_link.as_deref(), 34.0)
+                                });
+                                theme::two_lines(
+                                    ui,
+                                    name_w,
+                                    RichText::new(&item.name),
+                                    theme::small(format!(
+                                        "{} · {}×{} · {} за слот",
+                                        item.short_name,
+                                        item.width,
+                                        item.height,
+                                        fmt_rub(item.per_slot())
+                                    )),
+                                );
+                                theme::cell(ui, flea_w, egui::Align::Max, |ui| match item.flea() {
+                                    Some(v) => ui.label(RichText::new(fmt_rub(v)).family(theme::semibold()).color(GOLD)),
+                                    None => ui.label(theme::muted("немає")),
+                                });
+                                theme::cell(ui, change_w, egui::Align::Max, |ui| match item.change_last48h_percent {
+                                    Some(c) if c.abs() > 0.05 => {
+                                        ui.label(RichText::new(format!("{c:+.1}%")).color(if c > 0.0 { GREEN } else { RED }))
+                                    }
+                                    _ => ui.label(theme::muted("—")),
+                                });
+                                theme::cell(ui, trader_w, egui::Align::Max, |ui| match item.best_trader() {
+                                    Some(p) => {
+                                        ui.label(fmt_rub(p.price_rub.unwrap_or(0)));
+                                        ui.label(theme::small(&p.vendor.name))
+                                    }
+                                    None => ui.label(theme::muted("—")),
+                                });
+                            });
+                            if resp.clicked() {
+                                clicked = Some(item.id.clone());
+                            }
+                        }
+                    });
+            });
         if clicked.is_some() {
             self.selected_item = clicked;
         }
+    }
+
+    /// Де ще потрібен предмет: незбудовані рівні схованки й невиконані квести.
+    fn item_uses(&self, id: &str) -> Vec<ItemUse> {
+        let mut out = Vec::new();
+        for s in &self.stations.data {
+            let cur = self.progress.station_level(&s.id);
+            for lvl in s.levels.iter().filter(|l| l.level > cur) {
+                for r in lvl.item_requirements.iter().filter(|r| r.item.id == id) {
+                    out.push(ItemUse {
+                        hideout: true,
+                        label: format!("{} · рівень {}", s.name, lvl.level),
+                        count: r.count as i64,
+                        fir: r.found_in_raid(),
+                    });
+                }
+            }
+        }
+        for t in self.tasks.data.iter().filter(|t| !self.progress.is_done(&t.id)) {
+            for o in &t.objectives {
+                let hit = match o.r#type.as_str() {
+                    "giveItem" | "plantItem" => o.items().any(|i| i.id == id),
+                    "mark" => o.marker_item.as_ref().is_some_and(|i| i.id == id),
+                    "useItem" => o.use_any.iter().flatten().any(|i| i.id == id),
+                    _ => false,
+                };
+                if hit {
+                    out.push(ItemUse {
+                        hideout: false,
+                        label: t.name.clone(),
+                        count: o.count.max(1),
+                        fir: o.found_in_raid,
+                    });
+                }
+            }
+        }
+        out
     }
 
     // ------------------------------------------------------------ КВЕСТИ
@@ -530,13 +655,11 @@ impl App {
         egui::Panel::left("quest_list")
             .resizable(true)
             .default_size(400.0)
+            .min_size(300.0)
+            .frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin::same(12)))
             .show(ui, |ui| {
-                ui.add_space(4.0);
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.task_query)
-                        .hint_text("Пошук квесту…")
-                        .desired_width(f32::INFINITY),
-                );
+                let w = ui.available_width();
+                theme::search(ui, &mut self.task_query, "Пошук квесту…", w);
 
                 let mut traders: Vec<&str> = Vec::new();
                 let mut maps: BTreeSet<&str> = BTreeSet::new();
@@ -550,7 +673,9 @@ impl App {
                 }
 
                 ui.horizontal(|ui| {
+                    let half = (ui.available_width() - 40.0) / 2.0;
                     egui::ComboBox::from_id_salt("trader")
+                        .width(half)
                         .selected_text(if self.task_trader.is_empty() {
                             "Усі торговці"
                         } else {
@@ -563,6 +688,7 @@ impl App {
                             }
                         });
                     egui::ComboBox::from_id_salt("task_map")
+                        .width(half)
                         .selected_text(if self.task_map.is_empty() {
                             "Усі мапи"
                         } else {
@@ -594,12 +720,22 @@ impl App {
                     .filter(|t| self.progress.is_done(&t.id))
                     .count();
                 if kappa_total > 0 {
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(theme::with_icon(theme::I_TROPHY, "Kappa")).color(GOLD));
+                        ui.label(RichText::new(format!("{kappa_done}/{kappa_total}")).family(theme::semibold()));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(theme::small(format!("усього виконано {all_done}")));
+                        });
+                    });
                     ui.add(
                         egui::ProgressBar::new(kappa_done as f32 / kappa_total as f32)
-                            .text(format!("Kappa: {kappa_done}/{kappa_total}  ·  усього виконано {all_done}")),
+                            .desired_height(6.0)
+                            .fill(GOLD)
+                            .corner_radius(3),
                     );
                 }
-                ui.separator();
+                ui.add_space(6.0);
 
                 if self.tasks.data.is_empty() {
                     empty_state(ui, self.tasks.loading, "квестів");
@@ -624,27 +760,43 @@ impl App {
                     .filter(|t| !self.hide_done || !self.progress.is_done(&t.id))
                     .collect();
 
-                ui.weak(format!("Квестів: {}", list.len()));
+                ui.label(theme::small(format!("Квестів: {}", list.len())));
+                let progress = &self.progress;
+                let selected_task = self.selected_task.clone();
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        for t in list {
-                            let done = self.progress.is_done(&t.id);
-                            let active = !done && self.progress.is_active(&t.id);
-                            let mut text = RichText::new(format!(
-                                "{}{}   · {} · рів. {}",
-                                if done { "✔ " } else if active { "● " } else { "" },
-                                t.name,
-                                t.trader.name,
-                                t.min_player_level
-                            ));
-                            if done {
-                                text = text.color(GREEN);
-                            } else if t.kappa_required {
-                                text = text.color(GOLD);
-                            }
-                            let selected = self.selected_task.as_deref() == Some(t.id.as_str());
-                            if ui.selectable_label(selected, text).clicked() {
+                    .show_rows(ui, 42.0, list.len(), |ui, range| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        for t in &list[range] {
+                            let done = progress.is_done(&t.id);
+                            let active = !done && progress.is_active(&t.id);
+                            let selected = selected_task.as_deref() == Some(t.id.as_str());
+                            let resp = theme::row(ui, selected, 42.0, |ui| {
+                                let (ic, col, tip) = if done {
+                                    (theme::I_DONE, GREEN, "Виконано")
+                                } else if active {
+                                    (theme::I_DOT, GOLD, "Прийнято")
+                                } else {
+                                    (theme::I_DOT, theme::BORDER, "Не розпочато")
+                                };
+                                ui.label(RichText::new(ic).color(col)).on_hover_text(tip);
+                                ui.vertical(|ui| {
+                                    ui.spacing_mut().item_spacing.y = 0.0;
+                                    let mut name = RichText::new(&t.name);
+                                    if done {
+                                        name = name.color(theme::MUTED);
+                                    }
+                                    ui.add(egui::Label::new(name).truncate());
+                                    ui.label(theme::small(format!("{} · рівень {}", t.trader.name, t.min_player_level)));
+                                });
+                                if t.kappa_required {
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                        ui.label(RichText::new(theme::I_STAR).color(GOLD).size(12.0))
+                                            .on_hover_text("Потрібен для Kappa");
+                                    });
+                                }
+                            });
+                            if resp.clicked() {
                                 clicked = Some(t.id.clone());
                             }
                         }
@@ -652,23 +804,34 @@ impl App {
             });
 
         let mut action: Option<QuestAction> = None;
-        egui::CentralPanel::default().show(ui, |ui| {
-            let task = self
-                .selected_task
-                .as_ref()
-                .and_then(|id| self.tasks.data.iter().find(|t| &t.id == id));
-            match task {
-                Some(task) => {
-                    let squad = self.squad_statuses(&task.id);
-                    action = task_details(ui, task, &self.tasks.data, self.progress.is_done(&task.id), self.progress.is_active(&task.id), &squad);
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(14)))
+            .show(ui, |ui| {
+                let task = self
+                    .selected_task
+                    .as_ref()
+                    .and_then(|id| self.tasks.data.iter().find(|t| &t.id == id));
+                match task {
+                    Some(task) => {
+                        let squad = self.squad_statuses(&task.id);
+                        action = task_details(
+                            ui,
+                            &mut self.images,
+                            task,
+                            &self.tasks.data,
+                            self.progress.is_done(&task.id),
+                            self.progress.is_active(&task.id),
+                            &squad,
+                        );
+                    }
+                    None => theme::empty(
+                        ui,
+                        theme::I_QUESTS,
+                        "Оберіть квест у списку ліворуч",
+                        "Тут будуть цілі, нагороди, ланцюжок квестів і прогрес загону.",
+                    ),
                 }
-                None => {
-                    ui.centered_and_justified(|ui| {
-                        ui.weak("Оберіть квест у списку ліворуч");
-                    });
-                }
-            }
-        });
+            });
 
         if clicked.is_some() {
             self.selected_task = clicked;
@@ -690,18 +853,18 @@ impl App {
         egui::Panel::left("stations")
             .resizable(true)
             .default_size(300.0)
+            .min_size(240.0)
+            .frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin::same(12)))
             .show(ui, |ui| {
-                ui.add_space(4.0);
-                if ui
-                    .selectable_label(
-                        self.selected_station.is_none(),
-                        RichText::new("Усі потрібні предмети").strong(),
-                    )
-                    .clicked()
+                if theme::row(ui, self.selected_station.is_none(), 36.0, |ui| {
+                    ui.label(RichText::new(theme::with_icon(theme::I_COLLECT, "Усі потрібні предмети")).family(theme::semibold()));
+                })
+                .clicked()
                 {
                     self.selected_station = None;
                 }
-                ui.separator();
+                ui.add_space(6.0);
+                ui.label(theme::subtitle("Модулі"));
                 if self.stations.data.is_empty() {
                     empty_state(ui, self.stations.loading, "схованки");
                     return;
@@ -711,15 +874,23 @@ impl App {
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
                         for s in stations {
                             let cur = self.progress.station_level(&s.id);
                             let max = s.max_level();
-                            let mut text = RichText::new(format!("{}   {cur}/{max}", s.name));
-                            if cur >= max {
-                                text = text.color(GREEN);
-                            }
                             let selected = self.selected_station.as_deref() == Some(s.id.as_str());
-                            if ui.selectable_label(selected, text).clicked() {
+                            let resp = theme::row(ui, selected, 32.0, |ui| {
+                                let name = RichText::new(&s.name);
+                                ui.label(if cur >= max { name.color(theme::MUTED) } else { name });
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                    if cur >= max {
+                                        theme::chip(ui, theme::with_icon(theme::I_CHECK, &format!("{cur}/{max}")), GREEN, theme::GREEN_BG);
+                                    } else {
+                                        theme::chip(ui, format!("{cur}/{max}"), theme::TEXT, theme::CARD_HI);
+                                    }
+                                });
+                            });
+                            if resp.clicked() {
                                 self.selected_station = Some(s.id.clone());
                             }
                         }
@@ -727,43 +898,44 @@ impl App {
             });
 
         let mut new_level: Option<(String, i64)> = None;
-        egui::CentralPanel::default().show(ui, |ui| {
-            let station = self
-                .selected_station
-                .as_ref()
-                .and_then(|id| self.stations.data.iter().find(|s| &s.id == id));
-            match station {
-                Some(s) => {
-                    let cur = self.progress.station_level(&s.id);
-                    ui.heading(RichText::new(&s.name).strong());
-                    ui.horizontal(|ui| {
-                        ui.label("Мій поточний рівень:");
-                        let mut lvl = cur;
-                        egui::ComboBox::from_id_salt("station_level")
-                            .selected_text(lvl.to_string())
-                            .show_ui(ui, |ui| {
-                                for l in 0..=s.max_level() {
-                                    ui.selectable_value(&mut lvl, l, l.to_string());
-                                }
-                            });
-                        if lvl != cur {
-                            new_level = Some((s.id.clone(), lvl));
-                        }
-                    });
-                    ui.separator();
-                    egui::ScrollArea::vertical()
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
-                            let mut levels: Vec<_> = s.levels.iter().collect();
-                            levels.sort_by_key(|l| l.level);
-                            for lvl in levels {
-                                station_level_ui(ui, &s.id, lvl, lvl.level <= cur);
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(14)))
+            .show(ui, |ui| {
+                let station = self
+                    .selected_station
+                    .as_ref()
+                    .and_then(|id| self.stations.data.iter().find(|s| &s.id == id))
+                    .cloned();
+                match station {
+                    Some(s) => {
+                        let cur = self.progress.station_level(&s.id);
+                        ui.horizontal(|ui| {
+                            ui.label(theme::title(&s.name));
+                            ui.add_space(12.0);
+                            ui.label(theme::muted("Мій рівень:"));
+                            let mut lvl = cur;
+                            let opts: Vec<(i64, String)> = (0..=s.max_level()).map(|l| (l, l.to_string())).collect();
+                            let opts: Vec<(i64, &str)> = opts.iter().map(|(l, s)| (*l, s.as_str())).collect();
+                            theme::segmented(ui, &mut lvl, &opts);
+                            if lvl != cur {
+                                new_level = Some((s.id.clone(), lvl));
                             }
                         });
+                        ui.add_space(6.0);
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                let mut levels: Vec<_> = s.levels.iter().collect();
+                                levels.sort_by_key(|l| l.level);
+                                for lvl in levels {
+                                    station_level_ui(ui, &mut self.images, &s.id, lvl, lvl.level <= cur);
+                                    ui.add_space(8.0);
+                                }
+                            });
+                    }
+                    None => self.hideout_summary(ui),
                 }
-                None => self.hideout_summary(ui),
-            }
-        });
+            });
 
         if let Some((id, lvl)) = new_level {
             self.progress.set_station_level(&id, lvl);
@@ -771,72 +943,88 @@ impl App {
         }
     }
 
-    fn hideout_summary(&self, ui: &mut egui::Ui) {
-        ui.heading("Що ще потрібно зібрати для схованки");
-        ui.weak("Враховуються лише рівні, вищі за ваш поточний (вкажіть рівні у кожному модулі ліворуч).");
-        ui.separator();
+    fn hideout_summary(&mut self, ui: &mut egui::Ui) {
+        ui.label(theme::title("Що ще потрібно для схованки"));
+        ui.label(theme::small(theme::with_icon(
+            theme::I_INFO,
+            "Враховуються лише рівні, вищі за ваш поточний. Рівні вказуються в кожному модулі ліворуч.",
+        )));
+        ui.add_space(6.0);
         if self.stations.data.is_empty() {
             empty_state(ui, self.stations.loading, "схованки");
             return;
         }
 
-        let mut need: BTreeMap<String, (String, f64)> = BTreeMap::new();
+        let mut need: BTreeMap<String, (api::ItemRef, f64)> = BTreeMap::new();
         for s in &self.stations.data {
             let cur = self.progress.station_level(&s.id);
             for lvl in s.levels.iter().filter(|l| l.level > cur) {
                 for req in &lvl.item_requirements {
                     let e = need
                         .entry(req.item.id.clone())
-                        .or_insert_with(|| (req.item.name.clone(), 0.0));
+                        .or_insert_with(|| (req.item.clone(), 0.0));
                     e.1 += req.count;
                 }
             }
         }
         if need.is_empty() {
-            ui.colored_label(GREEN, "Схованку повністю збудовано!");
+            theme::empty(ui, theme::I_DONE, "Схованку повністю збудовано!", "Більше нічого збирати не потрібно.");
             return;
         }
 
         let prices: HashMap<&str, &Item> =
             self.items.data.iter().map(|i| (i.id.as_str(), i)).collect();
-        let mut rows: Vec<(&String, f64, Option<i64>)> = need
-            .iter()
-            .map(|(id, (name, count))| {
+        let mut rows: Vec<(api::ItemRef, f64, Option<i64>)> = need
+            .into_values()
+            .map(|(item, count)| {
                 let cost = prices
-                    .get(id.as_str())
+                    .get(item.id.as_str())
                     .and_then(|i| i.buy_cost())
                     .map(|c| (c as f64 * count) as i64);
-                (name, *count, cost)
+                (item, count, cost)
             })
             .collect();
         rows.sort_by_key(|r| std::cmp::Reverse(r.2.unwrap_or(0)));
         let total: i64 = rows.iter().filter_map(|r| r.2).sum();
 
-        ui.label(
-            RichText::new(format!("Орієнтовна вартість усього: {}", fmt_rub(total)))
-                .strong()
-                .color(GOLD),
+        ui.horizontal(|ui| {
+            theme::stat(ui, 220.0, "Орієнтовна вартість усього", RichText::new(fmt_rub(total)).color(GOLD));
+            theme::stat(ui, 160.0, "Різних предметів", RichText::new(rows.len().to_string()));
+        });
+        ui.add_space(6.0);
+
+        let (icon_w, count_w, cost_w) = (40.0, 100.0, 150.0);
+        let name_w = (ui.available_width() - icon_w - count_w - cost_w - 3.0 * 8.0 - 24.0).max(180.0);
+        theme::header_row(
+            ui,
+            &[
+                (icon_w, egui::Align::Min, ""),
+                (name_w, egui::Align::Min, "Предмет"),
+                (count_w, egui::Align::Max, "Кількість"),
+                (cost_w, egui::Align::Max, "≈ Вартість"),
+            ],
         );
-        ui.add_space(4.0);
+        let images = &mut self.images;
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
-            .show(ui, |ui| {
-                egui::Grid::new("hideout_need")
-                    .striped(true)
-                    .num_columns(3)
-                    .spacing([24.0, 6.0])
-                    .show(ui, |ui| {
-                        ui.label(RichText::new("Предмет").strong());
-                        ui.label(RichText::new("Кількість").strong());
-                        ui.label(RichText::new("≈ Вартість").strong());
-                        ui.end_row();
-                        for (name, count, cost) in rows {
-                            ui.label(name);
-                            ui.label(fmt_count(count));
-                            ui.label(cost.map(fmt_rub).unwrap_or_else(|| "—".into()));
-                            ui.end_row();
-                        }
+            .show_rows(ui, 40.0, rows.len(), |ui, range| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                for (item, count, cost) in &rows[range] {
+                    theme::row(ui, false, 40.0, |ui| {
+                        theme::cell(ui, icon_w, egui::Align::Min, |ui| {
+                            collect::icon(images, ui, item.icon_link.as_deref(), 32.0)
+                        });
+                        theme::cell(ui, name_w, egui::Align::Min, |ui| {
+                            ui.add(egui::Label::new(&item.name).truncate())
+                        });
+                        theme::cell(ui, count_w, egui::Align::Max, |ui| {
+                            ui.label(RichText::new(format!("×{}", fmt_count(*count))).family(theme::semibold()))
+                        });
+                        theme::cell(ui, cost_w, egui::Align::Max, |ui| {
+                            ui.label(cost.map(fmt_rub).map(RichText::new).unwrap_or_else(|| theme::muted("—")))
+                        });
                     });
+                }
             });
     }
 
@@ -848,52 +1036,65 @@ impl App {
         } else {
             self.maps.data.clone()
         };
+        let current = self.current_map().map(|m| m.id.clone());
         egui::Panel::left("maps_list")
             .resizable(true)
-            .default_size(240.0)
+            .default_size(230.0)
+            .frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin::same(12)))
             .show(ui, |ui| {
-                ui.add_space(4.0);
+                ui.label(theme::subtitle("Локації"));
                 if all_maps.is_empty() {
                     empty_state(ui, self.maps.loading, "мап");
                     return;
                 }
                 if self.maps.data.is_empty() {
-                    ui.weak("API недоступне: показано лише мапи без виходів і квестів.");
+                    ui.label(theme::small("Дані недоступні: показано лише мапи без виходів і квестів."));
                 }
                 let mut maps: Vec<&MapInfo> = all_maps.iter().collect();
                 maps.sort_by(|a, b| a.name.cmp(&b.name));
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
                         for m in maps {
                             let selected = self.selected_map.as_deref() == Some(m.id.as_str());
-                            if ui
-                                .selectable_label(selected, RichText::new(&m.name).size(16.0))
-                                .clicked()
-                            {
+                            let resp = theme::row(ui, selected, 34.0, |ui| {
+                                ui.label(RichText::new(theme::I_MAPS).color(theme::MUTED));
+                                ui.label(&m.name);
+                                if current.as_deref() == Some(m.id.as_str()) {
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                        ui.label(RichText::new(theme::I_PIN).color(GREEN))
+                                            .on_hover_text("Остання локація з логів гри");
+                                    });
+                                }
+                            });
+                            if resp.clicked() {
                                 self.selected_map = Some(m.id.clone());
                             }
                         }
                     });
             });
 
-        egui::CentralPanel::default().show(ui, |ui| {
-            let map = self
-                .selected_map
-                .as_ref()
-                .and_then(|id| all_maps.iter().find(|m| &m.id == id));
-            match map {
-                Some(m) => {
-                    let m = m.clone();
-                    self.live_map_central(ui, &m);
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(8)))
+            .show(ui, |ui| {
+                let map = self
+                    .selected_map
+                    .as_ref()
+                    .and_then(|id| all_maps.iter().find(|m| &m.id == id));
+                match map {
+                    Some(m) => {
+                        let m = m.clone();
+                        self.live_map_central(ui, &m);
+                    }
+                    None => theme::empty(
+                        ui,
+                        theme::I_MAPS,
+                        "Оберіть локацію ліворуч",
+                        "Покажемо мапу з виходами, босами та точками квестів.",
+                    ),
                 }
-                None => {
-                    ui.centered_and_justified(|ui| {
-                        ui.weak("Оберіть локацію у списку ліворуч");
-                    });
-                }
-            }
-        });
+            });
     }
 }
 
@@ -904,6 +1105,7 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         self.images.pump(&ctx);
         self.top_bar(ui);
+        self.status_bar(ui);
         match self.tab {
             Tab::Prices => self.prices_tab(ui),
             Tab::Quests => self.quests_tab(ui),
@@ -923,86 +1125,126 @@ enum QuestAction {
     SetDone(String, bool),
 }
 
-/// Повертає `true`, якщо панель треба закрити.
-fn item_details(ui: &mut egui::Ui, item: &Item) -> bool {
-    let mut close = false;
-    ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        ui.heading(RichText::new(&item.name).strong());
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button("✖").clicked() {
-                close = true;
-            }
-        });
-    });
-    ui.weak(format!("{} · розмір {}×{}", item.short_name, item.width, item.height));
-    ui.separator();
+struct ItemUse {
+    hideout: bool,
+    label: String,
+    count: i64,
+    fir: bool,
+}
 
+/// Картка предмета. Повертає `true`, якщо панель треба закрити.
+fn item_details(ui: &mut egui::Ui, images: &mut crate::images::ImageCache, item: &Item, uses: &[ItemUse]) -> bool {
+    let mut close = false;
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-        egui::Grid::new("item_info").num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
+        theme::card(ui, |ui| {
+            ui.horizontal(|ui| {
+                collect::icon(images, ui, item.icon_link.as_deref(), 60.0);
+                ui.vertical(|ui| {
+                    ui.set_max_width(ui.available_width() - 40.0);
+                    ui.add(egui::Label::new(theme::subtitle(&item.name)).wrap());
+                    ui.label(theme::small(format!("{} · розмір {}×{}", item.short_name, item.width, item.height)));
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                    if theme::icon_button(ui, theme::I_CLOSE, "Закрити").clicked() {
+                        close = true;
+                    }
+                });
+            });
+            ui.add_space(8.0);
+            let half = (ui.available_width() - 8.0) / 2.0;
             let opt = |v: Option<i64>| v.filter(|v| *v > 0).map(fmt_rub).unwrap_or_else(|| "—".into());
-            ui.label("Барахолка, середня 24г:");
-            ui.label(RichText::new(opt(item.avg24h_price)).strong().color(GOLD));
-            ui.end_row();
-            ui.label("Мінімальна за 24г:");
-            ui.label(opt(item.low24h_price));
-            ui.end_row();
-            ui.label("Остання найнижча:");
-            ui.label(opt(item.last_low_price));
-            ui.end_row();
-            ui.label("Базова ціна:");
-            ui.label(fmt_rub(item.base_price));
-            ui.end_row();
-            ui.label("Найкраще за слот:");
-            ui.label(fmt_rub(item.per_slot()));
-            ui.end_row();
+            ui.horizontal(|ui| {
+                theme::stat(ui, half, "Барахолка, 24 год", RichText::new(opt(item.flea())).color(GOLD));
+                let trader = item.best_trader();
+                theme::stat(
+                    ui,
+                    half,
+                    &format!("Торговцю{}", trader.map(|p| format!(" · {}", p.vendor.name)).unwrap_or_default()),
+                    RichText::new(opt(trader.and_then(|p| p.price_rub))),
+                );
+            });
+            ui.horizontal(|ui| {
+                theme::stat(ui, half, "За слот", RichText::new(fmt_rub(item.per_slot())));
+                let (txt, col) = match item.change_last48h_percent {
+                    Some(c) if c.abs() > 0.05 => (format!("{c:+.1}%"), if c > 0.0 { GREEN } else { RED }),
+                    _ => ("—".into(), theme::TEXT),
+                };
+                theme::stat(ui, half, "Зміна за 48 год", RichText::new(txt).color(col));
+            });
         });
 
         ui.add_space(8.0);
-        ui.label(RichText::new("Продати").strong());
+        if !uses.is_empty() {
+            theme::section(ui, theme::I_COLLECT, "Потрібно для", |ui| {
+                for u in uses {
+                    ui.horizontal(|ui| {
+                        ui.label(theme::muted(if u.hideout { theme::I_HIDEOUT } else { theme::I_QUESTS }));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(RichText::new(format!("×{}", u.count)).family(theme::semibold()));
+                            if u.fir {
+                                theme::chip(ui, "FIR", GOLD, theme::ACCENT_BG)
+                                    .on_hover_text("Потрібно «знайдене в рейді»");
+                            }
+                            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                                ui.add(egui::Label::new(&u.label).truncate());
+                            });
+                        });
+                    });
+                }
+            });
+            ui.add_space(8.0);
+        }
+
         let mut sell: Vec<_> = item.sell_for.iter().collect();
         sell.sort_by_key(|p| std::cmp::Reverse(p.price_rub.unwrap_or(0)));
-        price_list(ui, "sell", &sell);
-
+        theme::section(ui, theme::I_PRICES, "Продати", |ui| {
+            if sell.is_empty() {
+                ui.label(theme::muted("Ніхто не купує"));
+            }
+            price_list(ui, &sell);
+        });
         ui.add_space(8.0);
-        ui.label(RichText::new("Купити").strong());
         let mut buy: Vec<_> = item.buy_for.iter().collect();
         buy.sort_by_key(|p| p.price_rub.unwrap_or(0));
-        if buy.is_empty() {
-            ui.weak("Ніхто не продає");
-        } else {
-            price_list(ui, "buy", &buy);
-        }
+        theme::section(ui, theme::I_DOWNLOAD, "Купити", |ui| {
+            if buy.is_empty() {
+                ui.label(theme::muted("Ніхто не продає"));
+            }
+            price_list(ui, &buy);
+        });
 
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            if let Some(w) = &item.wiki_link {
-                ui.hyperlink_to("Wiki", w);
+            if let Some(w) = &item.wiki_link
+                && ui.button(theme::with_icon(theme::I_LINK, "Wiki")).clicked()
+            {
+                let _ = open::that(w);
             }
-            if let Some(l) = &item.link {
-                ui.hyperlink_to("tarkov.dev", l);
+            if let Some(l) = &item.link
+                && ui.button(theme::with_icon(theme::I_LINK, "tarkov.dev")).clicked()
+            {
+                let _ = open::that(l);
             }
         });
     });
     close
 }
 
-fn price_list(ui: &mut egui::Ui, id: &str, prices: &[&api::ItemPrice]) {
-    egui::Grid::new(format!("prices_{id}"))
-        .striped(true)
-        .num_columns(2)
-        .spacing([16.0, 4.0])
-        .show(ui, |ui| {
-            for p in prices {
-                ui.label(&p.vendor.name);
-                ui.label(fmt_rub(p.price_rub.unwrap_or(0)));
-                ui.end_row();
-            }
+fn price_list(ui: &mut egui::Ui, prices: &[&api::ItemPrice]) {
+    for (i, p) in prices.iter().enumerate() {
+        ui.horizontal(|ui| {
+            ui.label(if i == 0 { RichText::new(&p.vendor.name).color(theme::TEXT) } else { theme::muted(&p.vendor.name) });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let price = RichText::new(fmt_rub(p.price_rub.unwrap_or(0)));
+                ui.label(if i == 0 { price.family(theme::semibold()).color(GOLD) } else { price });
+            });
         });
+    }
 }
 
 fn task_details(
     ui: &mut egui::Ui,
+    images: &mut crate::images::ImageCache,
     task: &Task,
     all: &[Task],
     done: bool,
@@ -1011,142 +1253,236 @@ fn task_details(
 ) -> Option<QuestAction> {
     let mut action = None;
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-        ui.heading(RichText::new(&task.name).strong());
-        ui.horizontal_wrapped(|ui| {
-            ui.label(format!("Торговець: {}", task.trader.name));
-            ui.separator();
-            ui.label(format!("Мін. рівень: {}", task.min_player_level));
-            ui.separator();
-            ui.label(format!("Досвід: {}", task.experience));
-            if let Some(m) = &task.map {
-                ui.separator();
-                ui.label(format!("Мапа: {}", m.name));
+        theme::card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(theme::title(&task.name));
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(theme::muted(theme::with_icon(theme::I_SQUAD, &task.trader.name)));
+                        ui.label(theme::muted(format!("· рівень {}", task.min_player_level)));
+                        if task.experience > 0 {
+                            ui.label(theme::muted(format!("· {} досвіду", group_thousands(task.experience))));
+                        }
+                        if let Some(m) = &task.map {
+                            ui.label(theme::muted(format!("· {}  {}", theme::I_MAPS, m.name)));
+                        }
+                    });
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let (label, fill, fg) = if done {
+                        (theme::with_icon(theme::I_DONE, "Виконано"), theme::GREEN_BG, GREEN)
+                    } else {
+                        (theme::with_icon(theme::I_CHECK, "Позначити виконаним"), theme::CARD_HI, theme::TEXT)
+                    };
+                    let btn = egui::Button::new(RichText::new(label).color(fg))
+                        .fill(fill)
+                        .min_size(egui::vec2(0.0, 32.0));
+                    let hint = if done { "Натисніть, щоб зняти позначку" } else { "Квест виконано" };
+                    if ui.add(btn).on_hover_text(hint).clicked() {
+                        action = Some(QuestAction::SetDone(task.id.clone(), !done));
+                    }
+                });
+            });
+            if (active && !done) || task.kappa_required || task.lightkeeper_required {
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                if active && !done {
+                    theme::chip(ui, theme::with_icon(theme::I_DOT, "Прийнято"), GOLD, theme::ACCENT_BG);
+                }
+                if task.kappa_required {
+                    theme::chip(ui, theme::with_icon(theme::I_STAR, "Потрібен для Kappa"), GOLD, theme::ACCENT_BG);
+                }
+                if task.lightkeeper_required {
+                    theme::chip(ui, "Потрібен для Маяка", theme::BLUE, theme::BLUE_BG);
+                }
+            });
             }
-        });
-        ui.horizontal(|ui| {
-            if task.kappa_required {
-                ui.colored_label(GOLD, "Потрібен для Kappa");
-            }
-            if task.lightkeeper_required {
-                ui.colored_label(Color32::LIGHT_BLUE, "Потрібен для Маяка");
-            }
-            if active && !done {
-                ui.colored_label(GOLD, "● Прийнято");
+            if !squad.is_empty() {
+                ui.add_space(4.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(theme::muted(theme::with_icon(theme::I_SQUAD, "Загін:")));
+                    for (name, st) in squad {
+                        squad::status_badge(ui, *st);
+                        ui.label(name);
+                        ui.add_space(8.0);
+                    }
+                });
             }
         });
 
-        let mut d = done;
-        if ui.checkbox(&mut d, "Виконано").changed() {
-            action = Some(QuestAction::SetDone(task.id.clone(), d));
-        }
-        if !squad.is_empty() {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Загін:").strong());
-                for (name, st) in squad {
-                    squad::status_badge(ui, *st);
-                    ui.label(name);
-                    ui.add_space(8.0);
-                }
-            });
-        }
-        ui.separator();
-
-        ui.label(RichText::new("Завдання").strong().size(16.0));
-        for o in &task.objectives {
-            ui.horizontal_wrapped(|ui| {
-                ui.label("•");
-                ui.label(&o.description);
-                if o.optional {
-                    ui.weak("(необов'язково)");
-                }
-                if !o.maps.is_empty() {
-                    let names: Vec<&str> = o.maps.iter().map(|m| m.name.as_str()).collect();
-                    ui.weak(format!("[{}]", names.join(", ")));
-                }
-            });
-        }
+        ui.add_space(8.0);
+        theme::section(ui, theme::I_TARGET, "Завдання", |ui| {
+            for o in &task.objectives {
+                ui.horizontal(|ui| {
+                    let first = o
+                        .items()
+                        .next()
+                        .or(o.marker_item.as_ref())
+                        .or(o.quest_item.as_ref())
+                        .or_else(|| o.use_any.iter().flatten().next());
+                    match first.and_then(|i| i.icon_link.as_deref()) {
+                        Some(url) => collect::icon(images, ui, Some(url), 30.0),
+                        None => {
+                            ui.add_sized([30.0, 20.0], egui::Label::new(RichText::new(theme::I_CHEVRON).color(theme::MUTED).size(11.0)));
+                        }
+                    }
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 1.0;
+                        let mut d = RichText::new(&o.description);
+                        if o.optional {
+                            d = d.color(theme::MUTED);
+                        }
+                        ui.add(egui::Label::new(d).wrap());
+                        let mut meta: Vec<String> = Vec::new();
+                        if o.optional {
+                            meta.push("необов'язково".into());
+                        }
+                        if o.found_in_raid {
+                            meta.push("знайдене в рейді".into());
+                        }
+                        if !o.maps.is_empty() {
+                            let names: Vec<&str> = o.maps.iter().map(|m| m.name.as_str()).collect();
+                            meta.push(names.join(", "));
+                        }
+                        if !meta.is_empty() {
+                            ui.label(theme::small(meta.join(" · ")));
+                        }
+                    });
+                });
+            }
+        });
 
         if !task.finish_rewards.items.is_empty() {
             ui.add_space(8.0);
-            ui.label(RichText::new("Нагороди").strong().size(16.0));
-            for r in &task.finish_rewards.items {
-                ui.label(format!("• {} × {}", r.item.name, fmt_count(r.count)));
-            }
+            theme::section(ui, theme::I_TROPHY, "Нагороди", |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    for r in &task.finish_rewards.items {
+                        egui::Frame::new()
+                            .fill(theme::CARD_HI)
+                            .corner_radius(8)
+                            .inner_margin(egui::Margin::symmetric(8, 4))
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    collect::icon(images, ui, r.item.icon_link.as_deref(), 28.0);
+                                    ui.label(&r.item.name);
+                                    ui.label(RichText::new(format!("×{}", fmt_count(r.count))).color(GOLD));
+                                });
+                            });
+                    }
+                });
+            });
         }
 
         ui.add_space(8.0);
-        ui.label(RichText::new("Попередні квести").strong().size(16.0));
-        if task.task_requirements.is_empty() {
-            ui.weak("немає");
-        }
-        for r in &task.task_requirements {
-            if ui.link(&r.task.name).clicked() {
-                action = Some(QuestAction::Select(r.task.id.clone()));
-            }
-        }
-
         let next: Vec<&Task> = all
             .iter()
             .filter(|t| t.task_requirements.iter().any(|r| r.task.id == task.id))
             .collect();
-        if !next.is_empty() {
-            ui.add_space(8.0);
-            ui.label(RichText::new("Відкриває квести").strong().size(16.0));
-            for t in next {
-                if ui.link(format!("{} ({})", t.name, t.trader.name)).clicked() {
-                    action = Some(QuestAction::Select(t.id.clone()));
+        theme::section(ui, theme::I_LINK, "Ланцюжок", |ui| {
+            ui.columns(2, |cols| {
+                cols[0].label(theme::small("Попередні квести"));
+                if task.task_requirements.is_empty() {
+                    cols[0].label(theme::muted("немає"));
                 }
-            }
-        }
+                for r in &task.task_requirements {
+                    if cols[0].link(&r.task.name).clicked() {
+                        action = Some(QuestAction::Select(r.task.id.clone()));
+                    }
+                }
+                cols[1].label(theme::small("Відкриває"));
+                if next.is_empty() {
+                    cols[1].label(theme::muted("нічого"));
+                }
+                for t in &next {
+                    if cols[1].link(format!("{} · {}", t.name, t.trader.name)).clicked() {
+                        action = Some(QuestAction::Select(t.id.clone()));
+                    }
+                }
+            });
+        });
 
         if let Some(w) = &task.wiki_link {
             ui.add_space(8.0);
-            ui.hyperlink_to("Відкрити у Wiki", w);
+            if ui.button(theme::with_icon(theme::I_LINK, "Відкрити у Wiki")).clicked() {
+                let _ = open::that(w);
+            }
         }
     });
     action
 }
 
-fn station_level_ui(ui: &mut egui::Ui, station_id: &str, lvl: &api::StationLevel, built: bool) {
-    let title = if built {
-        RichText::new(format!("Рівень {} — збудовано", lvl.level)).color(GREEN)
-    } else {
-        RichText::new(format!("Рівень {}", lvl.level)).strong()
-    };
-    egui::CollapsingHeader::new(title)
-        .id_salt(format!("{station_id}_{}", lvl.level))
-        .default_open(!built)
-        .show(ui, |ui| {
-            ui.weak(format!("Час будівництва: {}", fmt_duration(lvl.construction_time)));
-            if !lvl.item_requirements.is_empty() {
-                ui.label(RichText::new("Предмети:").strong());
-                for r in &lvl.item_requirements {
-                    ui.label(format!("  • {} × {}", r.item.name, fmt_count(r.count)));
+fn station_level_ui(
+    ui: &mut egui::Ui,
+    images: &mut crate::images::ImageCache,
+    station_id: &str,
+    lvl: &api::StationLevel,
+    built: bool,
+) {
+    theme::card(ui, |ui| {
+        let title = if built {
+            theme::subtitle(theme::with_icon(theme::I_DONE, &format!("Рівень {} · збудовано", lvl.level))).color(GREEN)
+        } else {
+            theme::subtitle(format!("Рівень {}", lvl.level))
+        };
+        egui::CollapsingHeader::new(title)
+            .id_salt(format!("{station_id}_{}", lvl.level))
+            .default_open(!built)
+            .show(ui, |ui| {
+                ui.label(theme::small(theme::with_icon(
+                    theme::I_CLOCK,
+                    &format!("Будівництво: {}", fmt_duration(lvl.construction_time)),
+                )));
+                if !lvl.item_requirements.is_empty() {
+                    ui.add_space(4.0);
+                    ui.horizontal_wrapped(|ui| {
+                        for r in &lvl.item_requirements {
+                            egui::Frame::new()
+                                .fill(theme::CARD_HI)
+                                .corner_radius(8)
+                                .inner_margin(egui::Margin::symmetric(8, 4))
+                                .show(ui, |ui| {
+                                    ui.horizontal(|ui| {
+                                        collect::icon(images, ui, r.item.icon_link.as_deref(), 30.0);
+                                        ui.vertical(|ui| {
+                                            ui.spacing_mut().item_spacing.y = 0.0;
+                                            ui.label(&r.item.name);
+                                            ui.horizontal(|ui| {
+                                                ui.label(RichText::new(format!("×{}", fmt_count(r.count))).color(GOLD));
+                                                if r.found_in_raid() {
+                                                    theme::chip(ui, "FIR", GOLD, theme::ACCENT_BG);
+                                                }
+                                            });
+                                        });
+                                    });
+                                });
+                        }
+                    });
                 }
-            }
-            if !lvl.station_level_requirements.is_empty() {
-                ui.label(RichText::new("Модулі:").strong());
+                let mut reqs: Vec<String> = Vec::new();
                 for r in &lvl.station_level_requirements {
-                    ui.label(format!("  • {} рівень {}", r.station.name, r.level));
+                    reqs.push(format!("{}  {} рів. {}", theme::I_HIDEOUT, r.station.name, r.level));
                 }
-            }
-            if !lvl.trader_requirements.is_empty() {
-                ui.label(RichText::new("Торговці:").strong());
                 for r in &lvl.trader_requirements {
-                    ui.label(format!("  • {} LL{}", r.trader.name, r.level));
+                    reqs.push(format!("{}  {} LL{}", theme::I_SQUAD, r.trader.name, r.level));
                 }
-            }
-            if !lvl.skill_requirements.is_empty() {
-                ui.label(RichText::new("Навички:").strong());
                 for r in &lvl.skill_requirements {
-                    ui.label(format!("  • {} рівень {}", r.name, r.level));
+                    reqs.push(format!("{}  {} рів. {}", theme::I_TARGET, r.name, r.level));
                 }
-            }
-            if !lvl.description.is_empty() {
-                ui.add_space(4.0);
-                ui.weak(&lvl.description);
-            }
-        });
+                if !reqs.is_empty() {
+                    ui.add_space(4.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(theme::small("Вимоги:"));
+                        for r in reqs {
+                            theme::chip(ui, r.replace("  ", " ").trim().to_string(), theme::TEXT, theme::CARD_HI);
+                        }
+                    });
+                }
+                if !lvl.description.is_empty() {
+                    ui.add_space(4.0);
+                    ui.label(theme::small(&lvl.description));
+                }
+            });
+    });
 }
 
 pub(crate) fn map_details(ui: &mut egui::Ui, m: &MapInfo) {
@@ -1287,25 +1623,4 @@ fn ago(ts: u64) -> String {
         3600..86400 => format!("{} год тому", d / 3600),
         _ => format!("{} дн тому", d / 86400),
     }
-}
-
-/// Шрифт Segoe UI (Windows) — гарна кирилиця і символ ₽. Якщо його немає — стандартні шрифти egui.
-fn setup_fonts(ctx: &egui::Context) {
-    let mut fonts = egui::FontDefinitions::default();
-    let candidates = [
-        r"C:\Windows\Fonts\segoeui.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    ];
-    for path in candidates {
-        if let Ok(bytes) = std::fs::read(path) {
-            fonts
-                .font_data
-                .insert("system".into(), egui::FontData::from_owned(bytes).into());
-            if let Some(f) = fonts.families.get_mut(&egui::FontFamily::Proportional) {
-                f.insert(0, "system".into());
-            }
-            break;
-        }
-    }
-    ctx.set_fonts(fonts);
 }
