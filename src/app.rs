@@ -176,7 +176,6 @@ pub struct App {
     task_trader: String,
     task_map: String,
     kappa_only: bool,
-    hide_done: bool,
     selected_task: Option<String>,
     quest_view: QuestView,
     tree: quest_tree::TreeState,
@@ -225,7 +224,6 @@ impl App {
             task_trader: String::new(),
             task_map: String::new(),
             kappa_only: false,
-            hide_done: false,
             selected_task: None,
             quest_view: QuestView::Details,
             tree: Default::default(),
@@ -275,6 +273,9 @@ impl App {
         }
         if let Some(q) = arg("--search") {
             app.item_query = q;
+        }
+        if let Some(q) = arg("--quest-search") {
+            app.task_query = q;
         }
         // Для перевірки: одразу відкрити картку (`--item Salewa`, `--task "Debut"`, `--station Medstation`).
         fn find<'a>(q: &str, mut names: impl Iterator<Item = (&'a str, &'a str)>) -> Option<String> {
@@ -837,8 +838,8 @@ impl App {
                 });
                 ui.horizontal(|ui| {
                     ui.checkbox(&mut self.kappa_only, tr("Тільки для Kappa"));
-                    if self.progress.quests_all {
-                        ui.checkbox(&mut self.hide_done, tr("Сховати виконані"));
+                    if ui.checkbox(&mut self.progress.show_done_quests, tr("Показати виконані")).changed() {
+                        self.progress.save();
                     }
                 });
 
@@ -896,10 +897,10 @@ impl App {
                     })
                     .filter(|t| !self.kappa_only || t.kappa_required)
                     .filter(|t| {
-                        if show_all {
-                            !self.hide_done || !self.progress.is_done(&t.id)
-                        } else {
-                            matches!(quests::state(t, &self.progress, level), State::Active | State::Available)
+                        match quests::state(t, &self.progress, level) {
+                            State::Done => self.progress.show_done_quests,
+                            State::Active | State::Available => true,
+                            State::Locked => show_all,
                         }
                     })
                     .collect();

@@ -82,6 +82,8 @@ pub struct Progress {
     pub player_level: BTreeMap<String, i64>,
     /// Показувати всі квести, а не лише доступні зараз.
     pub quests_all: bool,
+    /// Показувати виконані квести у списку.
+    pub show_done_quests: bool,
 }
 
 impl Default for Progress {
@@ -103,6 +105,7 @@ impl Default for Progress {
             squad_invite: String::new(),
             player_level: BTreeMap::new(),
             quests_all: false,
+            show_done_quests: false,
         }
     }
 }

@@ -376,15 +376,25 @@ pub fn search(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> Respons
         .corner_radius(8)
         .inner_margin(Margin::symmetric(9, 3))
         .show(ui, |ui| {
+            // Ширина поля не залежить від того, чи видно кнопку «Очистити»: інакше панель,
+            // яка підлаштовується під вміст, розширювалася б з кожним кадром.
+            const CLEAR_W: f32 = 24.0;
+            ui.set_max_width((width - 20.0).max(80.0));
             ui.horizontal(|ui| {
                 ui.label(RichText::new(I_SEARCH).color(MUTED));
+                let text_w = (ui.available_width() - CLEAR_W - ui.spacing().item_spacing.x).max(40.0);
                 let resp = ui.add(
                     egui::TextEdit::singleline(text)
                         .hint_text(hint)
                         .frame(egui::Frame::NONE)
-                        .desired_width(width - 60.0),
+                        .desired_width(text_w),
                 );
-                if !text.is_empty() && ui.small_button(I_CLOSE).on_hover_text(crate::i18n::tr("Очистити")).clicked() {
+                if !text.is_empty()
+                    && ui
+                        .add_sized([CLEAR_W, 20.0], egui::Button::new(RichText::new(I_CLOSE).size(12.0)).frame(false))
+                        .on_hover_text(crate::i18n::tr("Очистити"))
+                        .clicked()
+                {
                     text.clear();
                 }
                 resp
