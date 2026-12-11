@@ -5,7 +5,7 @@ mod livemap;
 mod quest_tree;
 mod raid;
 mod squad;
-mod theme;
+pub(crate) mod theme;
 mod update;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};

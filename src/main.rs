@@ -8,6 +8,7 @@ mod store;
 mod tracker;
 mod gamelog;
 mod images;
+mod installer;
 mod mapview;
 mod quests;
 mod snapshot;
@@ -223,6 +224,32 @@ fn main() -> eframe::Result<()> {
             eprintln!("помилка: {e}");
         }
         return Ok(());
+    }
+    // `--install-to D:\Games [--no-shortcuts]` — встановити без вікна.
+    if let Some(i) = args.iter().position(|a| a == "--install-to") {
+        let base = std::path::PathBuf::from(args.get(i + 1).map(String::as_str).unwrap_or_default());
+        let s = !args.iter().any(|a| a == "--no-shortcuts");
+        match installer::install(&base, installer::Shortcuts { desktop: s, start_menu: s }) {
+            Ok(p) => println!("встановлено: {}", p.display()),
+            Err(e) => println!("помилка: {e}"),
+        }
+        return Ok(());
+    }
+    // Перший запуск щойно завантаженого exe — установник (до будь-якого звернення до папки даних).
+    if args.iter().any(|a| a == "--installer") || !installer::is_installed() {
+        i18n::set(installer::system_lang());
+        let options = eframe::NativeOptions {
+            viewport: egui::ViewportBuilder::default()
+                .with_title(i18n::tr("Встановлення EFT Помічника"))
+                .with_inner_size([640.0, 400.0])
+                .with_resizable(false),
+            ..Default::default()
+        };
+        return eframe::run_native(
+            "EFT Помічник — встановлення",
+            options,
+            Box::new(|cc| Ok(Box::new(installer::Installer::new(cc)))),
+        );
     }
     let progress: store::Progress = store::load_json("progress.json").unwrap_or_default();
     i18n::set(i18n::Lang::from_code(&progress.ui_lang));

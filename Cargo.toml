@@ -20,4 +20,6 @@ lto = "thin"
 strip = true
 
 [target."cfg(windows)".dependencies]
+mslnk = "0.1.8"
+rfd = "0.18.0"
 winreg = "0.56.0"
