@@ -74,18 +74,56 @@ impl App {
     pub(super) fn trade_on_prices(&mut self, ctx: &egui::Context) {
         let mode = self.trade_mode();
         let now = store::now();
-        match market::record(&mode, &self.items.data, now) {
-            Ok(true) => {
-                if let Some((m, h)) = &mut self.trade.history
-                    && *m == mode
-                {
-                    h.push(now, &self.items.data);
-                }
-            }
-            Ok(false) => {}
-            Err(e) => eprintln!("price history: {e}"),
+        if let Err(e) = market::record(&mode, &self.items.data, now) {
+            eprintln!("price history: {e}");
+        }
+        // Знімок міг записати і фоновий потік — додаємо його в пам'ять, якщо там його ще немає.
+        let t = market::last_recorded(&mode);
+        if let Some((m, h)) = &mut self.trade.history
+            && *m == mode
+            && t > h.last + 60
+        {
+            h.push(t, &self.items.data);
         }
         self.trade_check_alerts(ctx);
+    }
+
+    /// Фоновий потік: кожні 30 хв бере свіжі ціни, записує історію й сповіщає про продаж —
+    /// навіть коли вікно сховане в трей (тоді egui не малює кадрів).
+    pub(super) fn start_price_worker(&self, ctx: &egui::Context) {
+        let (tx, ctx) = (self.tx.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let mut told: std::collections::HashSet<(String, i64)> = Default::default();
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(60));
+                // Налаштування й покупки беремо з диска: їх щоразу зберігає інтерфейс.
+                let Some(p) = store::load_json::<store::Progress>("progress.json") else { continue };
+                let mode = api::api_mode(&p.game_mode).to_string();
+                if !market::due(&mode, store::now()) {
+                    continue;
+                }
+                let Ok(items) = api::fetch::<Vec<Item>>(api::Kind::Items, &p.lang, &mode) else { continue };
+                let now = store::now();
+                let tag = format!("{}_{}", p.lang, mode);
+                let cached = store::Cached { fetched_at: now, data: items };
+                store::save_json(&store::cache_name(api::Kind::Items.key(), &tag), &cached);
+                let _ = market::record(&mode, &cached.data, now);
+                if p.notify_toast {
+                    for t in p.trades().iter().filter(|t| !t.notified) {
+                        let Some(item) = cached.data.iter().find(|i| i.id == t.item_id) else { continue };
+                        let price = item.last_low_price.unwrap_or(0);
+                        if price >= t.target && told.insert((t.item_id.clone(), t.target)) {
+                            let _ = crate::tray::notify(
+                                tr("Час продавати"),
+                                &tf!("{}: зараз {} (ціль {})", item.name, fmt_rub(price), fmt_rub(t.target)),
+                            );
+                        }
+                    }
+                }
+                let _ = tx.send(Msg { tag, payload: Payload::Items(Ok(cached)) });
+                ctx.request_repaint();
+            }
+        });
     }
 
     fn trade_check_alerts(&mut self, ctx: &egui::Context) {

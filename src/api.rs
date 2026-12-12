@@ -87,10 +87,75 @@ pub struct Vendor {
     pub name: String,
     #[serde(default, deserialize_with = "nn")]
     pub normalized_name: String,
+    /// Рівень лояльності торговця, з якого він продає предмет.
+    #[serde(default)]
+    pub min_trader_level: Option<i64>,
 }
 
 // ---------------------------------------------------------------- предмети / ціни
 
+/// Характеристики набою (а для зброї — лише калібр).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ItemProps {
+    #[serde(deserialize_with = "nn")]
+    pub caliber: String,
+    #[serde(deserialize_with = "nn")]
+    pub damage: i64,
+    #[serde(deserialize_with = "nn")]
+    pub armor_damage: i64,
+    #[serde(deserialize_with = "nn")]
+    pub penetration_power: i64,
+    #[serde(deserialize_with = "nn")]
+    pub fragmentation_chance: f64,
+    #[serde(deserialize_with = "nn")]
+    pub projectile_count: i64,
+    #[serde(deserialize_with = "nn")]
+    pub initial_speed: f64,
+    #[serde(deserialize_with = "nn")]
+    pub tracer: bool,
+    #[serde(deserialize_with = "nn")]
+    pub ammo_type: String,
+}
+
+/// «Caliber556x45NATO» → «5.56x45 NATO», «Caliber762x54R» → «7.62x54R».
+pub fn caliber_name(raw: &str) -> String {
+    let s = raw.strip_prefix("Caliber").unwrap_or(raw);
+    let digits: String = s.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let rest = &s[digits.len()..];
+    let x = rest.starts_with('x');
+    let d = digits.as_str();
+    let mm = match d.len() {
+        2 if !x || ["20", "23", "26", "30", "40"].contains(&d) => d.to_string(),
+        2 => format!("{}.{}", &d[..1], &d[1..]),
+        3 if !x => format!(".{d}"),
+        3 if d.starts_with('1') => format!("{}.{}", &d[..2], &d[2..]),
+        3 => format!("{}.{}", &d[..1], &d[1..]),
+        4 => format!("{}.{}", &d[..2], &d[2..]),
+        _ => d.to_string(),
+    };
+    // Літерний хвіст з двох і більше букв відокремлюємо пробілом: «45NATO» → «45 NATO».
+    let mut out = mm;
+    let rest = match rest.strip_prefix("mm") {
+        Some(r) if !x => {
+            out.push_str("mm");
+            r
+        }
+        _ => rest,
+    };
+    let chars: Vec<char> = rest.chars().collect();
+    for (i, &c) in chars.iter().enumerate() {
+        let starts_word = c.is_ascii_alphabetic()
+            && !(i == 0 && c == 'x')
+            && (i == 0 || chars[i - 1].is_ascii_digit())
+            && chars.get(i + 1).is_some_and(|n| n.is_ascii_alphabetic());
+        if starts_word && !out.is_empty() {
+            out.push(' ');
+        }
+        out.push(c);
+    }
+    out
+}
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ItemPrice {
     #[serde(default, deserialize_with = "nn")]
@@ -140,6 +205,8 @@ pub struct Item {
     pub sell_for: Vec<ItemPrice>,
     #[serde(default, deserialize_with = "nn")]
     pub buy_for: Vec<ItemPrice>,
+    #[serde(default)]
+    pub properties: Option<ItemProps>,
 }
 
 pub const ROUBLES_ID: &str = "5449016a4bdc2d6f028b456f";
@@ -158,6 +225,21 @@ impl Item {
             .iter()
             .filter(|p| p.vendor.normalized_name != "flea-market")
             .max_by_key(|p| p.price_rub.unwrap_or(0))
+    }
+
+    /// Характеристики, якщо це набій.
+    pub fn ammo(&self) -> Option<&ItemProps> {
+        self.properties
+            .as_ref()
+            .filter(|p| !p.caliber.is_empty() && self.types.iter().any(|t| t == "ammo"))
+    }
+
+    /// Калібр зброї (для фільтра набоїв за зброєю).
+    pub fn gun_caliber(&self) -> Option<&str> {
+        self.properties
+            .as_ref()
+            .filter(|p| !p.caliber.is_empty() && self.types.iter().any(|t| t == "gun"))
+            .map(|p| p.caliber.as_str())
     }
 
     pub fn slots(&self) -> i64 {
@@ -417,6 +499,75 @@ pub struct BossSpawn {
     pub spawn_chance: f64,
     #[serde(default, deserialize_with = "nn")]
     pub spawn_locations: Vec<SpawnLocation>,
+    #[serde(default, deserialize_with = "nn")]
+    pub escorts: Vec<Escort>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Escort {
+    #[serde(default, deserialize_with = "nn")]
+    pub boss: Named,
+    #[serde(default, deserialize_with = "nn")]
+    pub amount: Vec<EscortAmount>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct EscortAmount {
+    #[serde(default, deserialize_with = "nn")]
+    pub count: i64,
+    #[serde(default, deserialize_with = "nn")]
+    pub chance: f64,
+}
+
+// ---------------------------------------------------------------- торговці й боси
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Trader {
+    pub id: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub normalized_name: String,
+    /// Коли торговець оновить асортимент (ISO-час).
+    #[serde(default)]
+    pub reset_time: Option<String>,
+    #[serde(default)]
+    pub image_link: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct BodyPart {
+    #[serde(default, deserialize_with = "nn")]
+    pub id: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub max: i64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct BossLoot {
+    pub id: String,
+    /// Як часто трапляється, %.
+    #[serde(default)]
+    pub prevalence: Option<f64>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Boss {
+    #[serde(default, deserialize_with = "nn")]
+    pub id: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub normalized_name: String,
+    #[serde(default)]
+    pub image_portrait_link: Option<String>,
+    #[serde(default, deserialize_with = "nn")]
+    pub health: Vec<BodyPart>,
+    #[serde(default, deserialize_with = "nn")]
+    pub items: Vec<BossLoot>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -608,6 +759,8 @@ pub enum Kind {
     Hideout,
     Maps,
     Goons,
+    Traders,
+    Bosses,
 }
 
 const IREF: &str = "{ id name shortName iconLink }";
@@ -621,6 +774,8 @@ impl Kind {
             Kind::Hideout => "hideoutStations",
             Kind::Maps => "maps",
             Kind::Goons => "goonReports",
+            Kind::Traders => "traders",
+            Kind::Bosses => "bosses",
         }
     }
 
@@ -628,6 +783,15 @@ impl Kind {
     fn field_variants(self) -> Vec<String> {
         match self {
             Kind::Items => vec![
+                "{ id name shortName avg24hPrice low24hPrice lastLowPrice changeLast48hPercent \
+                 high24hPrice lastOfferCount updated \
+                 basePrice width height wikiLink link iconLink types \
+                 sellFor { priceRUB vendor { name normalizedName } } \
+                 buyFor { priceRUB vendor { name normalizedName ... on TraderOffer { minTraderLevel } } } \
+                 properties { ... on ItemPropertiesAmmo { caliber damage armorDamage penetrationPower \
+                   fragmentationChance projectileCount initialSpeed tracer ammoType } \
+                   ... on ItemPropertiesWeapon { caliber } } }"
+                    .into(),
                 "{ id name shortName avg24hPrice low24hPrice lastLowPrice changeLast48hPercent \
                  high24hPrice lastOfferCount updated \
                  basePrice width height wikiLink link iconLink types \
@@ -677,7 +841,8 @@ impl Kind {
             Kind::Maps => vec![
                 format!(
                     "{{ id name normalizedName nameId description wiki players raidDuration enemies \
-                     bosses {{ boss {{ id name }} spawnChance spawnLocations {{ name chance }} }} \
+                     bosses {{ boss {{ id name }} spawnChance spawnLocations {{ name chance }} \
+                       escorts {{ boss {{ id name }} amount {{ count chance }} }} }} \
                      extracts {{ name faction position {POS} }} \
                      transits {{ description position {POS} }} \
                      spawns {{ zoneName position {POS} sides categories }} \
@@ -700,6 +865,8 @@ impl Kind {
                     .into(),
             ],
             Kind::Goons => vec!["{ map { id name } timestamp }".into()],
+            Kind::Traders => vec!["{ id name normalizedName resetTime imageLink }".into()],
+            Kind::Bosses => vec!["{ id name normalizedName imagePortraitLink health { id max } items { id } }".into()],
         }
     }
 }
@@ -836,6 +1003,20 @@ mod tests {
         assert_eq!(it.best_trader().unwrap().vendor.name, "Therapist");
         assert_eq!(it.per_slot(), 12500);
         assert!(it.buy_for.is_empty());
+    }
+
+    #[test]
+    fn caliber_names() {
+        assert_eq!(caliber_name("Caliber556x45NATO"), "5.56x45 NATO");
+        assert_eq!(caliber_name("Caliber762x54R"), "7.62x54R");
+        assert_eq!(caliber_name("Caliber9x19PARA"), "9x19 PARA");
+        assert_eq!(caliber_name("Caliber127x55"), "12.7x55");
+        assert_eq!(caliber_name("Caliber1143x23ACP"), "11.43x23 ACP");
+        assert_eq!(caliber_name("Caliber57x28"), "5.7x28");
+        assert_eq!(caliber_name("Caliber12g"), "12g");
+        assert_eq!(caliber_name("Caliber366TKM"), ".366 TKM");
+        assert_eq!(caliber_name("Caliber40x46"), "40x46");
+        assert_eq!(caliber_name("Caliber40mmRU"), "40mm RU");
     }
 
     #[test]

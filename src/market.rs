@@ -170,14 +170,24 @@ pub fn load(mode: &str, now: u64) -> History {
     h
 }
 
-/// Дописати знімок цін, якщо від попереднього минуло досить часу. Повертає, чи записано.
-pub fn record(mode: &str, items: &[Item], now: u64) -> std::io::Result<bool> {
-    let p = path(mode);
-    let last = std::fs::metadata(&p)
+/// Коли востаннє записано знімок цін режиму (час зміни файлу), 0 — ще ні разу.
+pub fn last_recorded(mode: &str) -> u64 {
+    std::fs::metadata(path(mode))
         .and_then(|m| m.modified())
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_secs());
+        .map_or(0, |d| d.as_secs())
+}
+
+/// Чи час записати новий знімок.
+pub fn due(mode: &str, now: u64) -> bool {
+    now.saturating_sub(last_recorded(mode)) >= RECORD_EVERY
+}
+
+/// Дописати знімок цін, якщо від попереднього минуло досить часу. Повертає, чи записано.
+pub fn record(mode: &str, items: &[Item], now: u64) -> std::io::Result<bool> {
+    let p = path(mode);
+    let last = last_recorded(mode);
     if last > 0 && now.saturating_sub(last) < RECORD_EVERY {
         return Ok(false);
     }

@@ -84,6 +84,10 @@ pub struct Progress {
     pub faction: String,
     /// Бічне меню згорнуте до значків.
     pub nav_compact: bool,
+    /// Хрестик вікна згортає програму в трей, а не закриває.
+    pub close_to_tray: bool,
+    /// Сповіщення Windows, коли куплений предмет час продавати.
+    pub notify_toast: bool,
     /// Показувати всі квести, а не лише доступні зараз.
     pub quests_all: bool,
     /// Показувати виконані квести у списку.
@@ -128,6 +132,8 @@ impl Default for Progress {
             trades: BTreeMap::new(),
             faction: String::new(),
             nav_compact: false,
+            close_to_tray: true,
+            notify_toast: true,
         }
     }
 }

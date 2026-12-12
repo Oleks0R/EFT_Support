@@ -24,7 +24,7 @@ const ORDER: &[&str] = &[
 
 const CARD_W: f32 = 96.0;
 const PHOTO: f32 = 80.0;
-const CARD_H: f32 = 136.0;
+const CARD_H: f32 = 154.0;
 
 struct Card {
     id: String,
@@ -34,6 +34,13 @@ struct Card {
     active: usize,
     done: usize,
     total: usize,
+    /// Коли торговець оновить асортимент (Unix-час).
+    reset: Option<u64>,
+}
+
+/// «01:46:25» до оновлення асортименту.
+fn countdown(secs: u64) -> String {
+    format!("{:02}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60)
 }
 
 fn portrait(id: &str) -> String {
@@ -58,6 +65,7 @@ impl App {
                         active: 0,
                         done: 0,
                         total: 0,
+                        reset: None,
                     });
                     cards.len() - 1
                 }
@@ -77,6 +85,19 @@ impl App {
         if cards.is_empty() {
             return;
         }
+        for c in &mut cards {
+            c.reset = self
+                .traders
+                .data
+                .iter()
+                .find(|t| t.id == c.id)
+                .and_then(|t| t.reset_time.as_deref())
+                .and_then(crate::market::parse_iso);
+        }
+        // Відлік іде щосекунди; коли час минув — беремо новий.
+        let ctx = ui.ctx().clone();
+        ctx.request_repaint_after(std::time::Duration::from_secs(1));
+        self.refresh_traders_if_stale(&ctx);
         let rank = |id: &str| ORDER.iter().position(|o| *o == id).unwrap_or(ORDER.len());
         cards.sort_by(|a, b| rank(&a.id).cmp(&rank(&b.id)).then(b.total.cmp(&a.total)));
 
@@ -87,6 +108,7 @@ impl App {
             active: cards.iter().map(|c| c.active).sum(),
             done: cards.iter().map(|c| c.done).sum(),
             total: cards.iter().map(|c| c.total).sum(),
+            reset: None,
         };
 
         let mut pick: Option<String> = None;
@@ -174,19 +196,36 @@ impl App {
         p.galley(Pos2::new(rect.center().x, name_y - galley.size().y / 2.0), galley, name_col);
 
         // Прогрес: виконано з усіх.
-        let bar = Rect::from_min_size(Pos2::new(rect.left() + 10.0, rect.bottom() - 22.0), Vec2::new(CARD_W - 20.0, 4.0));
+        let bar = Rect::from_min_size(Pos2::new(rect.left() + 10.0, rect.bottom() - 40.0), Vec2::new(CARD_W - 20.0, 4.0));
         p.rect_filled(bar, 2.0, theme::FIELD);
         if c.total > 0 && c.done > 0 {
             let k = c.done as f32 / c.total as f32;
             p.rect_filled(Rect::from_min_size(bar.min, Vec2::new(bar.width() * k, bar.height())), 2.0, theme::GREEN);
         }
         p.text(
-            Pos2::new(rect.center().x, rect.bottom() - 9.0),
+            Pos2::new(rect.center().x, rect.bottom() - 27.0),
             Align2::CENTER_CENTER,
             format!("{}/{}", c.done, c.total),
             FontId::proportional(11.0),
             theme::MUTED,
         );
+        // Відлік до оновлення асортименту, як у грі.
+        let now = crate::store::now();
+        let restock = match c.reset {
+            Some(r) if r > now => Some(countdown(r - now)),
+            Some(_) => Some(tr("оновлюється…").to_string()),
+            None => None,
+        };
+        if let Some(text) = &restock {
+            let soon = c.reset.is_some_and(|r| r <= now + 600);
+            p.text(
+                Pos2::new(rect.center().x, rect.bottom() - 10.0),
+                Align2::CENTER_CENTER,
+                format!("{} {}", theme::I_CLOCK, text),
+                FontId::proportional(11.5),
+                if soon { theme::GREEN } else { theme::TEXT },
+            );
+        }
 
         resp.on_hover_ui(|ui| {
             ui.label(egui::RichText::new(&c.name).strong());
@@ -195,6 +234,9 @@ impl App {
                 ui.label(tf!("з них прийнято: {}", c.active));
             }
             ui.label(tf!("Виконано: {} з {}", c.done, c.total));
+            if let Some(text) = &restock {
+                ui.label(tf!("Оновлення асортименту через {}", text));
+            }
         })
     }
 }

@@ -6,6 +6,9 @@ mod quest_tree;
 mod raid;
 mod squad;
 pub(crate) mod theme;
+mod ammo;
+mod bosses;
+mod settings;
 mod trade;
 mod traders;
 mod update;
@@ -30,6 +33,9 @@ const GOLD: Color32 = theme::ACCENT;
 enum Tab {
     Prices,
     Trade,
+    Ammo,
+    Bosses,
+    Settings,
     Quests,
     Raid,
     Collect,
@@ -112,6 +118,8 @@ enum Payload {
     Hideout(Res<Station>),
     Maps(Res<MapInfo>),
     Goons(Res<GoonReport>),
+    Traders(Res<api::Trader>),
+    Bosses(Res<api::Boss>),
     Tracker(squad::TrackerMsg),
     Log(crate::gamelog::LogUpdate),
     MapMeta(Result<Vec<crate::mapview::MapMeta>, String>),
@@ -195,6 +203,16 @@ pub struct App {
     tt: squad::TrackerState,
 
     goons: Dataset<GoonReport>,
+    traders: Dataset<api::Trader>,
+    bosses: Dataset<api::Boss>,
+    ammo: ammo::AmmoState,
+    boss_view: bosses::BossState,
+    /// Коли востаннє просили свіжі дані торговців (щоб після оновлення асортименту взяти новий час).
+    traders_asked: f64,
+    /// Значок у треї (поки він живе, його видно).
+    tray: Option<crate::tray::Tray>,
+    start_hidden: bool,
+    settings: settings::SettingsState,
     images: crate::images::ImageCache,
     live: livemap::LiveMapState,
     log: raid::LogState,
@@ -239,6 +257,14 @@ impl App {
             selected_map: None,
             tt: squad::TrackerState::default(),
             goons: Dataset::from_cache(Kind::Goons, &tag),
+            traders: Dataset::from_cache(Kind::Traders, &tag),
+            bosses: Dataset::from_cache(Kind::Bosses, &tag),
+            ammo: Default::default(),
+            boss_view: Default::default(),
+            traders_asked: 0.0,
+            tray: crate::tray::init(cc),
+            start_hidden: false,
+            settings: Default::default(),
             images: Default::default(),
             live: Default::default(),
             log: Default::default(),
@@ -269,6 +295,9 @@ impl App {
             app.tab = match tab.as_str() {
                 "quests" => Tab::Quests,
                 "trade" => Tab::Trade,
+                "ammo" => Tab::Ammo,
+                "bosses" => Tab::Bosses,
+                "settings" => Tab::Settings,
                 "raid" => Tab::Raid,
                 "collect" => Tab::Collect,
                 "hideout" => Tab::Hideout,
@@ -302,6 +331,8 @@ impl App {
             app.selected_item = find(&q, app.items.data.iter().map(|i| (i.id.as_str(), i.short_name.as_str())));
         }
         app.shot = arg("--screenshot").map(|p| (p, false));
+        app.start_hidden = args.iter().any(|a| a == "--tray");
+        app.start_price_worker(&cc.egui_ctx);
         if args.iter().any(|a| a == "--raid-available") {
             app.raid.source = raid::Source::Available;
         }
@@ -383,6 +414,8 @@ impl App {
         self.stations = Dataset::from_cache(Kind::Hideout, &tag);
         self.maps = Dataset::from_cache(Kind::Maps, &tag);
         self.goons = Dataset::from_cache(Kind::Goons, &tag);
+        self.traders = Dataset::from_cache(Kind::Traders, &tag);
+        self.bosses = Dataset::from_cache(Kind::Bosses, &tag);
     }
 
     fn refresh(&mut self, ctx: &egui::Context) {
@@ -397,6 +430,25 @@ impl App {
         spawn_fetch(&self.tx, ctx, Kind::Tasks, &lang, &mode, Payload::Tasks);
         spawn_fetch(&self.tx, ctx, Kind::Hideout, &lang, &mode, Payload::Hideout);
         spawn_fetch(&self.tx, ctx, Kind::Maps, &lang, &mode, Payload::Maps);
+        self.traders.loading = true;
+        self.bosses.loading = true;
+        spawn_fetch(&self.tx, ctx, Kind::Traders, &lang, &mode, Payload::Traders);
+        spawn_fetch(&self.tx, ctx, Kind::Bosses, &lang, &mode, Payload::Bosses);
+    }
+
+    /// Час оновлення асортименту вже минув — раз на 2 хвилини просимо новий.
+    pub(crate) fn refresh_traders_if_stale(&mut self, ctx: &egui::Context) {
+        let now = store::now();
+        let stale = self.traders.data.iter().any(|t| {
+            t.reset_time.as_deref().and_then(crate::market::parse_iso).is_some_and(|r| r + 30 < now)
+        });
+        let t = ctx.input(|i| i.time);
+        if stale && !self.traders.loading && t - self.traders_asked > 120.0 {
+            self.traders_asked = t;
+            let (lang, mode) = (self.progress.lang.clone(), api::api_mode(&self.progress.game_mode).to_string());
+            self.traders.loading = true;
+            spawn_fetch(&self.tx, ctx, Kind::Traders, &lang, &mode, Payload::Traders);
+        }
     }
 
     /// Службове: через 12 с після запуску зберегти знімок вікна в PNG і закритися.
@@ -414,7 +466,7 @@ impl App {
             if let Some(buf) = image::RgbaImage::from_raw(w as u32, h as u32, rgba) {
                 let _ = buf.save(path.as_str());
             }
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            crate::tray::quit(ctx);
             return;
         }
         let t = ctx.input(|i| i.time);
@@ -425,17 +477,22 @@ impl App {
         ctx.request_repaint_after(std::time::Duration::from_millis(200));
     }
 
-    /// Поки програма відкрита, ціни оновлюються кожні 30 хв (для історії й сповіщень).
-    fn auto_refresh_prices(&mut self, ctx: &egui::Context) {
-        ctx.request_repaint_after(std::time::Duration::from_secs(60));
-        let stale = self
-            .items
-            .fetched_at
-            .is_none_or(|t| store::now().saturating_sub(t) >= crate::market::RECORD_EVERY);
-        if stale && !self.items.loading && self.items.error.is_none() {
-            let (lang, mode) = (self.progress.lang.clone(), api::api_mode(&self.progress.game_mode).to_string());
-            self.items.loading = true;
-            spawn_fetch(&self.tx, ctx, Kind::Items, &lang, &mode, Payload::Items);
+    /// Хрестик вікна: згорнути в трей (якщо так налаштовано) або вийти.
+    /// `--tray` (автозапуск) — сховати вікно одразу після старту.
+    fn handle_close(&mut self, ctx: &egui::Context) {
+        // eframe показує вікно після перших кадрів — ховаємо вже після цього.
+        if self.start_hidden && self.tray.is_some() {
+            if ctx.cumulative_frame_nr() >= 3 {
+                self.start_hidden = false;
+                crate::tray::hide();
+            } else {
+                ctx.request_repaint();
+            }
+        }
+        let quit = crate::tray::QUIT.load(std::sync::atomic::Ordering::Relaxed);
+        if ctx.input(|i| i.viewport().close_requested()) && !quit && self.progress.close_to_tray && self.tray.is_some() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            crate::tray::hide();
         }
     }
 
@@ -459,6 +516,8 @@ impl App {
                 Payload::Maps(r) => self.maps.apply(r),
                 Payload::Tracker(m) => self.tracker_apply(m),
                 Payload::Goons(r) => self.goons.apply(r),
+                Payload::Traders(r) => self.traders.apply(r),
+                Payload::Bosses(r) => self.bosses.apply(r),
                 Payload::Log(u) => self.apply_log(u),
                 Payload::MapMeta(r) => self.live.apply_meta(r),
                 Payload::Update(m) => self.update_apply(ctx, m),
@@ -513,12 +572,13 @@ impl App {
                 });
                 ui.add_space(10.0);
 
-                let groups: [(&str, &[(Tab, &str, &str)]); 3] = [
+                let groups: [(&str, &[(Tab, &str, &str)]); 4] = [
                     (
                         tr("Рейд"),
                         &[
                             (Tab::Raid, theme::I_RAID, tr("План рейду")),
                             (Tab::Maps, theme::I_MAPS, tr("Мапи")),
+                            (Tab::Bosses, theme::I_BOSS, tr("Боси")),
                             (Tab::Squad, theme::I_SQUAD, tr("Загін")),
                         ],
                     ),
@@ -537,6 +597,7 @@ impl App {
                             (Tab::Trade, theme::I_TRADE, tr("Торгівля")),
                         ],
                     ),
+                    (tr("Арсенал"), &[(Tab::Ammo, theme::I_AMMO, tr("Набої"))]),
                 ];
                 ui.spacing_mut().item_spacing.y = 2.0;
                 for (head, tabs) in groups {
@@ -568,6 +629,10 @@ impl App {
                             self.progress.save();
                         }
                     });
+                    if theme::nav_item(ui, self.tab == Tab::Settings, theme::I_SETTINGS, tr("Налаштування"), compact).clicked() {
+                        self.tab = Tab::Settings;
+                    }
+                    ui.separator();
 
                     let mut lang = self.progress.lang.clone();
                     let mut mode = self.progress.game_mode.clone();
@@ -602,16 +667,9 @@ impl App {
                         .response
                         .on_hover_text(tr("Мова"));
                         if let Some(l) = new_ui {
-                            i18n::set(l);
-                            self.progress.ui_lang = l.code().to_string();
-                            // Англійський чи російський інтерфейс — назви з гри тією ж мовою.
-                            match l {
-                                Lang::En => lang = "en".into(),
-                                Lang::Ru => lang = "ru".into(),
-                                Lang::Uk => {}
+                            if let Some(code) = self.set_ui_lang(&ctx, l) {
+                                lang = code.into();
                             }
-                            ctx.send_viewport_cmd(egui::ViewportCommand::Title(tr("EFT Помічник").into()));
-                            self.progress.save();
                         }
                     });
 
@@ -646,18 +704,36 @@ impl App {
             });
 
         if settings_changed {
-            self.progress.save();
-            self.reload_caches();
-            self.alt_items.clear();
-            self.alt_tasks.clear();
-            self.load_alt_names(&ctx);
-            self.tt = squad::TrackerState::default();
-            self.tracker_connect(&ctx);
-            do_refresh = true;
-        }
-        if do_refresh {
+            self.data_settings_changed(&ctx);
+        } else if do_refresh {
             self.refresh(&ctx);
         }
+    }
+
+    /// Змінити мову інтерфейсу. Повертає мову назв, яку варто поставити разом з нею.
+    pub(crate) fn set_ui_lang(&mut self, ctx: &egui::Context, l: Lang) -> Option<&'static str> {
+        i18n::set(l);
+        self.progress.ui_lang = l.code().to_string();
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(tr("EFT Помічник").into()));
+        self.progress.save();
+        // Англійський чи російський інтерфейс — назви з гри тією ж мовою.
+        match l {
+            Lang::En => Some("en"),
+            Lang::Ru => Some("ru"),
+            Lang::Uk => None,
+        }
+    }
+
+    /// Змінилась мова назв або режим гри: перечитати кеш і взяти свіжі дані.
+    pub(crate) fn data_settings_changed(&mut self, ctx: &egui::Context) {
+        self.progress.save();
+        self.reload_caches();
+        self.alt_items.clear();
+        self.alt_tasks.clear();
+        self.load_alt_names(ctx);
+        self.tt = squad::TrackerState::default();
+        self.tracker_connect(ctx);
+        self.refresh(ctx);
     }
     /// Рядок стану внизу: звідки дані, коли оновлено, помилки, версія.
     fn status_bar(&mut self, ui: &mut egui::Ui) {
@@ -1427,14 +1503,17 @@ impl eframe::App for App {
         self.poll(&ctx);
         let ctx = ui.ctx().clone();
         self.images.pump(&ctx);
-        self.auto_refresh_prices(&ctx);
         self.take_screenshot(&ctx);
+        self.handle_close(&ctx);
         self.top_bar(ui);
         self.trade_banner(ui);
         self.status_bar(ui);
         match self.tab {
             Tab::Prices => self.prices_tab(ui),
             Tab::Trade => self.trade_tab(ui),
+            Tab::Ammo => self.ammo_tab(ui),
+            Tab::Bosses => self.bosses_tab(ui),
+            Tab::Settings => self.settings_tab(ui),
             Tab::Quests => self.quests_tab(ui),
             Tab::Raid => self.raid_tab(ui),
             Tab::Collect => self.collect_tab(ui),

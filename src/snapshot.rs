@@ -109,6 +109,23 @@ struct RawPrice {
     trader: String,
     #[serde(rename = "priceRUB")]
     price_rub: Option<i64>,
+    min_trader_level: Option<i64>,
+}
+
+/// Лише ті властивості, які потрібні (набої та калібр зброї).
+#[derive(Deserialize, Default, Clone)]
+#[serde(rename_all = "camelCase", default)]
+struct RawProps {
+    properties_type: String,
+    caliber: String,
+    damage: f64,
+    armor_damage: f64,
+    penetration_power: f64,
+    fragmentation_chance: f64,
+    projectile_count: f64,
+    initial_speed: f64,
+    tracer: bool,
+    ammo_type: String,
 }
 
 #[derive(Deserialize, Default)]
@@ -133,6 +150,7 @@ struct RawItem {
     types: Vec<String>,
     buy_from_trader: Vec<RawPrice>,
     sell_to_trader: Vec<RawPrice>,
+    properties: Option<RawProps>,
 }
 
 #[derive(Deserialize)]
@@ -216,9 +234,9 @@ impl Ctx {
         json!({ "id": id, "name": self.traders_tr.tv(&t["name"]) })
     }
 
-    fn vendor(&self, id: &str) -> Value {
+    fn vendor(&self, id: &str, min_level: Option<i64>) -> Value {
         let t = &self.traders["data"][id];
-        json!({ "name": self.traders_tr.tv(&t["name"]), "normalizedName": t["normalizedName"] })
+        json!({ "name": self.traders_tr.tv(&t["name"]), "normalizedName": t["normalizedName"], "minTraderLevel": min_level })
     }
 }
 
@@ -229,7 +247,7 @@ fn items(mode: &str, lang: &str) -> Result<Value, String> {
         s => s,
     };
     let flea = json!({ "name": flea_name, "normalizedName": "flea-market" });
-    let price = |p: &RawPrice| json!({ "priceRUB": p.price_rub, "vendor": c.vendor(&p.trader) });
+    let price = |p: &RawPrice| json!({ "priceRUB": p.price_rub, "vendor": c.vendor(&p.trader, p.min_trader_level) });
     let out: Vec<Value> = c
         .items
         .values()
@@ -263,6 +281,21 @@ fn items(mode: &str, lang: &str) -> Result<Value, String> {
                 "types": it.types,
                 "sellFor": sell,
                 "buyFor": buy,
+                "properties": it.properties.as_ref().and_then(|p| match p.properties_type.as_str() {
+                    "ItemPropertiesAmmo" => Some(json!({
+                        "caliber": p.caliber,
+                        "damage": p.damage.round() as i64,
+                        "armorDamage": p.armor_damage.round() as i64,
+                        "penetrationPower": p.penetration_power.round() as i64,
+                        "fragmentationChance": p.fragmentation_chance,
+                        "projectileCount": p.projectile_count.round() as i64,
+                        "initialSpeed": p.initial_speed,
+                        "tracer": p.tracer,
+                        "ammoType": p.ammo_type,
+                    })),
+                    "ItemPropertiesWeapon" => Some(json!({ "caliber": p.caliber })),
+                    _ => None,
+                }),
             })
         })
         .collect();
@@ -464,6 +497,10 @@ fn maps(mode: &str, lang: &str) -> Result<Value, String> {
                         "name": mtr.tv(&l["name"]),
                         "chance": l["chance"],
                     })).collect::<Vec<_>>(),
+                    "escorts": arr(&b["escorts"]).iter().map(|e| json!({
+                        "boss": { "id": e["mob"], "name": mtr.tv(&e["mob"]) },
+                        "amount": e["amount"],
+                    })).collect::<Vec<_>>(),
                 })).collect::<Vec<_>>(),
                 "extracts": arr(&m["extracts"]).iter().map(|e| json!({
                     "name": mtr.tv(&e["name"]),
@@ -536,6 +573,63 @@ fn goons(mode: &str, lang: &str) -> Result<Value, String> {
     Ok(Value::Array(out))
 }
 
+/// Торговці: назва, портрет і час наступного оновлення асортименту.
+fn traders(mode: &str, lang: &str) -> Result<Value, String> {
+    let raw = file(mode, "traders")?;
+    let t = tr(mode, "traders", lang)?;
+    let out: Vec<Value> = raw["data"]
+        .as_object()
+        .map(|m| m.values().collect::<Vec<_>>())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|v| {
+            json!({
+                "id": v["id"],
+                "name": t.tv(&v["name"]),
+                "normalizedName": v["normalizedName"],
+                "resetTime": v["resetTime"],
+                "imageLink": v["imageLink"],
+            })
+        })
+        .collect();
+    Ok(Value::Array(out))
+}
+
+/// Боси, які з'являються хоч на одній мапі: портрет, здоров'я і що з них падає.
+fn bosses(mode: &str, lang: &str) -> Result<Value, String> {
+    let raw = file(mode, "maps")?;
+    let mtr = tr(mode, "maps", lang)?;
+    let mut ids: Vec<String> = Vec::new();
+    for m in raw["data"]["maps"].as_object().map(|m| m.values().collect::<Vec<_>>()).unwrap_or_default() {
+        for b in arr(&m["bosses"]) {
+            if let Some(id) = b["mob"].as_str()
+                && !ids.iter().any(|i| i == id)
+            {
+                ids.push(id.to_string());
+            }
+        }
+    }
+    let mobs = &raw["data"]["mobs"];
+    let out: Vec<Value> = ids
+        .iter()
+        .map(|id| {
+            let m = &mobs[id.as_str()];
+            json!({
+                "id": id,
+                "name": mtr.t(id),
+                "normalizedName": m["normalizedName"],
+                "imagePortraitLink": m["imagePortraitLink"],
+                "health": arr(&m["health"]).iter().map(|h| json!({ "id": h["id"], "max": h["max"] })).collect::<Vec<_>>(),
+                "items": arr(&m["items"]).iter().map(|i| json!({
+                    "id": i["id"],
+                    "prevalence": i["attributes"]["prevalence"],
+                })).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    Ok(Value::Array(out))
+}
+
 /// Лише назви предметів або квестів мовою `lang` (для пошуку двома мовами).
 pub fn names(kind: Kind, lang: &str) -> Result<Vec<crate::api::NameRow>, String> {
     use crate::api::NameRow;
@@ -577,5 +671,7 @@ pub fn fetch(kind: Kind, lang: &str, mode: &str) -> Result<Value, String> {
         Kind::Hideout => hideout(mode, lang),
         Kind::Maps => maps(mode, lang),
         Kind::Goons => goons(mode, lang),
+        Kind::Traders => traders(mode, lang),
+        Kind::Bosses => bosses(mode, lang),
     }
 }

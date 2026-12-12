@@ -11,6 +11,7 @@ mod images;
 mod installer;
 mod mapview;
 mod market;
+mod tray;
 mod quests;
 mod snapshot;
 mod updater;
@@ -258,6 +259,7 @@ fn main() -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_title(i18n::tr("EFT Помічник"))
             .with_inner_size([1280.0, 820.0])
+            .with_icon(std::sync::Arc::new(tray::window_icon()))
             .with_min_inner_size([900.0, 560.0]),
         ..Default::default()
     };

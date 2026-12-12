@@ -63,6 +63,9 @@ pub const I_TREE: &str = "\u{EBD2}";
 pub const I_FIT: &str = "\u{E740}";
 pub const I_TRADE: &str = "\u{E8C7}";
 pub const I_COLLAPSE: &str = "\u{E76B}";
+pub const I_SETTINGS: &str = "\u{E713}";
+pub const I_BOSS: &str = "\u{E7EF}";
+pub const I_AMMO: &str = "\u{E945}";
 
 pub fn semibold() -> FontFamily {
     FontFamily::Name("semibold".into())

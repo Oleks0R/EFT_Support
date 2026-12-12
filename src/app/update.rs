@@ -78,7 +78,7 @@ impl App {
             UpdateMsg::Installed(Ok(exe)) => {
                 self.progress.save();
                 match std::process::Command::new(&exe).spawn() {
-                    Ok(_) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                    Ok(_) => crate::tray::quit(&ctx),
                     Err(e) => {
                         self.upd.installing = None;
                         self.upd.available = None;
