@@ -356,13 +356,92 @@ struct Marker {
     label: String,
     detail: String,
     task_id: Option<String>,
+    /// Для точки квесту: номер квесту в списку й тип цілі.
+    quest: Option<(usize, ObjectiveKind)>,
+}
+
+/// Квест, чиї точки малюємо: номер і колір — такі самі, як у списку праворуч.
+pub struct QuestMark<'a> {
+    pub task: &'a Task,
+    pub number: usize,
+    pub color: Color32,
+}
+
+/// Кольори квестів по черзі (без червоного — він для небезпек).
+const QUEST_COLORS: [Color32; 10] = [
+    Color32::from_rgb(255, 196, 64),
+    Color32::from_rgb(64, 200, 255),
+    Color32::from_rgb(255, 110, 190),
+    Color32::from_rgb(150, 230, 80),
+    Color32::from_rgb(190, 150, 255),
+    Color32::from_rgb(255, 150, 90),
+    Color32::from_rgb(70, 225, 190),
+    Color32::from_rgb(245, 240, 120),
+    Color32::from_rgb(120, 160, 255),
+    Color32::from_rgb(230, 230, 230),
+];
+
+/// Колір квесту за його місцем у списку (з нуля).
+pub fn quest_color(i: usize) -> Color32 {
+    QUEST_COLORS[i % QUEST_COLORS.len()]
+}
+
+/// Що треба зробити в точці квесту.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ObjectiveKind {
+    Visit,
+    FindItem,
+    PlantItem,
+    Mark,
+    Shoot,
+    UseItem,
+    Other,
+}
+
+impl ObjectiveKind {
+    pub fn from_type(t: &str) -> Self {
+        match t {
+            "visit" => Self::Visit,
+            "findQuestItem" | "findItem" => Self::FindItem,
+            "plantItem" | "plantQuestItem" => Self::PlantItem,
+            "mark" => Self::Mark,
+            "shoot" => Self::Shoot,
+            "useItem" => Self::UseItem,
+            _ => Self::Other,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Visit => tr("Відвідати"),
+            Self::FindItem => tr("Знайти предмет"),
+            Self::PlantItem => tr("Залишити предмет"),
+            Self::Mark => tr("Позначити маркером"),
+            Self::Shoot => tr("Ліквідувати"),
+            Self::UseItem => tr("Використати предмет"),
+            Self::Other => tr("Ціль квесту"),
+        }
+    }
+
+    pub fn glyph(self) -> &'static str {
+        use crate::app::theme;
+        match self {
+            Self::Visit => theme::I_PIN,
+            Self::FindItem => theme::I_SEARCH,
+            Self::PlantItem => theme::I_COLLECT,
+            Self::Mark => theme::I_RAID,
+            Self::Shoot => theme::I_TARGET,
+            Self::UseItem => theme::I_KEY,
+            Self::Other => theme::I_DOT,
+        }
+    }
 }
 
 const PMC: Color32 = Color32::from_rgb(90, 200, 110);
 const SCAV: Color32 = Color32::from_rgb(235, 170, 60);
 const SHARED: Color32 = Color32::from_rgb(90, 170, 240);
 const TRANSIT: Color32 = Color32::from_rgb(190, 120, 240);
-const QUEST: Color32 = Color32::from_rgb(240, 80, 80);
+const QUEST: Color32 = Color32::from_rgb(255, 196, 64);
 
 impl MapView {
     /// Рядок над мапою: вид, поверхи, пошук точки, «Вмістити».
@@ -457,7 +536,7 @@ impl MapView {
         images: &mut ImageCache,
         meta: &MapMeta,
         map: &MapInfo,
-        quests: &[&Task],
+        quests: &[QuestMark],
         has_key: &dyn Fn(&str) -> bool,
     ) -> Option<String> {
         if self.map_id != map.id {
@@ -563,12 +642,12 @@ impl MapView {
         let hover = resp.hover_pos();
         let mut hovered: Option<&Marker> = None;
         let mut best = 12.0f32;
-        // Спершу звичайні, потім виділені — щоб вони були зверху.
+        // Спершу звичайні, потім квести, потім виділені — щоб важливе було зверху.
         let mut order: Vec<(bool, &Marker)> = markers
             .iter()
             .map(|m| (matches(m) || (m.task_id.is_some() && m.task_id == self.highlight_task), m))
             .collect();
-        order.sort_by_key(|(hl, _)| *hl);
+        order.sort_by_key(|(hl, m)| (*hl, m.quest.is_some()));
         for (hl, m) in order {
             let p = self.to_screen(rect, m.pos);
             if !rect.expand(20.0).contains(p) {
@@ -576,6 +655,26 @@ impl MapView {
             }
             let dim = !hl && (!on_floor(m) || (!query.is_empty()) || (self.highlight_task.is_some() && m.kind == LayerKind::Quest));
             let col = if dim { m.color.gamma_multiply(0.35) } else { m.color };
+            if let Some((number, kind)) = m.quest {
+                let head = draw_quest_pin(&painter, p, number, kind, col, dim, hl);
+                if hl && self.show_labels {
+                    painter.text(
+                        head + Vec2::new(16.0, 0.0),
+                        egui::Align2::LEFT_CENTER,
+                        kind.label(),
+                        egui::FontId::proportional(12.5),
+                        Color32::WHITE,
+                    );
+                }
+                if let Some(h) = hover {
+                    let d = h.distance(head).min(h.distance(p));
+                    if d < best.max(14.0) {
+                        best = d;
+                        hovered = Some(m);
+                    }
+                }
+                continue;
+            }
             let r = if hl { 8.0 } else if m.kind == LayerKind::Loot { 3.5 } else { 6.0 };
             if hl {
                 painter.circle_stroke(p, r + 5.0, Stroke::new(2.0, Color32::WHITE));
@@ -605,9 +704,19 @@ impl MapView {
             let detail = m.detail.clone();
             let kind = m.kind;
             let has_task = m.task_id.is_some();
+            let quest = m.quest;
+            let color = m.color;
             resp.clone().on_hover_ui_at_pointer(|ui| {
-                ui.label(RichText::new(&label).strong());
-                ui.label(RichText::new(kind.label()).color(kind.color()).size(12.0));
+                match quest {
+                    Some((n, ok)) => {
+                        ui.label(RichText::new(format!("{n}. {label}")).strong().color(color));
+                        ui.label(RichText::new(crate::app::theme::with_icon(ok.glyph(), ok.label())).size(12.0));
+                    }
+                    None => {
+                        ui.label(RichText::new(&label).strong());
+                        ui.label(RichText::new(kind.label()).color(kind.color()).size(12.0));
+                    }
+                }
                 if !detail.is_empty() {
                     ui.label(&detail);
                 }
@@ -736,11 +845,30 @@ impl MapView {
         }
     }
 
-    fn collect_markers(&self, meta: &MapMeta, map: &MapInfo, quests: &[&Task], has_key: &dyn Fn(&str) -> bool) -> Vec<Marker> {
+    fn collect_markers(&self, meta: &MapMeta, map: &MapInfo, quests: &[QuestMark], has_key: &dyn Fn(&str) -> bool) -> Vec<Marker> {
         let mut out = Vec::new();
         let on = |k: LayerKind| self.shown.contains(&k);
+        if on(LayerKind::Quest) {
+            for q in quests {
+                for o in &q.task.objectives {
+                    let kind = ObjectiveKind::from_type(&o.r#type);
+                    for p in o.points_on(&map.id) {
+                        out.push(Marker {
+                            pos: meta.project(p),
+                            game: p,
+                            kind: LayerKind::Quest,
+                            color: q.color,
+                            label: q.task.name.clone(),
+                            detail: o.description.clone(),
+                            task_id: Some(q.task.id.clone()),
+                            quest: Some((q.number, kind)),
+                        });
+                    }
+                }
+            }
+        }
         let mut push = |kind: LayerKind, p: Pos, label: String, detail: String, task_id: Option<String>, color: Option<Color32>| {
-            out.push(Marker { pos: meta.project(p), game: p, kind, color: color.unwrap_or(kind.color()), label, detail, task_id });
+            out.push(Marker { pos: meta.project(p), game: p, kind, color: color.unwrap_or(kind.color()), label, detail, task_id, quest: None });
         };
         for e in &map.extracts {
             let Some(p) = e.position else { continue };
@@ -814,17 +942,32 @@ impl MapView {
                 push(kind, p, label, String::new(), None, None);
             }
         }
-        if on(LayerKind::Quest) {
-            for task in quests {
-                for o in &task.objectives {
-                    for p in o.points_on(&map.id) {
-                        push(LayerKind::Quest, p, task.name.clone(), o.description.clone(), Some(task.id.clone()), None);
-                    }
-                }
-            }
-        }
         out
     }
+}
+
+/// Шпилька квесту: вістря в точці `p`, у голівці — номер квесту, збоку — значок типу цілі.
+/// Повертає центр голівки.
+fn draw_quest_pin(painter: &egui::Painter, p: Pos2, number: usize, kind: ObjectiveKind, col: Color32, dim: bool, hl: bool) -> Pos2 {
+    let r = if hl { 12.5 } else { 10.5 };
+    let head = p - Vec2::new(0.0, r + 6.0);
+    let edge = Stroke::new(if hl { 2.0 } else { 1.5 }, if dim { Color32::from_black_alpha(90) } else { Color32::from_rgb(12, 12, 14) });
+    // Тінь і хвостик.
+    painter.circle_filled(head + Vec2::new(1.0, 1.5), r, Color32::from_black_alpha(if dim { 40 } else { 110 }));
+    let tail = vec![head + Vec2::new(-r * 0.62, r * 0.62), head + Vec2::new(r * 0.62, r * 0.62), p];
+    painter.add(egui::Shape::convex_polygon(tail, col, edge));
+    painter.circle(head, r, col, edge);
+    if hl {
+        painter.circle_stroke(head, r + 4.0, Stroke::new(2.0, Color32::WHITE));
+    }
+    let text = if dim { Color32::from_black_alpha(140) } else { Color32::from_rgb(16, 16, 18) };
+    painter.text(head, egui::Align2::CENTER_CENTER, number.to_string(), egui::FontId::new(r * 1.15, crate::app::theme::semibold()), text);
+    // Значок типу цілі.
+    let b = head + Vec2::new(r * 0.95, -r * 0.8);
+    let br = r * 0.62;
+    painter.circle(b, br, Color32::from_rgb(20, 22, 26).gamma_multiply(if dim { 0.5 } else { 1.0 }), Stroke::new(1.0, col));
+    painter.text(b, egui::Align2::CENTER_CENTER, kind.glyph(), egui::FontId::proportional(br * 1.25), col);
+    head
 }
 
 fn draw_shape(painter: &egui::Painter, shape: Shape, p: Pos2, r: f32, col: Color32, dim: bool) {

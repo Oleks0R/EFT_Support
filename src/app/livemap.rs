@@ -5,7 +5,7 @@ use eframe::egui::{self, RichText};
 use super::{App, GOLD, Msg, Payload, RED, State, Tab, map_details, quests, theme};
 use crate::api::{MapInfo, Task};
 use crate::i18n::tr;
-use crate::mapview::{self, MapMeta, MapView, QuestPoints};
+use crate::mapview::{self, MapMeta, MapView, QuestMark, QuestPoints};
 use crate::store;
 
 pub struct LiveMapState {
@@ -61,6 +61,25 @@ impl LiveMapState {
             }
             Err(e) => self.error = Some(e),
         }
+    }
+}
+
+/// Кружечок з номером квесту в його кольорі — як шпилька на мапі.
+fn quest_badge(ui: &mut egui::Ui, number: usize, color: egui::Color32, on_map: bool, active: bool) {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(26.0, 26.0), egui::Sense::hover());
+    let c = rect.center();
+    // Прийнятий квест — золоте кільце навколо номера.
+    if active {
+        ui.painter().circle_stroke(c, 12.5, egui::Stroke::new(1.8, GOLD));
+    }
+    resp.on_hover_text(if active { tr("Прийнятий квест") } else { tr("Доступний квест") });
+    if on_map {
+        ui.painter().circle(c, 10.0, color, egui::Stroke::new(1.5, egui::Color32::from_rgb(12, 12, 14)));
+        ui.painter().text(c, egui::Align2::CENTER_CENTER, number.to_string(), egui::FontId::new(11.5, theme::semibold()), egui::Color32::from_rgb(16, 16, 18));
+    } else {
+        // Квест без точок: лише контур, номер не займаємо кольором.
+        ui.painter().circle_stroke(c, 9.5, egui::Stroke::new(1.5, theme::MUTED));
+        ui.painter().text(c, egui::Align2::CENTER_CENTER, number.to_string(), egui::FontId::new(11.0, theme::semibold()), theme::MUTED);
     }
 }
 
@@ -148,11 +167,19 @@ impl App {
             );
         }
 
-        let ids: std::collections::HashSet<String> = self.map_quests(map).iter().map(|(t, _)| t.id.clone()).collect();
+        // Номер і колір квесту — за його місцем у списку праворуч.
+        let order: Vec<String> = self.map_quests(map).iter().map(|(t, _)| t.id.clone()).collect();
         let App { live, images, progress, tasks, .. } = self;
-        let with_points: Vec<&Task> = tasks.data.iter().filter(|t| ids.contains(&t.id)).collect();
+        let marks: Vec<QuestMark> = order
+            .iter()
+            .enumerate()
+            .filter_map(|(i, id)| {
+                let task = tasks.data.iter().find(|t| &t.id == id)?;
+                Some(QuestMark { task, number: i + 1, color: mapview::quest_color(i) })
+            })
+            .collect();
         let has_key = |id: &str| progress.has_key(id);
-        let clicked = live.view.show(ui, images, &meta, map, &with_points, &has_key);
+        let clicked = live.view.show(ui, images, &meta, map, &marks, &has_key);
         if let Some(id) = clicked {
             self.selected_task = Some(id);
             self.tab = Tab::Quests;
@@ -215,11 +242,10 @@ impl App {
         let mut open: Option<String> = None;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
-            for (t, n, active) in &list {
+            for (i, (t, n, active)) in list.iter().enumerate() {
                 let selected = self.live.view.highlight_task.as_deref() == Some(t.id.as_str());
                 let resp = theme::row(ui, selected, 44.0, |ui| {
-                    let (ic, col) = if *active { (theme::I_DOT, GOLD) } else { (theme::I_DOT, theme::BLUE) };
-                    ui.label(RichText::new(ic).color(col));
+                    quest_badge(ui, i + 1, mapview::quest_color(i), *n > 0, *active);
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 0.0;
                         ui.set_max_width(ui.available_width() - 34.0);
