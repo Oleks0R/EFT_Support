@@ -2,10 +2,10 @@
 
 use eframe::egui::{self, RichText};
 
-use super::{App, GOLD, Msg, Payload, RED, Tab, map_details};
-use crate::api::MapInfo;
+use super::{App, GOLD, Msg, Payload, RED, State, Tab, map_details, quests, theme};
+use crate::api::{MapInfo, Task};
 use crate::i18n::tr;
-use crate::mapview::{self, MapMeta, MapView};
+use crate::mapview::{self, MapMeta, MapView, QuestPoints};
 use crate::store;
 
 pub struct LiveMapState {
@@ -13,7 +13,7 @@ pub struct LiveMapState {
     loading: bool,
     error: Option<String>,
     pub view: MapView,
-    show_info: bool,
+    pub(super) show_info: bool,
 }
 
 impl Default for LiveMapState {
@@ -148,24 +148,119 @@ impl App {
             );
         }
 
-        let App {
-            live,
-            images,
-            tasks,
-            progress,
-            ..
-        } = self;
-        let is_done = |id: &str| progress.is_done(id);
-        let is_active = |id: &str| progress.is_active(id);
-        let clicked = live
-            .view
-            .show(ui, images, &meta, map, &tasks.data, &is_done, &is_active);
+        let ids: std::collections::HashSet<String> = self.map_quests(map).iter().map(|(t, _)| t.id.clone()).collect();
+        let App { live, images, progress, tasks, .. } = self;
+        let with_points: Vec<&Task> = tasks.data.iter().filter(|t| ids.contains(&t.id)).collect();
+        let has_key = |id: &str| progress.has_key(id);
+        let clicked = live.view.show(ui, images, &meta, map, &with_points, &has_key);
         if let Some(id) = clicked {
             self.selected_task = Some(id);
             self.tab = Tab::Quests;
         }
     }
 
+    /// Невиконані квести цієї мапи, які зараз варто показувати (з кількістю точок).
+    fn map_quests(&self, map: &MapInfo) -> Vec<(&Task, usize)> {
+        let level = self.progress.level();
+        let mine_only = self.live.view.quest_points == QuestPoints::Mine;
+        let mut out: Vec<(&Task, usize)> = self
+            .tasks
+            .data
+            .iter()
+            .filter(|t| match quests::state(t, &self.progress, level) {
+                State::Active => true,
+                State::Available => !mine_only,
+                _ => false,
+            })
+            .filter_map(|t| {
+                let n: usize = t.objectives.iter().map(|o| o.points_on(&map.id).len()).sum();
+                let here = n > 0 || t.map.as_ref().is_some_and(|m| m.id == map.id);
+                here.then_some((t, n))
+            })
+            .collect();
+        out.sort_by(|a, b| {
+            let active = |t: &Task| !self.progress.is_active(&t.id);
+            active(a.0).cmp(&active(b.0)).then(a.0.name.cmp(&b.0.name))
+        });
+        out
+    }
+
+    /// Ліва панель вкладки «Мапи»: шари поточної мапи.
+    pub(super) fn map_layers_panel(&mut self, ui: &mut egui::Ui, map: &MapInfo) {
+        let n: usize = self.map_quests(map).iter().map(|(_, n)| n).sum();
+        self.live.view.layers_panel(ui, map, n);
+    }
+
+    /// Права панель: актуальні квести на цій мапі.
+    pub(super) fn map_quests_panel(&mut self, ui: &mut egui::Ui, map: &MapInfo) {
+        ui.label(theme::subtitle(tr("Актуальні квести")));
+        ui.label(theme::small(if self.live.view.quest_points == QuestPoints::Mine {
+            tr("Прийняті квести на цій мапі")
+        } else {
+            tr("Прийняті й доступні квести на цій мапі")
+        }));
+        ui.add_space(6.0);
+        let meta = mapview::meta_for(&self.live.metas, map).cloned();
+        let list: Vec<(Task, usize, bool)> = self
+            .map_quests(map)
+            .into_iter()
+            .map(|(t, n)| (t.clone(), n, self.progress.is_active(&t.id)))
+            .collect();
+        if list.is_empty() {
+            ui.label(theme::muted(tr("Тут немає квестів, які можна виконати зараз.")));
+            return;
+        }
+        let mut done: Option<String> = None;
+        let mut open: Option<String> = None;
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for (t, n, active) in &list {
+                let selected = self.live.view.highlight_task.as_deref() == Some(t.id.as_str());
+                let resp = theme::row(ui, selected, 44.0, |ui| {
+                    let (ic, col) = if *active { (theme::I_DOT, GOLD) } else { (theme::I_DOT, theme::BLUE) };
+                    ui.label(RichText::new(ic).color(col));
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        ui.set_max_width(ui.available_width() - 34.0);
+                        ui.add(egui::Label::new(&t.name).truncate());
+                        let pts = if *n > 0 { tf!("точок: {}", n) } else { tr("без точок на мапі").into() };
+                        ui.label(theme::small(format!("{} · {}", t.trader.name, pts)));
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if theme::icon_button(ui, theme::I_CHECK, tr("Позначити виконаним")).clicked() {
+                            done = Some(t.id.clone());
+                        }
+                    });
+                });
+                if resp.double_clicked() {
+                    open = Some(t.id.clone());
+                } else if resp.clicked() {
+                    if selected {
+                        self.live.view.highlight_task = None;
+                    } else {
+                        self.live.view.highlight_task = Some(t.id.clone());
+                        if let Some(m) = &meta {
+                            self.live.view.focus = MapView::task_center(m, map, t);
+                        }
+                    }
+                }
+                resp.on_hover_text(tr("Клік — показати на мапі, подвійний клік — відкрити квест"));
+            }
+        });
+        if let Some(id) = done {
+            self.progress.set_done(&id, true);
+            self.progress.save();
+            let ctx = ui.ctx().clone();
+            self.tracker_write(&ctx, &id, true);
+            if self.live.view.highlight_task.as_deref() == Some(id.as_str()) {
+                self.live.view.highlight_task = None;
+            }
+        }
+        if let Some(id) = open {
+            self.selected_task = Some(id);
+            self.tab = Tab::Quests;
+        }
+    }
     /// Відкрити мапу у вкладці «Мапи» з точками квестів.
     pub(super) fn open_live_map(&mut self, map_id: &str) {
         self.selected_map = Some(map_id.to_string());

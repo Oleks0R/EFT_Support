@@ -84,6 +84,21 @@ pub struct Progress {
     pub quests_all: bool,
     /// Показувати виконані квести у списку.
     pub show_done_quests: bool,
+    /// Куплені на барахолці предмети, які чекають вигідного продажу (для кожного режиму).
+    pub trades: BTreeMap<String, Vec<Trade>>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Trade {
+    pub item_id: String,
+    /// За скільки купили.
+    pub buy: i64,
+    /// За скільки треба продати, щоб отримати бажаний прибуток.
+    pub target: i64,
+    pub at: u64,
+    /// Чи вже сповіщали, що ціна дійшла до цілі.
+    pub notified: bool,
 }
 
 impl Default for Progress {
@@ -106,6 +121,7 @@ impl Default for Progress {
             player_level: BTreeMap::new(),
             quests_all: false,
             show_done_quests: false,
+            trades: BTreeMap::new(),
         }
     }
 }
@@ -208,6 +224,14 @@ impl Progress {
 
     pub fn set_level(&mut self, level: i64) {
         self.player_level.insert(self.game_mode.clone(), level.max(0));
+    }
+
+    pub fn trades(&self) -> &[Trade] {
+        self.trades.get(&self.game_mode).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn trades_mut(&mut self) -> &mut Vec<Trade> {
+        self.trades.entry(self.game_mode.clone()).or_default()
     }
 
     pub fn station_level(&self, station_id: &str) -> i64 {

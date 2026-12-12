@@ -13,7 +13,8 @@ use crate::store::{self, Cached};
 
 pub const META_URL: &str =
     "https://raw.githubusercontent.com/the-hideout/tarkov-dev/main/src/data/maps.json";
-const META_FILE: &str = "cache_mapmeta.json";
+// v2: з межами поверхів (extents).
+const META_FILE: &str = "cache_mapmeta_v2.json";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,6 +25,44 @@ pub struct Layer {
     pub svg_layer: Option<String>,
     #[serde(default)]
     pub tile_path: Option<String>,
+    /// Де цей поверх: діапазон висот і прямокутники `[[x, z], [x, z], "назва"]`.
+    #[serde(default)]
+    pub extents: Vec<Extent>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Extent {
+    #[serde(default)]
+    pub height: Vec<f64>,
+    #[serde(default)]
+    pub bounds: serde_json::Value,
+}
+
+impl Extent {
+    fn contains(&self, p: Pos) -> bool {
+        if self.height.len() >= 2 && !(self.height[0]..=self.height[1]).contains(&p.y) {
+            return false;
+        }
+        let Some(rects) = self.bounds.as_array() else { return true };
+        rects.iter().any(|r| {
+            let c = |i: usize| -> Option<(f64, f64)> {
+                let a = r.get(i)?.as_array()?;
+                Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?))
+            };
+            match (c(0), c(1)) {
+                (Some((x1, z1)), Some((x2, z2))) => {
+                    (x1.min(x2)..=x1.max(x2)).contains(&p.x) && (z1.min(z2)..=z1.max(z2)).contains(&p.z)
+                }
+                _ => false,
+            }
+        })
+    }
+}
+
+impl Layer {
+    pub fn contains(&self, p: Pos) -> bool {
+        self.extents.iter().any(|e| e.contains(p))
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -162,9 +201,99 @@ pub fn meta_for<'a>(metas: &'a [MapMeta], map: &MapInfo) -> Option<&'a MapMeta> 
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum QuestPoints {
+    /// Лише прийняті квести.
     Mine,
-    AllOpen,
-    Off,
+    /// Прийняті й ті, що можна взяти.
+    Available,
+}
+
+/// Шари мапи, які можна вмикати.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LayerKind {
+    ExitPmc,
+    ExitScav,
+    ExitShared,
+    Transit,
+    Switch,
+    SpawnPmc,
+    SpawnScav,
+    Quest,
+    Lock,
+    Hazard,
+    Stationary,
+    Btr,
+    Loot,
+}
+
+impl LayerKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            LayerKind::ExitPmc => tr("Виходи ЧВК"),
+            LayerKind::ExitScav => tr("Виходи Дикого"),
+            LayerKind::ExitShared => tr("Спільні виходи"),
+            LayerKind::Transit => tr("Переходи"),
+            LayerKind::Switch => tr("Рубильники"),
+            LayerKind::SpawnPmc => tr("Спавни ЧВК"),
+            LayerKind::SpawnScav => tr("Спавни диких"),
+            LayerKind::Quest => tr("Точки квестів"),
+            LayerKind::Lock => tr("Замкнені двері"),
+            LayerKind::Hazard => tr("Мінні поля й снайпери"),
+            LayerKind::Stationary => tr("Стаціонарна зброя"),
+            LayerKind::Btr => tr("Зупинки БТР"),
+            LayerKind::Loot => tr("Контейнери з лутом"),
+        }
+    }
+
+    pub fn color(self) -> Color32 {
+        match self {
+            LayerKind::ExitPmc | LayerKind::SpawnPmc => PMC,
+            LayerKind::ExitScav | LayerKind::SpawnScav => SCAV,
+            LayerKind::ExitShared => SHARED,
+            LayerKind::Transit => TRANSIT,
+            LayerKind::Switch => Color32::from_rgb(250, 220, 80),
+            LayerKind::Quest => QUEST,
+            LayerKind::Lock => Color32::from_rgb(226, 190, 102),
+            LayerKind::Hazard => Color32::from_rgb(230, 70, 60),
+            LayerKind::Stationary => Color32::from_rgb(170, 175, 185),
+            LayerKind::Btr => Color32::from_rgb(110, 190, 200),
+            LayerKind::Loot => Color32::from_rgb(150, 140, 120),
+        }
+    }
+
+    /// Групи для бічної панелі.
+    pub fn groups() -> [(&'static str, &'static [LayerKind]); 5] {
+        use LayerKind::*;
+        [
+            (tr("Виходи й переходи"), &[ExitPmc, ExitScav, ExitShared, Transit, Switch]),
+            (tr("Спавни"), &[SpawnPmc, SpawnScav]),
+            (tr("Завдання"), &[Quest]),
+            (tr("Ключі"), &[Lock]),
+            (tr("Інше"), &[Hazard, Stationary, Btr, Loot]),
+        ]
+    }
+
+    fn shape(self) -> Shape {
+        match self {
+            LayerKind::ExitPmc | LayerKind::ExitScav | LayerKind::ExitShared | LayerKind::Transit => Shape::Circle,
+            LayerKind::SpawnPmc | LayerKind::SpawnScav => Shape::Triangle,
+            LayerKind::Quest => Shape::Diamond,
+            LayerKind::Lock => Shape::Icon(crate::app::theme::I_KEY),
+            LayerKind::Switch => Shape::Icon("\u{E945}"),
+            LayerKind::Hazard => Shape::Icon(crate::app::theme::I_WARN),
+            LayerKind::Stationary | LayerKind::Btr => Shape::Square,
+            LayerKind::Loot => Shape::Dot,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Shape {
+    Circle,
+    Diamond,
+    Triangle,
+    Square,
+    Dot,
+    Icon(&'static str),
 }
 
 pub struct MapView {
@@ -175,12 +304,16 @@ pub struct MapView {
     /// Обраний поверх (індекс у `layers`), `None` — земля.
     pub layer: Option<usize>,
     pub use_svg: bool,
-    pub show_pmc: bool,
-    pub show_scav: bool,
-    pub show_shared: bool,
-    pub show_transits: bool,
+    /// Увімкнені шари.
+    pub shown: std::collections::HashSet<LayerKind>,
     pub quest_points: QuestPoints,
     pub show_labels: bool,
+    /// Пошук точки на мапі.
+    pub search: String,
+    /// Куди перемістити вид на наступному кадрі (координати мапи).
+    pub focus: Option<Vec2>,
+    /// Квест, точки якого виділено.
+    pub highlight_task: Option<String>,
 }
 
 impl Default for MapView {
@@ -192,12 +325,23 @@ impl Default for MapView {
             fitted: false,
             layer: None,
             use_svg: false,
-            show_pmc: true,
-            show_scav: true,
-            show_shared: true,
-            show_transits: true,
-            quest_points: QuestPoints::Mine,
+            shown: [
+                LayerKind::ExitPmc,
+                LayerKind::ExitScav,
+                LayerKind::ExitShared,
+                LayerKind::Transit,
+                LayerKind::Switch,
+                LayerKind::Quest,
+                LayerKind::Lock,
+                LayerKind::Hazard,
+            ]
+            .into_iter()
+            .collect(),
+            quest_points: QuestPoints::Available,
             show_labels: true,
+            search: String::new(),
+            focus: None,
+            highlight_task: None,
         }
     }
 }
@@ -205,11 +349,13 @@ impl Default for MapView {
 /// Маркер на мапі.
 struct Marker {
     pos: Vec2,
+    /// Ігрові координати (для поверхів).
+    game: Pos,
+    kind: LayerKind,
     color: Color32,
     label: String,
     detail: String,
     task_id: Option<String>,
-    diamond: bool,
 }
 
 const PMC: Color32 = Color32::from_rgb(90, 200, 110);
@@ -219,44 +365,91 @@ const TRANSIT: Color32 = Color32::from_rgb(190, 120, 240);
 const QUEST: Color32 = Color32::from_rgb(240, 80, 80);
 
 impl MapView {
-    /// Панель налаштувань шарів.
+    /// Рядок над мапою: вид, поверхи, пошук точки, «Вмістити».
     pub fn controls(&mut self, ui: &mut egui::Ui, meta: &MapMeta) {
+        use crate::app::theme;
         ui.horizontal_wrapped(|ui| {
             let has_tiles = meta.tile_path.is_some();
             let has_svg = meta.svg_path.is_some();
             if has_tiles && has_svg {
-                ui.selectable_value(&mut self.use_svg, false, tr("Вид зверху"));
-                ui.selectable_value(&mut self.use_svg, true, tr("Схема"));
-                ui.separator();
+                theme::segmented(ui, &mut self.use_svg, &[(false, tr("Супутник")), (true, tr("Схема"))]);
             }
             if !meta.layers.is_empty() {
-                ui.label(tr("Поверх:"));
-                ui.selectable_value(&mut self.layer, None, tr("Земля"));
+                let mut opts: Vec<(Option<usize>, &str)> = vec![(None, tr("Основний"))];
                 for (i, l) in meta.layers.iter().enumerate() {
                     if !l.name.is_empty() {
-                        ui.selectable_value(&mut self.layer, Some(i), &l.name);
+                        opts.push((Some(i), l.name.as_str()));
                     }
                 }
-                ui.separator();
+                theme::segmented(ui, &mut self.layer, &opts);
             }
-            ui.checkbox(&mut self.show_pmc, RichText::new(tr("Виходи ЧВК")).color(PMC));
-            ui.checkbox(&mut self.show_scav, RichText::new(tr("Виходи Дикого")).color(SCAV));
-            ui.checkbox(&mut self.show_shared, RichText::new(tr("Спільні")).color(SHARED));
-            ui.checkbox(&mut self.show_transits, RichText::new(tr("Переходи")).color(TRANSIT));
-            ui.separator();
-            ui.label(RichText::new(tr("Квести:")).color(QUEST));
-            ui.selectable_value(&mut self.quest_points, QuestPoints::Mine, tr("мої прийняті"));
-            ui.selectable_value(&mut self.quest_points, QuestPoints::AllOpen, tr("усі невиконані"));
-            ui.selectable_value(&mut self.quest_points, QuestPoints::Off, tr("сховати"));
-            ui.separator();
-            ui.checkbox(&mut self.show_labels, tr("Підписи"));
-            if ui.button(tr("Вмістити")).clicked() {
+            theme::search(ui, &mut self.search, tr("Знайти точку…"), 220.0);
+            if theme::icon_button(ui, theme::I_FIT, tr("Вмістити")).clicked() {
                 self.fitted = false;
             }
         });
     }
 
+    /// Бічна панель шарів з кількістю точок.
+    pub fn layers_panel(&mut self, ui: &mut egui::Ui, map: &MapInfo, quest_points: usize) {
+        use crate::app::theme;
+        let count = |k: LayerKind| -> usize {
+            match k {
+                LayerKind::ExitPmc => map.extracts.iter().filter(|e| e.faction.eq_ignore_ascii_case("pmc")).count(),
+                LayerKind::ExitScav => map.extracts.iter().filter(|e| e.faction.eq_ignore_ascii_case("scav")).count(),
+                LayerKind::ExitShared => map
+                    .extracts
+                    .iter()
+                    .filter(|e| !e.faction.eq_ignore_ascii_case("pmc") && !e.faction.eq_ignore_ascii_case("scav"))
+                    .count(),
+                LayerKind::Transit => map.transits.len(),
+                LayerKind::Switch => map.switches.len(),
+                LayerKind::SpawnPmc => map.spawns.iter().filter(|s| s.is_pmc()).count(),
+                LayerKind::SpawnScav => map.spawns.iter().filter(|s| s.is_scav()).count(),
+                LayerKind::Quest => quest_points,
+                LayerKind::Lock => map.locks.len(),
+                LayerKind::Hazard => map.hazards.len(),
+                LayerKind::Stationary => map.stationary_weapons.len(),
+                LayerKind::Btr => map.btr_stops.len(),
+                LayerKind::Loot => map.loot_containers.len(),
+            }
+        };
+        for (group, kinds) in LayerKind::groups() {
+            ui.add_space(4.0);
+            ui.label(theme::small(group));
+            for &k in kinds {
+                let n = count(k);
+                let mut on = self.shown.contains(&k);
+                ui.horizontal(|ui| {
+                    let text = RichText::new(k.label()).color(if n == 0 { theme::MUTED } else { theme::TEXT });
+                    if ui.add_enabled(n > 0, egui::Checkbox::new(&mut on, text)).changed() {
+                        if on {
+                            self.shown.insert(k);
+                        } else {
+                            self.shown.remove(&k);
+                        }
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(RichText::new(n.to_string()).size(12.0).color(k.color().gamma_multiply(if n == 0 { 0.4 } else { 1.0 })));
+                    });
+                });
+                if k == LayerKind::Quest && on {
+                    ui.horizontal(|ui| {
+                        ui.add_space(22.0);
+                        theme::segmented(
+                            ui,
+                            &mut self.quest_points,
+                            &[(QuestPoints::Mine, tr("прийняті")), (QuestPoints::Available, tr("доступні"))],
+                        );
+                    });
+                }
+            }
+        }
+        ui.add_space(6.0);
+        ui.checkbox(&mut self.show_labels, tr("Назви районів"));
+    }
     /// Малює мапу; повертає id квесту, якщо клікнули по його точці.
+    /// `quests` — квести, чиї точки показувати; `has_key` — чи є в гравця ключ.
     #[allow(clippy::too_many_arguments)]
     pub fn show(
         &mut self,
@@ -264,15 +457,15 @@ impl MapView {
         images: &mut ImageCache,
         meta: &MapMeta,
         map: &MapInfo,
-        tasks: &[Task],
-        is_done: &dyn Fn(&str) -> bool,
-        is_active: &dyn Fn(&str) -> bool,
+        quests: &[&Task],
+        has_key: &dyn Fn(&str) -> bool,
     ) -> Option<String> {
         if self.map_id != map.id {
             self.map_id = map.id.clone();
             self.fitted = false;
             self.layer = None;
             self.use_svg = meta.tile_path.is_none();
+            self.highlight_task = None;
         }
         if meta.tile_path.is_none() {
             self.use_svg = true;
@@ -291,6 +484,11 @@ impl MapView {
             self.zoom = (rect.width() / img_rect.width()).min(rect.height() / img_rect.height()) * 0.95;
             self.center = img_rect.center().to_vec2();
             self.fitted = true;
+        }
+        if let Some(f) = self.focus.take() {
+            self.center = f;
+            let fit = (rect.width() / img_rect.width()).min(rect.height() / img_rect.height());
+            self.zoom = self.zoom.max(fit * 3.0);
         }
 
         // Панорамування та масштаб.
@@ -313,6 +511,17 @@ impl MapView {
             self.draw_svg(&painter, rect, images, meta, img_rect);
         } else {
             self.draw_tiles(&painter, rect, images, meta);
+        }
+
+        // Мінні поля й снайперські зони — контуром.
+        if self.shown.contains(&LayerKind::Hazard) {
+            let col = LayerKind::Hazard.color();
+            for h in &map.hazards {
+                if h.outline.len() >= 3 {
+                    let pts: Vec<Pos2> = h.outline.iter().map(|p| self.to_screen(rect, meta.project(*p))).collect();
+                    painter.add(egui::Shape::closed_line(pts, Stroke::new(1.5, col)));
+                }
+            }
         }
 
         // Назви районів.
@@ -339,30 +548,42 @@ impl MapView {
         }
 
         // Маркери.
-        let markers = self.collect_markers(meta, map, tasks, is_done, is_active);
+        let markers = self.collect_markers(meta, map, quests, has_key);
+        let query = crate::i18n::fold(self.search.trim());
+        let matches = |m: &Marker| {
+            !query.is_empty()
+                && (crate::i18n::fold(&m.label).contains(&query) || crate::i18n::fold(&m.detail).contains(&query))
+        };
+        let floor = self.layer.and_then(|i| meta.layers.get(i));
+        let on_floor = |m: &Marker| match floor {
+            Some(l) => l.contains(m.game),
+            // На основному рівні притіняємо те, що лежить на якомусь поверсі.
+            None => !meta.layers.iter().any(|l| l.contains(m.game)),
+        };
         let hover = resp.hover_pos();
         let mut hovered: Option<&Marker> = None;
         let mut best = 12.0f32;
-        for m in &markers {
+        // Спершу звичайні, потім виділені — щоб вони були зверху.
+        let mut order: Vec<(bool, &Marker)> = markers
+            .iter()
+            .map(|m| (matches(m) || (m.task_id.is_some() && m.task_id == self.highlight_task), m))
+            .collect();
+        order.sort_by_key(|(hl, _)| *hl);
+        for (hl, m) in order {
             let p = self.to_screen(rect, m.pos);
             if !rect.expand(20.0).contains(p) {
                 continue;
             }
-            let r = 6.0;
-            if m.diamond {
-                let pts = vec![
-                    p + Vec2::new(0.0, -r - 1.0),
-                    p + Vec2::new(r + 1.0, 0.0),
-                    p + Vec2::new(0.0, r + 1.0),
-                    p + Vec2::new(-r - 1.0, 0.0),
-                ];
-                painter.add(egui::Shape::convex_polygon(pts, m.color, Stroke::new(1.5, Color32::BLACK)));
-            } else {
-                painter.circle(p, r, m.color, Stroke::new(1.5, Color32::BLACK));
+            let dim = !hl && (!on_floor(m) || (!query.is_empty()) || (self.highlight_task.is_some() && m.kind == LayerKind::Quest));
+            let col = if dim { m.color.gamma_multiply(0.35) } else { m.color };
+            let r = if hl { 8.0 } else if m.kind == LayerKind::Loot { 3.5 } else { 6.0 };
+            if hl {
+                painter.circle_stroke(p, r + 5.0, Stroke::new(2.0, Color32::WHITE));
             }
-            if self.show_labels && !m.diamond && self.zoom > 1.2 {
+            draw_shape(&painter, m.kind.shape(), p, r, col, dim);
+            if self.show_labels && (hl || (!dim && self.zoom > 1.2 && matches!(m.kind.shape(), Shape::Circle))) {
                 painter.text(
-                    p + Vec2::new(9.0, 0.0),
+                    p + Vec2::new(r + 4.0, 0.0),
                     egui::Align2::LEFT_CENTER,
                     &m.label,
                     egui::FontId::proportional(13.0),
@@ -382,9 +603,11 @@ impl MapView {
         if let Some(m) = hovered {
             let label = m.label.clone();
             let detail = m.detail.clone();
+            let kind = m.kind;
             let has_task = m.task_id.is_some();
             resp.clone().on_hover_ui_at_pointer(|ui| {
                 ui.label(RichText::new(&label).strong());
+                ui.label(RichText::new(kind.label()).color(kind.color()).size(12.0));
                 if !detail.is_empty() {
                     ui.label(&detail);
                 }
@@ -397,6 +620,16 @@ impl MapView {
             }
         }
 
+        if !query.is_empty() {
+            let n = markers.iter().filter(|m| matches(m)).count();
+            painter.text(
+                rect.left_top() + Vec2::new(10.0, 10.0),
+                egui::Align2::LEFT_TOP,
+                tf!("Знайдено точок: {}", n),
+                egui::FontId::proportional(13.0),
+                Color32::WHITE,
+            );
+        }
         painter.text(
             rect.left_bottom() + Vec2::new(8.0, -8.0),
             egui::Align2::LEFT_BOTTOM,
@@ -407,6 +640,14 @@ impl MapView {
         clicked
     }
 
+    /// Центр точок квесту на цій мапі (щоб показати їх).
+    pub fn task_center(meta: &MapMeta, map: &MapInfo, task: &Task) -> Option<Vec2> {
+        let pts: Vec<Vec2> = task.objectives.iter().flat_map(|o| o.points_on(&map.id)).map(|p| meta.project(p)).collect();
+        if pts.is_empty() {
+            return None;
+        }
+        Some(pts.iter().fold(Vec2::ZERO, |a, p| a + *p) / pts.len() as f32)
+    }
     fn to_screen(&self, rect: Rect, w: Vec2) -> Pos2 {
         rect.center() + (w - self.center) * self.zoom
     }
@@ -495,64 +736,89 @@ impl MapView {
         }
     }
 
-    fn collect_markers(
-        &self,
-        meta: &MapMeta,
-        map: &MapInfo,
-        tasks: &[Task],
-        is_done: &dyn Fn(&str) -> bool,
-        is_active: &dyn Fn(&str) -> bool,
-    ) -> Vec<Marker> {
+    fn collect_markers(&self, meta: &MapMeta, map: &MapInfo, quests: &[&Task], has_key: &dyn Fn(&str) -> bool) -> Vec<Marker> {
         let mut out = Vec::new();
+        let on = |k: LayerKind| self.shown.contains(&k);
+        let mut push = |kind: LayerKind, p: Pos, label: String, detail: String, task_id: Option<String>, color: Option<Color32>| {
+            out.push(Marker { pos: meta.project(p), game: p, kind, color: color.unwrap_or(kind.color()), label, detail, task_id });
+        };
         for e in &map.extracts {
             let Some(p) = e.position else { continue };
-            let (show, color, who) = match e.faction.to_lowercase().as_str() {
-                "pmc" => (self.show_pmc, PMC, tr("ЧВК")),
-                "scav" => (self.show_scav, SCAV, tr("Дикий")),
-                _ => (self.show_shared, SHARED, tr("Спільний")),
+            let kind = match e.faction.to_lowercase().as_str() {
+                "pmc" => LayerKind::ExitPmc,
+                "scav" => LayerKind::ExitScav,
+                _ => LayerKind::ExitShared,
             };
-            if show {
-                out.push(Marker {
-                    pos: meta.project(p),
-                    color,
-                    label: e.name.clone(),
-                    detail: tf!("Вихід: {}", who),
-                    task_id: None,
-                    diamond: false,
-                });
+            if on(kind) {
+                push(kind, p, e.name.clone(), String::new(), None, None);
             }
         }
-        if self.show_transits {
+        if on(LayerKind::Transit) {
             for t in &map.transits {
                 let Some(p) = t.position else { continue };
-                out.push(Marker {
-                    pos: meta.project(p),
-                    color: TRANSIT,
-                    label: if t.description.is_empty() { tr("Перехід").into() } else { t.description.clone() },
-                    detail: tr("Перехід на іншу локацію").into(),
-                    task_id: None,
-                    diamond: false,
-                });
+                let label = if t.description.is_empty() { tr("Перехід").into() } else { t.description.clone() };
+                push(LayerKind::Transit, p, label, tr("Перехід на іншу локацію").into(), None, None);
             }
         }
-        if self.quest_points != QuestPoints::Off {
-            for task in tasks {
-                if is_done(&task.id) {
-                    continue;
+        if on(LayerKind::Switch) {
+            for s in &map.switches {
+                let Some(p) = s.position else { continue };
+                push(LayerKind::Switch, p, tr("Рубильник").into(), s.name.clone(), None, None);
+            }
+        }
+        for s in &map.spawns {
+            let Some(p) = s.position else { continue };
+            for kind in [LayerKind::SpawnPmc, LayerKind::SpawnScav] {
+                let fits = if kind == LayerKind::SpawnPmc { s.is_pmc() } else { s.is_scav() };
+                if fits && on(kind) {
+                    push(kind, p, kind.label().into(), s.zone_name.clone(), None, None);
                 }
-                if self.quest_points == QuestPoints::Mine && !is_active(&task.id) {
-                    continue;
+            }
+        }
+        if on(LayerKind::Lock) {
+            for l in &map.locks {
+                let Some(p) = l.position else { continue };
+                let key = l.key.as_ref();
+                let label = key.map(|k| k.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| tr("Замкнено").into());
+                let owned = key.is_some_and(|k| has_key(&k.id));
+                let mut detail = vec![if owned { tr("Ключ є") } else { tr("Ключа немає") }.to_string()];
+                if l.needs_power {
+                    detail.push(tr("потрібне живлення").into());
                 }
+                let color = if owned { LayerKind::Lock.color() } else { Color32::from_rgb(150, 140, 120) };
+                push(LayerKind::Lock, p, label, detail.join(" · "), None, Some(color));
+            }
+        }
+        if on(LayerKind::Hazard) {
+            for h in &map.hazards {
+                let Some(p) = h.position else { continue };
+                let label = match h.hazard_type.as_str() {
+                    "minefield" => tr("Мінне поле").to_string(),
+                    "sniper" => tr("Снайпер").to_string(),
+                    _ => tr("Небезпека").to_string(),
+                };
+                push(LayerKind::Hazard, p, label, h.name.clone(), None, None);
+            }
+        }
+        for (kind, list) in [
+            (LayerKind::Stationary, &map.stationary_weapons),
+            (LayerKind::Btr, &map.btr_stops),
+            (LayerKind::Loot, &map.loot_containers),
+        ] {
+            if !on(kind) {
+                continue;
+            }
+            for o in list {
+                let Some(p) = o.pos() else { continue };
+                let label = if o.label().is_empty() { kind.label().to_string() } else { o.label().to_string() };
+                push(kind, p, label, String::new(), None, None);
+            }
+        }
+        if on(LayerKind::Quest) {
+            for task in quests {
                 for o in &task.objectives {
                     for p in o.points_on(&map.id) {
-                        out.push(Marker {
-                            pos: meta.project(p),
-                            color: QUEST,
-                            label: task.name.clone(),
-                            detail: o.description.clone(),
-                            task_id: Some(task.id.clone()),
-                            diamond: true,
-                        });
+                        push(LayerKind::Quest, p, task.name.clone(), o.description.clone(), Some(task.id.clone()), None);
                     }
                 }
             }
@@ -561,6 +827,37 @@ impl MapView {
     }
 }
 
+fn draw_shape(painter: &egui::Painter, shape: Shape, p: Pos2, r: f32, col: Color32, dim: bool) {
+    let edge = Stroke::new(1.5, if dim { Color32::from_black_alpha(90) } else { Color32::BLACK });
+    match shape {
+        Shape::Circle => {
+            painter.circle(p, r, col, edge);
+        }
+        Shape::Dot => {
+            painter.circle(p, r, col, Stroke::NONE);
+        }
+        Shape::Diamond => {
+            let pts = vec![
+                p + Vec2::new(0.0, -r - 1.0),
+                p + Vec2::new(r + 1.0, 0.0),
+                p + Vec2::new(0.0, r + 1.0),
+                p + Vec2::new(-r - 1.0, 0.0),
+            ];
+            painter.add(egui::Shape::convex_polygon(pts, col, edge));
+        }
+        Shape::Triangle => {
+            let pts = vec![p + Vec2::new(0.0, -r), p + Vec2::new(r, r * 0.8), p + Vec2::new(-r, r * 0.8)];
+            painter.add(egui::Shape::convex_polygon(pts, Color32::TRANSPARENT, Stroke::new(2.0, col)));
+        }
+        Shape::Square => {
+            painter.rect(Rect::from_center_size(p, Vec2::splat(r * 1.6)), 2.0, col, edge, egui::StrokeKind::Middle);
+        }
+        Shape::Icon(glyph) => {
+            painter.circle(p, r + 2.0, Color32::from_black_alpha(if dim { 90 } else { 190 }), Stroke::new(1.2, col));
+            painter.text(p, egui::Align2::CENTER_CENTER, glyph, egui::FontId::proportional(r * 1.5), col);
+        }
+    }
+}
 fn tile_url(path: &str, z: i32, x: i32, y: i32) -> String {
     path.replace("{z}", &z.to_string())
         .replace("{x}", &x.to_string())

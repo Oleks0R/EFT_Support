@@ -121,6 +121,9 @@ struct RawItem {
     low24h_price: Option<i64>,
     last_low_price: Option<i64>,
     change_last48h_percent: Option<f64>,
+    high24h_price: Option<i64>,
+    last_offer_count: Option<i64>,
+    updated: Option<String>,
     base_price: Option<i64>,
     width: Option<i64>,
     height: Option<i64>,
@@ -139,12 +142,33 @@ struct RawItemsFile {
 #[derive(Deserialize)]
 struct RawItemsData {
     items: HashMap<String, RawItem>,
+    #[serde(default, rename = "fleaMarket")]
+    flea_market: Option<RawFlea>,
+}
+
+#[derive(Deserialize, Default, Clone, Copy)]
+#[serde(rename_all = "camelCase", default)]
+struct RawFlea {
+    sell_offer_fee_rate: f64,
+    sell_requirement_fee_rate: f64,
+}
+
+/// Ставки комісії барахолки (Ti, Tr) з останнього завантаження; до того — типові.
+static FLEA_RATES: Mutex<Option<(f64, f64)>> = Mutex::new(None);
+
+pub fn flea_rates() -> (f64, f64) {
+    FLEA_RATES.lock().unwrap().unwrap_or((0.05, 0.05))
 }
 
 fn raw_items(mode: &str) -> Result<Arc<HashMap<String, RawItem>>, String> {
     // 17 МБ: розбираємо одразу в компактні структури, а не в serde_json::Value.
     cached(&format!("{mode}/items#raw"), || {
-        download::<RawItemsFile>(&format!("{mode}/items")).map(|f| f.data.items)
+        download::<RawItemsFile>(&format!("{mode}/items")).map(|f| {
+            if let Some(r) = f.data.flea_market.filter(|r| r.sell_offer_fee_rate > 0.0) {
+                *FLEA_RATES.lock().unwrap() = Some((r.sell_offer_fee_rate, r.sell_requirement_fee_rate));
+            }
+            f.data.items
+        })
     })
 }
 
@@ -227,6 +251,9 @@ fn items(mode: &str, lang: &str) -> Result<Value, String> {
                 "low24hPrice": it.low24h_price,
                 "lastLowPrice": it.last_low_price,
                 "changeLast48hPercent": it.change_last48h_percent,
+                "high24hPrice": it.high24h_price,
+                "lastOfferCount": it.last_offer_count,
+                "updated": it.updated,
                 "basePrice": it.base_price,
                 "width": it.width,
                 "height": it.height,
@@ -386,9 +413,32 @@ fn hideout(mode: &str, lang: &str) -> Result<Value, String> {
 
 // ---------------------------------------------------------------- мапи
 
+/// Назва з перекладу; якщо перекладу немає — з `normalizedName` («pmc-body» → «Pmc body»).
+fn obj_name(t: &Tr, obj: &Value) -> String {
+    let s = t.tv(&obj["name"]);
+    if !s.is_empty() && !s.ends_with(" Name") {
+        return s;
+    }
+    let n = obj["normalizedName"].as_str().unwrap_or_default().replace('-', " ");
+    let mut c = n.chars();
+    c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+}
+
 fn maps(mode: &str, lang: &str) -> Result<Value, String> {
     let raw = file(mode, "maps")?;
     let mtr = tr(mode, "maps", lang)?;
+    // Ключі до дверей — це предмети; без них мапа однаково показується.
+    let ctx = Ctx::load(mode, lang).ok();
+    let key_ref = |v: &Value| match &ctx {
+        Some(c) => c.item_ref(v, None, None),
+        None => v.as_str().map(|id| json!({ "id": id, "name": id })).unwrap_or(Value::Null),
+    };
+    let containers = &raw["data"]["lootContainers"];
+    let weapons = &raw["data"]["stationaryWeapons"];
+    let named_obj = |table: &Value, id: &Value, pos: &Value| {
+        let obj = id.as_str().map(|id| &table[id]).unwrap_or(&Value::Null);
+        json!({ "name": obj_name(&mtr, obj), "position": pos })
+    };
     let out: Vec<Value> = raw["data"]["maps"]
         .as_object()
         .map(|m| m.values().collect::<Vec<_>>())
@@ -421,6 +471,38 @@ fn maps(mode: &str, lang: &str) -> Result<Value, String> {
                 "transits": arr(&m["transits"]).iter().map(|t| json!({
                     "description": mtr.tv(&t["description"]),
                     "position": t["position"],
+                })).collect::<Vec<_>>(),
+                "spawns": arr(&m["spawns"]).iter().map(|s| json!({
+                    "zoneName": s["zoneName"],
+                    "position": s["position"],
+                    "sides": s["sides"],
+                    "categories": s["categories"],
+                })).collect::<Vec<_>>(),
+                "locks": arr(&m["locks"]).iter().map(|l| json!({
+                    "lockType": l["lockType"],
+                    "needsPower": l["needsPower"],
+                    "key": key_ref(&l["key"]),
+                    "position": l["position"],
+                })).collect::<Vec<_>>(),
+                "switches": arr(&m["switches"]).iter().map(|s| json!({
+                    "name": mtr.tv(&s["name"]),
+                    "position": s["position"],
+                })).collect::<Vec<_>>(),
+                "hazards": arr(&m["hazards"]).iter().map(|h| json!({
+                    "hazardType": h["hazardType"],
+                    "name": mtr.tv(&h["name"]),
+                    "position": h["position"],
+                    "outline": h["outline"],
+                })).collect::<Vec<_>>(),
+                "stationaryWeapons": arr(&m["stationaryWeapons"]).iter()
+                    .map(|w| named_obj(weapons, &w["stationaryWeapon"], &w["position"]))
+                    .collect::<Vec<_>>(),
+                "lootContainers": arr(&m["lootContainers"]).iter()
+                    .map(|c| named_obj(containers, &c["lootContainer"], &c["position"]))
+                    .collect::<Vec<_>>(),
+                "btrStops": arr(&m["btrStops"]).iter().map(|b| json!({
+                    "name": mtr.tv(&b["name"]),
+                    "position": { "x": b["x"], "y": b["y"], "z": b["z"] },
                 })).collect::<Vec<_>>(),
             })
         })

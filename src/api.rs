@@ -115,6 +115,13 @@ pub struct Item {
     pub last_low_price: Option<i64>,
     #[serde(default)]
     pub change_last48h_percent: Option<f64>,
+    #[serde(default)]
+    pub high24h_price: Option<i64>,
+    #[serde(default)]
+    pub last_offer_count: Option<i64>,
+    /// Коли ціну востаннє оновлено (ISO-час).
+    #[serde(default)]
+    pub updated: Option<String>,
     #[serde(default, deserialize_with = "nn")]
     pub base_price: i64,
     #[serde(default, deserialize_with = "nn")]
@@ -470,6 +477,119 @@ pub struct MapInfo {
     pub extracts: Vec<Extract>,
     #[serde(default, deserialize_with = "nn")]
     pub transits: Vec<Transit>,
+    #[serde(default, deserialize_with = "nn")]
+    pub spawns: Vec<Spawn>,
+    #[serde(default, deserialize_with = "nn")]
+    pub locks: Vec<Lock>,
+    #[serde(default, deserialize_with = "nn")]
+    pub switches: Vec<Switch>,
+    #[serde(default, deserialize_with = "nn")]
+    pub hazards: Vec<Hazard>,
+    #[serde(default, deserialize_with = "nn")]
+    pub stationary_weapons: Vec<MapObject>,
+    #[serde(default, deserialize_with = "nn")]
+    pub loot_containers: Vec<MapObject>,
+    #[serde(default, deserialize_with = "nn")]
+    pub btr_stops: Vec<MapObject>,
+}
+
+/// Точка появи гравця або ботів.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Spawn {
+    #[serde(default)]
+    pub position: Option<Pos>,
+    #[serde(default, deserialize_with = "nn")]
+    pub sides: Vec<String>,
+    #[serde(default, deserialize_with = "nn")]
+    pub categories: Vec<String>,
+    #[serde(default, deserialize_with = "nn")]
+    pub zone_name: String,
+}
+
+impl Spawn {
+    fn is_player(&self) -> bool {
+        self.categories.iter().any(|c| c == "player")
+    }
+    pub fn is_pmc(&self) -> bool {
+        self.is_player() && self.sides.iter().any(|s| s == "pmc" || s == "all")
+    }
+    pub fn is_scav(&self) -> bool {
+        self.is_player() && self.sides.iter().any(|s| s == "scav")
+    }
+}
+
+/// Замкнені двері чи контейнер і ключ до них.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Lock {
+    #[serde(default, deserialize_with = "nn")]
+    pub lock_type: String,
+    #[serde(default)]
+    pub key: Option<ItemRef>,
+    #[serde(default, deserialize_with = "nn")]
+    pub needs_power: bool,
+    #[serde(default)]
+    pub position: Option<Pos>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Switch {
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default)]
+    pub position: Option<Pos>,
+}
+
+/// Небезпечна зона: мінне поле, снайпер тощо; `outline` — межа зони.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Hazard {
+    #[serde(default, deserialize_with = "nn")]
+    pub hazard_type: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default)]
+    pub position: Option<Pos>,
+    #[serde(default, deserialize_with = "nn")]
+    pub outline: Vec<Pos>,
+}
+
+/// Об'єкт на мапі з назвою: стаціонарна зброя, контейнер, зупинка БТР.
+/// GraphQL віддає назву вкладеною, а координати БТР — без `position`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MapObject {
+    #[serde(default, deserialize_with = "nn")]
+    pub name: String,
+    #[serde(default)]
+    pub stationary_weapon: Option<Named>,
+    #[serde(default)]
+    pub loot_container: Option<Named>,
+    #[serde(default)]
+    pub position: Option<Pos>,
+    #[serde(default)]
+    pub x: Option<f64>,
+    #[serde(default)]
+    pub y: Option<f64>,
+    #[serde(default)]
+    pub z: Option<f64>,
+}
+
+impl MapObject {
+    pub fn label(&self) -> &str {
+        [&self.name, self.stationary_weapon.as_ref().map_or(&self.name, |n| &n.name), self.loot_container.as_ref().map_or(&self.name, |n| &n.name)]
+            .into_iter()
+            .find(|s| !s.is_empty())
+            .map_or("", String::as_str)
+    }
+    pub fn pos(&self) -> Option<Pos> {
+        self.position.or(match (self.x, self.z) {
+            (Some(x), Some(z)) => Some(Pos { x, y: self.y.unwrap_or(0.0), z }),
+            _ => None,
+        })
+    }
 }
 
 // ---------------------------------------------------------------- запити
@@ -502,6 +622,7 @@ impl Kind {
         match self {
             Kind::Items => vec![
                 "{ id name shortName avg24hPrice low24hPrice lastLowPrice changeLast48hPercent \
+                 high24hPrice lastOfferCount updated \
                  basePrice width height wikiLink link iconLink types \
                  sellFor { priceRUB vendor { name normalizedName } } \
                  buyFor { priceRUB vendor { name normalizedName } } }"
@@ -547,6 +668,19 @@ impl Kind {
                     .into(),
             ],
             Kind::Maps => vec![
+                format!(
+                    "{{ id name normalizedName nameId description wiki players raidDuration enemies \
+                     bosses {{ boss {{ id name }} spawnChance spawnLocations {{ name chance }} }} \
+                     extracts {{ name faction position {POS} }} \
+                     transits {{ description position {POS} }} \
+                     spawns {{ zoneName position {POS} sides categories }} \
+                     locks {{ lockType needsPower key {IREF} position {POS} }} \
+                     switches {{ name position {POS} }} \
+                     hazards {{ hazardType name position {POS} outline {POS} }} \
+                     stationaryWeapons {{ stationaryWeapon {{ name }} position {POS} }} \
+                     lootContainers {{ lootContainer {{ name }} position {POS} }} \
+                     btrStops {{ name x y z }} }}"
+                ),
                 format!(
                     "{{ id name normalizedName nameId description wiki players raidDuration enemies \
                      bosses {{ boss {{ id name }} spawnChance spawnLocations {{ name chance }} }} \

@@ -6,6 +6,7 @@ mod quest_tree;
 mod raid;
 mod squad;
 pub(crate) mod theme;
+mod trade;
 mod update;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -27,6 +28,7 @@ const GOLD: Color32 = theme::ACCENT;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
     Prices,
+    Trade,
     Quests,
     Raid,
     Collect,
@@ -115,6 +117,8 @@ enum Payload {
     /// Назви іншою мовою для пошуку: (що, мова, результат).
     Names(Kind, &'static str, Result<Vec<api::NameRow>, String>),
     Update(update::UpdateMsg),
+    /// Історія цін з диска: (режим, дані).
+    History(String, crate::market::History),
 }
 
 struct Msg {
@@ -196,6 +200,7 @@ pub struct App {
     raid: raid::RaidState,
     collect: collect::CollectState,
     upd: update::UpdateState,
+    trade: trade::TradeState,
 
     /// Назви предметів і квестів другою мовою (id → рядок для пошуку).
     alt_items: HashMap<String, String>,
@@ -237,6 +242,7 @@ impl App {
             raid: Default::default(),
             collect: Default::default(),
             upd: Default::default(),
+            trade: Default::default(),
             alt_items: HashMap::new(),
             alt_tasks: HashMap::new(),
         };
@@ -258,6 +264,7 @@ impl App {
         if let Some(tab) = arg("--tab") {
             app.tab = match tab.as_str() {
                 "quests" => Tab::Quests,
+                "trade" => Tab::Trade,
                 "raid" => Tab::Raid,
                 "collect" => Tab::Collect,
                 "hideout" => Tab::Hideout,
@@ -278,12 +285,20 @@ impl App {
             app.task_query = q;
         }
         // Для перевірки: одразу відкрити картку (`--item Salewa`, `--task "Debut"`, `--station Medstation`).
-        fn find<'a>(q: &str, mut names: impl Iterator<Item = (&'a str, &'a str)>) -> Option<String> {
+        fn find<'a>(q: &str, names: impl Iterator<Item = (&'a str, &'a str)>) -> Option<String> {
             let q = q.to_lowercase();
-            names.find(|(_, n)| n.to_lowercase().contains(&q)).map(|(id, _)| id.to_string())
+            let names: Vec<(&str, &str)> = names.collect();
+            names
+                .iter()
+                .find(|(id, n)| *id == q || n.to_lowercase() == q)
+                .or_else(|| names.iter().find(|(_, n)| n.to_lowercase().contains(&q)))
+                .map(|(id, _)| id.to_string())
         }
         if let Some(q) = arg("--item") {
             app.selected_item = find(&q, app.items.data.iter().map(|i| (i.id.as_str(), i.short_name.as_str())));
+        }
+        if app.tab == Tab::Trade {
+            app.trade.selected = app.selected_item.take();
         }
         if let Some(q) = arg("--task") {
             app.selected_task = find(&q, app.tasks.data.iter().map(|t| (t.id.as_str(), t.name.as_str())));
@@ -376,6 +391,20 @@ impl App {
         spawn_fetch(&self.tx, ctx, Kind::Maps, &lang, &mode, Payload::Maps);
     }
 
+    /// Поки програма відкрита, ціни оновлюються кожні 30 хв (для історії й сповіщень).
+    fn auto_refresh_prices(&mut self, ctx: &egui::Context) {
+        ctx.request_repaint_after(std::time::Duration::from_secs(60));
+        let stale = self
+            .items
+            .fetched_at
+            .is_none_or(|t| store::now().saturating_sub(t) >= crate::market::RECORD_EVERY);
+        if stale && !self.items.loading && self.items.error.is_none() {
+            let (lang, mode) = (self.progress.lang.clone(), api::api_mode(&self.progress.game_mode).to_string());
+            self.items.loading = true;
+            spawn_fetch(&self.tx, ctx, Kind::Items, &lang, &mode, Payload::Items);
+        }
+    }
+
     fn poll(&mut self, ctx: &egui::Context) {
         let tag = self.tag();
         while let Ok(msg) = self.rx.try_recv() {
@@ -383,7 +412,14 @@ impl App {
                 continue; // відповідь для іншої мови/режиму — ігноруємо
             }
             match msg.payload {
-                Payload::Items(r) => self.items.apply(r),
+                Payload::Items(r) => {
+                    let ok = r.is_ok();
+                    self.items.apply(r);
+                    if ok {
+                        self.trade_on_prices(ctx);
+                    }
+                }
+                Payload::History(mode, h) => self.trade_history_loaded(mode, h),
                 Payload::Tasks(r) => self.tasks.apply(r),
                 Payload::Hideout(r) => self.stations.apply(r),
                 Payload::Maps(r) => self.maps.apply(r),
@@ -428,6 +464,7 @@ impl App {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     for (t, icon, label) in [
                         (Tab::Prices, theme::I_PRICES, tr("Ціни")),
+                        (Tab::Trade, theme::I_TRADE, tr("Торгівля")),
                         (Tab::Quests, theme::I_QUESTS, tr("Квести")),
                         (Tab::Raid, theme::I_RAID, tr("Рейд")),
                         (Tab::Collect, theme::I_COLLECT, tr("Збір")),
@@ -1199,77 +1236,90 @@ impl App {
             self.maps.data.clone()
         };
         let current = self.current_map().map(|m| m.id.clone());
+        let map = self
+            .selected_map
+            .as_ref()
+            .and_then(|id| all_maps.iter().find(|m| &m.id == id))
+            .cloned();
         egui::Panel::left("maps_list")
             .resizable(true)
-            .default_size(230.0)
+            .default_size(240.0)
             .frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin::same(12)))
             .show(ui, |ui| {
-                ui.label(theme::subtitle(tr("Локації")));
-                if all_maps.is_empty() {
-                    empty_state(ui, self.maps.loading, tr("мап"));
-                    return;
-                }
-                if self.maps.data.is_empty() {
-                    ui.label(theme::small(tr("Дані недоступні: показано лише мапи без виходів і квестів.")));
-                }
-                let mut maps: Vec<&MapInfo> = all_maps.iter().collect();
-                maps.sort_by(|a, b| a.name.cmp(&b.name));
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        ui.spacing_mut().item_spacing.y = 2.0;
-                        for m in maps {
-                            let selected = self.selected_map.as_deref() == Some(m.id.as_str());
-                            let resp = theme::row(ui, selected, 34.0, |ui| {
-                                ui.label(RichText::new(theme::I_MAPS).color(theme::MUTED));
-                                ui.label(&m.name);
-                                if current.as_deref() == Some(m.id.as_str()) {
-                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                        ui.label(RichText::new(theme::I_PIN).color(GREEN))
-                                            .on_hover_text(tr("Остання локація з логів гри"));
-                                    });
-                                }
-                            });
-                            if resp.clicked() {
-                                self.selected_map = Some(m.id.clone());
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    ui.label(theme::subtitle(tr("Локації")));
+                    if all_maps.is_empty() {
+                        empty_state(ui, self.maps.loading, tr("мап"));
+                        return;
+                    }
+                    if self.maps.data.is_empty() {
+                        ui.label(theme::small(tr("Дані недоступні: показано лише мапи без виходів і квестів.")));
+                    }
+                    let mut maps: Vec<&MapInfo> = all_maps.iter().collect();
+                    maps.sort_by(|a, b| a.name.cmp(&b.name));
+                    ui.spacing_mut().item_spacing.y = 2.0;
+                    for m in maps {
+                        let selected = self.selected_map.as_deref() == Some(m.id.as_str());
+                        let resp = theme::row(ui, selected, 28.0, |ui| {
+                            ui.label(&m.name);
+                            if current.as_deref() == Some(m.id.as_str()) {
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                    ui.label(RichText::new(theme::I_PIN).color(GREEN))
+                                        .on_hover_text(tr("Остання локація з логів гри"));
+                                });
                             }
+                        });
+                        if resp.clicked() {
+                            self.selected_map = Some(m.id.clone());
                         }
-                    });
+                    }
+                    if let Some(m) = &map {
+                        ui.spacing_mut().item_spacing.y = 6.0;
+                        ui.add_space(10.0);
+                        ui.separator();
+                        ui.label(theme::subtitle(tr("Точки на мапі")));
+                        self.map_layers_panel(ui, m);
+                    }
+                });
             });
+
+        if let Some(m) = &map
+            && !self.live.show_info
+        {
+            egui::Panel::right("map_quests")
+                .resizable(true)
+                .default_size(270.0)
+                .min_size(220.0)
+                .frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin::same(12)))
+                .show(ui, |ui| self.map_quests_panel(ui, m));
+        }
 
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(8)))
-            .show(ui, |ui| {
-                let map = self
-                    .selected_map
-                    .as_ref()
-                    .and_then(|id| all_maps.iter().find(|m| &m.id == id));
-                match map {
-                    Some(m) => {
-                        let m = m.clone();
-                        self.live_map_central(ui, &m);
-                    }
-                    None => theme::empty(
-                        ui,
-                        theme::I_MAPS,
-                        tr("Оберіть локацію ліворуч"),
-                        tr("Покажемо мапу з виходами, босами та точками квестів."),
-                    ),
-                }
+            .show(ui, |ui| match &map {
+                Some(m) => self.live_map_central(ui, m),
+                None => theme::empty(
+                    ui,
+                    theme::I_MAPS,
+                    tr("Оберіть локацію ліворуч"),
+                    tr("Покажемо мапу з виходами, босами та точками квестів."),
+                ),
             });
     }
 }
-
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.poll(&ctx);
         let ctx = ui.ctx().clone();
         self.images.pump(&ctx);
+        self.auto_refresh_prices(&ctx);
         self.top_bar(ui);
+        self.trade_banner(ui);
         self.status_bar(ui);
         match self.tab {
             Tab::Prices => self.prices_tab(ui),
+            Tab::Trade => self.trade_tab(ui),
             Tab::Quests => self.quests_tab(ui),
             Tab::Raid => self.raid_tab(ui),
             Tab::Collect => self.collect_tab(ui),

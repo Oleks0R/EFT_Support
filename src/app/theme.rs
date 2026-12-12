@@ -60,6 +60,7 @@ pub const I_GLOBE: &str = "\u{E774}";
 pub const I_LOCK: &str = "\u{E72E}";
 pub const I_TREE: &str = "\u{EBD2}";
 pub const I_FIT: &str = "\u{E740}";
+pub const I_TRADE: &str = "\u{E8C7}";
 
 pub fn semibold() -> FontFamily {
     FontFamily::Name("semibold".into())
@@ -348,9 +349,12 @@ pub fn stat(ui: &mut Ui, width: f32, label: &str, value: RichText) {
         .inner_margin(Margin::symmetric(10, 7))
         .show(ui, |ui| {
             ui.set_width(width - 20.0);
-            ui.spacing_mut().item_spacing.y = 1.0;
-            ui.label(small(label));
-            ui.label(value.size(16.5).family(semibold()));
+            // Завжди підпис над числом, навіть у горизонтальному ряду з перенесенням.
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.label(small(label));
+                ui.label(value.size(16.5).family(semibold()));
+            });
         });
 }
 

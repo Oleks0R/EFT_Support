@@ -10,6 +10,7 @@ mod gamelog;
 mod images;
 mod installer;
 mod mapview;
+mod market;
 mod quests;
 mod snapshot;
 mod updater;
