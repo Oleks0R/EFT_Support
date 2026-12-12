@@ -9,6 +9,7 @@ use eframe::egui::{
 // ---------------------------------------------------------------- палітра
 
 pub const BG: Color32 = Color32::from_rgb(18, 20, 23);
+pub const NAV: Color32 = Color32::from_rgb(14, 16, 18);
 pub const PANEL: Color32 = Color32::from_rgb(23, 26, 30);
 pub const CARD: Color32 = Color32::from_rgb(29, 33, 38);
 pub const CARD_HI: Color32 = Color32::from_rgb(35, 39, 45);
@@ -61,6 +62,7 @@ pub const I_LOCK: &str = "\u{E72E}";
 pub const I_TREE: &str = "\u{EBD2}";
 pub const I_FIT: &str = "\u{E740}";
 pub const I_TRADE: &str = "\u{E8C7}";
+pub const I_COLLAPSE: &str = "\u{E76B}";
 
 pub fn semibold() -> FontFamily {
     FontFamily::Name("semibold".into())
@@ -283,18 +285,37 @@ pub fn two_lines(ui: &mut Ui, width: f32, top: RichText, bottom: RichText) {
     });
 }
 
-/// Вкладка верхньої панелі.
-pub fn tab(ui: &mut Ui, selected: bool, icon: &str, label: &str) -> Response {
-    let text = RichText::new(with_icon(icon, label)).size(14.5).color(if selected { ACCENT } else { MUTED });
-    let btn = egui::Button::new(text)
-        .fill(if selected { ACCENT_BG } else { Color32::TRANSPARENT })
-        .stroke(Stroke::NONE)
-        .corner_radius(7)
-        .min_size(Vec2::new(0.0, 30.0));
-    let resp = ui.add(btn);
-    if resp.hovered() && !selected {
-        ui.painter().rect_stroke(resp.rect, 7.0, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+/// Пункт бічного меню: значок і назва на всю ширину; у вузькому режимі — лише значок.
+pub fn nav_item(ui: &mut Ui, selected: bool, icon: &str, label: &str, compact: bool) -> Response {
+    let w = ui.available_width();
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 34.0), egui::Sense::click());
+    let p = ui.painter();
+    if selected {
+        p.rect_filled(rect, 7.0, ACCENT_BG);
+        let bar = egui::Rect::from_min_size(rect.min + Vec2::new(0.0, 7.0), Vec2::new(3.0, rect.height() - 14.0));
+        p.rect_filled(bar, 1.5, ACCENT);
+    } else if resp.hovered() {
+        p.rect_filled(rect, 7.0, HOVER);
     }
+    let col = if selected {
+        ACCENT
+    } else if resp.hovered() {
+        TEXT
+    } else {
+        MUTED
+    };
+    if compact {
+        p.text(rect.center(), egui::Align2::CENTER_CENTER, icon, egui::FontId::proportional(17.0), col);
+        return resp.on_hover_text(label);
+    }
+    p.text(rect.left_center() + Vec2::new(14.0, 0.0), egui::Align2::LEFT_CENTER, icon, egui::FontId::proportional(16.0), col);
+    p.text(
+        rect.left_center() + Vec2::new(42.0, 0.0),
+        egui::Align2::LEFT_CENTER,
+        label,
+        egui::FontId::new(14.5, if selected { semibold() } else { FontFamily::Proportional }),
+        if selected { ACCENT } else if resp.hovered() { TEXT } else { Color32::from_rgb(196, 192, 182) },
+    );
     resp
 }
 

@@ -475,52 +475,111 @@ impl App {
 
     // ------------------------------------------------------------ верхня панель
 
+    /// Бічна панель навігації: логотип, розділи за групами, а внизу режим гри, мова й оновлення.
     fn top_bar(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         let mut do_refresh = false;
         let mut settings_changed = false;
+        let compact = self.progress.nav_compact;
 
-        egui::Panel::top("top")
+        egui::Panel::left("nav")
+            .resizable(false)
+            .exact_size(if compact { 60.0 } else { 214.0 })
             .frame(
                 egui::Frame::new()
-                    .fill(theme::BG)
-                    .inner_margin(egui::Margin::symmetric(12, 8)),
+                    .fill(theme::NAV)
+                    .inner_margin(egui::Margin::symmetric(if compact { 8 } else { 10 }, 12))
+                    .stroke(egui::Stroke::new(1.0, theme::BORDER)),
             )
             .show(ui, |ui| {
+                // Логотип.
                 ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new(theme::with_icon(theme::I_TARGET, tr("EFT Помічник")))
-                            .family(theme::semibold())
-                            .size(17.0)
-                            .color(GOLD),
+                    let (r, _) = ui.allocate_exact_size(egui::Vec2::splat(36.0), egui::Sense::hover());
+                    ui.painter().rect_filled(r, 8.0, GOLD);
+                    ui.painter().text(
+                        r.center(),
+                        egui::Align2::CENTER_CENTER,
+                        theme::I_TARGET,
+                        egui::FontId::proportional(20.0),
+                        theme::NAV,
                     );
-                    ui.add_space(12.0);
-                    ui.spacing_mut().item_spacing.x = 4.0;
-                    for (t, icon, label) in [
-                        (Tab::Prices, theme::I_PRICES, tr("Ціни")),
-                        (Tab::Trade, theme::I_TRADE, tr("Торгівля")),
-                        (Tab::Quests, theme::I_QUESTS, tr("Квести")),
-                        (Tab::Raid, theme::I_RAID, tr("Рейд")),
-                        (Tab::Collect, theme::I_COLLECT, tr("Збір")),
-                        (Tab::Hideout, theme::I_HIDEOUT, tr("Схованка")),
-                        (Tab::Maps, theme::I_MAPS, tr("Мапи")),
-                        (Tab::Squad, theme::I_SQUAD, tr("Загін")),
-                    ] {
-                        if theme::tab(ui, self.tab == t, icon, label).clicked() {
+                    if !compact {
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 0.0;
+                            ui.label(RichText::new(tr("EFT Помічник")).family(theme::semibold()).size(15.5).color(theme::TEXT));
+                            ui.label(RichText::new(tr("помічник у рейдах").to_uppercase()).size(9.5).color(GOLD));
+                        });
+                    }
+                });
+                ui.add_space(10.0);
+
+                let groups: [(&str, &[(Tab, &str, &str)]); 3] = [
+                    (
+                        tr("Рейд"),
+                        &[
+                            (Tab::Raid, theme::I_RAID, tr("План рейду")),
+                            (Tab::Maps, theme::I_MAPS, tr("Мапи")),
+                            (Tab::Squad, theme::I_SQUAD, tr("Загін")),
+                        ],
+                    ),
+                    (
+                        tr("Прогрес"),
+                        &[
+                            (Tab::Quests, theme::I_QUESTS, tr("Квести")),
+                            (Tab::Collect, theme::I_COLLECT, tr("Збір")),
+                            (Tab::Hideout, theme::I_HIDEOUT, tr("Схованка")),
+                        ],
+                    ),
+                    (
+                        tr("Економіка"),
+                        &[
+                            (Tab::Prices, theme::I_PRICES, tr("Ціни")),
+                            (Tab::Trade, theme::I_TRADE, tr("Торгівля")),
+                        ],
+                    ),
+                ];
+                ui.spacing_mut().item_spacing.y = 2.0;
+                for (head, tabs) in groups {
+                    ui.add_space(10.0);
+                    if compact {
+                        ui.separator();
+                    } else {
+                        ui.label(RichText::new(head.to_uppercase()).size(10.5).color(theme::MUTED).family(theme::semibold()));
+                        ui.add_space(2.0);
+                    }
+                    for &(t, icon, label) in tabs {
+                        if theme::nav_item(ui, self.tab == t, icon, label, compact).clicked() {
                             self.tab = t;
                         }
                     }
+                }
 
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
+                // Низ панелі.
+                ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                    ui.spacing_mut().item_spacing.y = 6.0;
+                    let (icon, hint) = if compact {
+                        (theme::I_CHEVRON, tr("Розгорнути меню"))
+                    } else {
+                        (theme::I_COLLAPSE, tr("Згорнути меню"))
+                    };
+                    ui.horizontal(|ui| {
+                        if theme::icon_button(ui, icon, hint).clicked() {
+                            self.progress.nav_compact = !compact;
+                            self.progress.save();
+                        }
+                    });
+
+                    let mut lang = self.progress.lang.clone();
+                    let mut mode = self.progress.game_mode.clone();
+                    ui.horizontal(|ui| {
                         if self.any_loading() {
-                            ui.add(egui::Spinner::new().size(18.0))
-                                .on_hover_text(tr("Завантаження даних…"));
+                            ui.add(egui::Spinner::new().size(18.0)).on_hover_text(tr("Завантаження даних…"));
                         } else if theme::icon_button(ui, theme::I_REFRESH, tr("Оновити дані")).clicked() {
                             do_refresh = true;
                         }
-
-                        let mut lang = self.progress.lang.clone();
+                        if compact {
+                            return;
+                        }
                         let ui_lang = i18n::current();
                         let mut new_ui: Option<Lang> = None;
                         ui.menu_button(theme::with_icon(theme::I_GLOBE, ui_lang.short()), |ui| {
@@ -554,25 +613,35 @@ impl App {
                             ctx.send_viewport_cmd(egui::ViewportCommand::Title(tr("EFT Помічник").into()));
                             self.progress.save();
                         }
-
-                        let mut mode = self.progress.game_mode.clone();
-                        theme::segmented(
-                            ui,
-                            &mut mode,
-                            &[
-                                ("regular".to_string(), "PvP"),
-                                ("pve".to_string(), "PvE"),
-                                ("seasonal".to_string(), tr("Сезон")),
-                            ],
-                        );
-
-                        if lang != self.progress.lang || mode != self.progress.game_mode {
-                            self.progress.lang = lang;
-                            self.progress.game_mode = mode;
-                            settings_changed = true;
-                        }
-                        self.update_button(ui);
                     });
+
+                    let modes = [
+                        ("regular".to_string(), "PvP"),
+                        ("pve".to_string(), "PvE"),
+                        ("seasonal".to_string(), tr("Сезон")),
+                    ];
+                    if compact {
+                        // У вузькій панелі — кнопка з назвою режиму, клік перемикає далі по колу.
+                        let i = modes.iter().position(|(m, _)| *m == mode).unwrap_or(0);
+                        let label = if modes[i].0 == "seasonal" { "S" } else { modes[i].1 };
+                        if ui
+                            .add(egui::Button::new(RichText::new(label).color(GOLD).size(12.0)).min_size(egui::Vec2::new(44.0, 26.0)))
+                            .on_hover_text(tr("Режим гри: клік перемикає PvP → PvE → Сезон"))
+                            .clicked()
+                        {
+                            mode = modes[(i + 1) % modes.len()].0.clone();
+                        }
+                    } else {
+                        theme::segmented(ui, &mut mode, &modes);
+                        ui.label(RichText::new(tr("Режим гри").to_uppercase()).size(10.5).color(theme::MUTED).family(theme::semibold()));
+                    }
+                    self.update_button(ui);
+
+                    if lang != self.progress.lang || mode != self.progress.game_mode {
+                        self.progress.lang = lang;
+                        self.progress.game_mode = mode;
+                        settings_changed = true;
+                    }
                 });
             });
 
@@ -590,7 +659,6 @@ impl App {
             self.refresh(&ctx);
         }
     }
-
     /// Рядок стану внизу: звідки дані, коли оновлено, помилки, версія.
     fn status_bar(&mut self, ui: &mut egui::Ui) {
         egui::Panel::bottom("status")

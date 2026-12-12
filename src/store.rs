@@ -82,6 +82,8 @@ pub struct Progress {
     pub player_level: BTreeMap<String, i64>,
     /// Фракція ЧВК: «BEAR», «USEC» або порожньо (невідомо — показуємо квести обох).
     pub faction: String,
+    /// Бічне меню згорнуте до значків.
+    pub nav_compact: bool,
     /// Показувати всі квести, а не лише доступні зараз.
     pub quests_all: bool,
     /// Показувати виконані квести у списку.
@@ -125,6 +127,7 @@ impl Default for Progress {
             show_done_quests: false,
             trades: BTreeMap::new(),
             faction: String::new(),
+            nav_compact: false,
         }
     }
 }
