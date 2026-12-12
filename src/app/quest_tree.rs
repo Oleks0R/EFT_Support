@@ -203,7 +203,7 @@ impl App {
                     painter.text(
                         r.left_bottom() + Vec2::new(32.0, -6.0),
                         Align2::LEFT_BOTTOM,
-                        tf!("{} · рівень {}", t.trader.name, t.min_player_level),
+                        level_line(t),
                         FontId::proportional(11.5),
                         theme::MUTED.gamma_multiply(a),
                     );
@@ -219,7 +219,7 @@ impl App {
 
                     let resp = resp.on_hover_ui(|ui| {
                         ui.label(RichText::new(&t.name).family(theme::semibold()));
-                        ui.label(theme::small(tf!("{} · рівень {}", t.trader.name, t.min_player_level)));
+                        ui.label(theme::small(level_line(t)));
                         ui.label(RichText::new(theme::with_icon(ic, label)).color(col));
                     });
                     if resp.hovered() {
@@ -235,5 +235,14 @@ impl App {
         });
         self.tree.rect = view;
         action
+    }
+}
+
+/// «Прапор · рівень 8» або просто «Прапор», якщо рівень не потрібен.
+fn level_line(t: &crate::api::Task) -> String {
+    if t.min_player_level > 0 {
+        tf!("{} · рівень {}", t.trader.name, t.min_player_level)
+    } else {
+        t.trader.name.clone()
     }
 }

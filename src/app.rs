@@ -201,6 +201,8 @@ pub struct App {
     collect: collect::CollectState,
     upd: update::UpdateState,
     trade: trade::TradeState,
+    /// `--screenshot <файл>`: зберегти знімок вікна й закритися (для README).
+    shot: Option<(String, bool)>,
 
     /// Назви предметів і квестів другою мовою (id → рядок для пошуку).
     alt_items: HashMap<String, String>,
@@ -243,6 +245,7 @@ impl App {
             collect: Default::default(),
             upd: Default::default(),
             trade: Default::default(),
+            shot: None,
             alt_items: HashMap::new(),
             alt_tasks: HashMap::new(),
         };
@@ -296,6 +299,10 @@ impl App {
         }
         if let Some(q) = arg("--item") {
             app.selected_item = find(&q, app.items.data.iter().map(|i| (i.id.as_str(), i.short_name.as_str())));
+        }
+        app.shot = arg("--screenshot").map(|p| (p, false));
+        if args.iter().any(|a| a == "--raid-available") {
+            app.raid.source = raid::Source::Available;
         }
         if app.tab == Tab::Trade {
             app.trade.selected = app.selected_item.take();
@@ -389,6 +396,32 @@ impl App {
         spawn_fetch(&self.tx, ctx, Kind::Tasks, &lang, &mode, Payload::Tasks);
         spawn_fetch(&self.tx, ctx, Kind::Hideout, &lang, &mode, Payload::Hideout);
         spawn_fetch(&self.tx, ctx, Kind::Maps, &lang, &mode, Payload::Maps);
+    }
+
+    /// Службове: через 12 с після запуску зберегти знімок вікна в PNG і закритися.
+    fn take_screenshot(&mut self, ctx: &egui::Context) {
+        let Some((path, requested)) = &mut self.shot else { return };
+        let shot = ctx.input(|i| {
+            i.raw.events.iter().find_map(|e| match e {
+                egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                _ => None,
+            })
+        });
+        if let Some(img) = shot {
+            let [w, h] = img.size;
+            let rgba: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_array()).collect();
+            if let Some(buf) = image::RgbaImage::from_raw(w as u32, h as u32, rgba) {
+                let _ = buf.save(path.as_str());
+            }
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
+        let t = ctx.input(|i| i.time);
+        if !*requested && t > 12.0 {
+            *requested = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(200));
     }
 
     /// Поки програма відкрита, ціни оновлюються кожні 30 хв (для історії й сповіщень).
@@ -1338,6 +1371,7 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         self.images.pump(&ctx);
         self.auto_refresh_prices(&ctx);
+        self.take_screenshot(&ctx);
         self.top_bar(ui);
         self.trade_banner(ui);
         self.status_bar(ui);
@@ -1509,7 +1543,9 @@ fn task_details(
                     ui.label(theme::title(&task.name));
                     ui.horizontal_wrapped(|ui| {
                         ui.label(theme::muted(theme::with_icon(theme::I_SQUAD, &task.trader.name)));
-                        ui.label(theme::muted(tf!("· рівень {}", task.min_player_level)));
+                        if task.min_player_level > 0 {
+                            ui.label(theme::muted(tf!("· рівень {}", task.min_player_level)));
+                        }
                         if task.experience > 0 {
                             ui.label(theme::muted(tf!("· {} досвіду", group_thousands(task.experience))));
                         }

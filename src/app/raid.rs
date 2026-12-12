@@ -27,13 +27,13 @@ pub struct LogState {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Source {
+pub(super) enum Source {
     Active,
     Available,
 }
 
 pub struct RaidState {
-    source: Source,
+    pub(super) source: Source,
     kappa_only: bool,
     selected_map: Option<String>,
     /// Користувач сам обрав мапу — тоді не перемикаємо на поточну.
