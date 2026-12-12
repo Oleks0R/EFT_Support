@@ -7,6 +7,7 @@ mod raid;
 mod squad;
 pub(crate) mod theme;
 mod trade;
+mod traders;
 mod update;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -835,6 +836,12 @@ impl App {
     fn quests_tab(&mut self, ui: &mut egui::Ui) {
         let mut clicked: Option<String> = None;
 
+        if !self.tasks.data.is_empty() {
+            egui::Panel::top("quest_traders")
+                .frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin::symmetric(12, 10)))
+                .show(ui, |ui| self.trader_strip(ui));
+        }
+
         egui::Panel::left("quest_list")
             .resizable(true)
             .default_size(400.0)
@@ -844,34 +851,16 @@ impl App {
                 let w = ui.available_width();
                 theme::search(ui, &mut self.task_query, tr("Пошук квесту…"), w);
 
-                let mut traders: Vec<&str> = Vec::new();
                 let mut maps: BTreeSet<&str> = BTreeSet::new();
                 for t in &self.tasks.data {
-                    if !t.trader.name.is_empty() && !traders.contains(&t.trader.name.as_str()) {
-                        traders.push(&t.trader.name);
-                    }
                     if let Some(m) = &t.map {
                         maps.insert(&m.name);
                     }
                 }
 
                 ui.horizontal(|ui| {
-                    let half = (ui.available_width() - 40.0) / 2.0;
-                    egui::ComboBox::from_id_salt("trader")
-                        .width(half)
-                        .selected_text(if self.task_trader.is_empty() {
-                            tr("Усі торговці")
-                        } else {
-                            &self.task_trader
-                        })
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut self.task_trader, String::new(), tr("Усі торговці"));
-                            for t in &traders {
-                                ui.selectable_value(&mut self.task_trader, t.to_string(), *t);
-                            }
-                        });
                     egui::ComboBox::from_id_salt("task_map")
-                        .width(half)
+                        .width(ui.available_width() - 20.0)
                         .selected_text(if self.task_map.is_empty() {
                             tr("Усі мапи")
                         } else {
