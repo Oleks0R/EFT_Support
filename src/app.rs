@@ -307,6 +307,7 @@ impl App {
             };
         }
         app.selected_map = arg("--map");
+        app.live.view.open_popup = arg("--quest-popup");
         // Для перевірки: мова інтерфейсу на цей запуск і текст у пошуку цін.
         if let Some(l) = arg("--ui-lang") {
             i18n::set(Lang::from_code(&l));

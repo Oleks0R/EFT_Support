@@ -179,10 +179,21 @@ impl App {
             })
             .collect();
         let has_key = |id: &str| progress.has_key(id);
-        let clicked = live.view.show(ui, images, &meta, map, &marks, &has_key);
-        if let Some(id) = clicked {
-            self.selected_task = Some(id);
-            self.tab = Tab::Quests;
+        match live.view.show(ui, images, &meta, map, &marks, &has_key) {
+            Some(mapview::MapAction::OpenTask(id)) => {
+                self.selected_task = Some(id);
+                self.tab = Tab::Quests;
+            }
+            Some(mapview::MapAction::Done(id)) => {
+                self.progress.set_done(&id, true);
+                self.progress.save();
+                let ctx = ui.ctx().clone();
+                self.tracker_write(&ctx, &id, true);
+                if self.live.view.highlight_task.as_deref() == Some(id.as_str()) {
+                    self.live.view.highlight_task = None;
+                }
+            }
+            None => {}
         }
     }
 

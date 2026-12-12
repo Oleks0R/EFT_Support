@@ -314,6 +314,10 @@ pub struct MapView {
     pub focus: Option<Vec2>,
     /// Квест, точки якого виділено.
     pub highlight_task: Option<String>,
+    /// Відкрите віконце квесту біля його шпильки.
+    popup: Option<QuestPopup>,
+    /// Відкрити віконце цього квесту, щойно його точки з'являться (для `--quest-popup`).
+    pub open_popup: Option<String>,
 }
 
 impl Default for MapView {
@@ -342,6 +346,8 @@ impl Default for MapView {
             search: String::new(),
             focus: None,
             highlight_task: None,
+            popup: None,
+            open_popup: None,
         }
     }
 }
@@ -356,8 +362,22 @@ struct Marker {
     label: String,
     detail: String,
     task_id: Option<String>,
-    /// Для точки квесту: номер квесту в списку й тип цілі.
-    quest: Option<(usize, ObjectiveKind)>,
+    /// Для точки квесту: номер квесту в списку, тип цілі та її індекс у квесті.
+    quest: Option<(usize, ObjectiveKind, usize)>,
+}
+
+/// Віконце квесту, відкрите кліком по шпильці.
+struct QuestPopup {
+    task_id: String,
+    objective: usize,
+    /// Де шпилька (координати мапи) — віконце рухається разом з мапою.
+    pos: Vec2,
+}
+
+/// Що зробити після кліку у віконці квесту.
+pub enum MapAction {
+    OpenTask(String),
+    Done(String),
 }
 
 /// Квест, чиї точки малюємо: номер і колір — такі самі, як у списку праворуч.
@@ -538,13 +558,14 @@ impl MapView {
         map: &MapInfo,
         quests: &[QuestMark],
         has_key: &dyn Fn(&str) -> bool,
-    ) -> Option<String> {
+    ) -> Option<MapAction> {
         if self.map_id != map.id {
             self.map_id = map.id.clone();
             self.fitted = false;
             self.layer = None;
             self.use_svg = meta.tile_path.is_none();
             self.highlight_task = None;
+            self.popup = None;
         }
         if meta.tile_path.is_none() {
             self.use_svg = true;
@@ -655,7 +676,7 @@ impl MapView {
             }
             let dim = !hl && (!on_floor(m) || (!query.is_empty()) || (self.highlight_task.is_some() && m.kind == LayerKind::Quest));
             let col = if dim { m.color.gamma_multiply(0.35) } else { m.color };
-            if let Some((number, kind)) = m.quest {
+            if let Some((number, kind, _)) = m.quest {
                 let head = draw_quest_pin(&painter, p, number, kind, col, dim, hl);
                 if hl && self.show_labels {
                     painter.text(
@@ -698,7 +719,6 @@ impl MapView {
             }
         }
 
-        let mut clicked = None;
         if let Some(m) = hovered {
             let label = m.label.clone();
             let detail = m.detail.clone();
@@ -708,7 +728,7 @@ impl MapView {
             let color = m.color;
             resp.clone().on_hover_ui_at_pointer(|ui| {
                 match quest {
-                    Some((n, ok)) => {
+                    Some((n, ok, _)) => {
                         ui.label(RichText::new(format!("{n}. {label}")).strong().color(color));
                         ui.label(RichText::new(crate::app::theme::with_icon(ok.glyph(), ok.label())).size(12.0));
                     }
@@ -721,13 +741,28 @@ impl MapView {
                     ui.label(&detail);
                 }
                 if has_task {
-                    ui.weak(tr("Клік — відкрити квест"));
+                    ui.weak(tr("Клік — що треба зробити"));
                 }
             });
             if resp.clicked() {
-                clicked = m.task_id.clone();
+                self.popup = match (&m.task_id, m.quest) {
+                    (Some(id), Some((_, _, objective))) => Some(QuestPopup { task_id: id.clone(), objective, pos: m.pos }),
+                    _ => None,
+                };
             }
+        } else if resp.clicked() {
+            // Клік по порожньому місцю закриває віконце.
+            self.popup = None;
         }
+        if let Some(id) = &self.open_popup
+            && let Some(m) = markers.iter().find(|m| m.task_id.as_ref() == Some(id) && m.quest.is_some())
+        {
+            let objective = m.quest.map_or(0, |q| q.2);
+            self.popup = Some(QuestPopup { task_id: id.clone(), objective, pos: m.pos });
+            self.focus = Some(m.pos);
+            self.open_popup = None;
+        }
+        let clicked = self.quest_popup(ui, rect, quests);
 
         if !query.is_empty() {
             let n = markers.iter().filter(|m| matches(m)).count();
@@ -747,6 +782,132 @@ impl MapView {
             Color32::from_gray(150),
         );
         clicked
+    }
+
+    /// Віконце біля шпильки: що треба зробити в цій точці й решта цілей квесту.
+    fn quest_popup(&mut self, ui: &mut egui::Ui, rect: Rect, quests: &[QuestMark]) -> Option<MapAction> {
+        use crate::app::theme;
+        let p = self.popup.as_ref()?;
+        let Some(q) = quests.iter().find(|q| q.task.id == p.task_id) else {
+            self.popup = None;
+            return None;
+        };
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.popup = None;
+            return None;
+        }
+        let task = q.task;
+        let pin = self.to_screen(rect, p.pos);
+        // Лише видима частина мапи (без панелей поруч).
+        let rect = rect.intersect(ui.clip_rect());
+        const W: f32 = 340.0;
+        // Праворуч від шпильки, а якщо не влазить — ліворуч; не виходимо за межі мапи.
+        let mut x = pin.x + 18.0;
+        if x + W > rect.right() - 8.0 {
+            x = pin.x - 18.0 - W;
+        }
+        let x = x.clamp(rect.left() + 8.0, (rect.right() - W - 8.0).max(rect.left() + 8.0));
+        let y = (pin.y - 40.0).clamp(rect.top() + 8.0, (rect.bottom() - 240.0).max(rect.top() + 8.0));
+        let mut action = None;
+        let mut close = false;
+        egui::Area::new(egui::Id::new("quest_popup"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(Pos2::new(x, y))
+            .constrain_to(rect.shrink(6.0))
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style())
+                    .fill(Color32::from_rgb(24, 26, 30))
+                    .stroke(Stroke::new(1.5, q.color))
+                    .inner_margin(egui::Margin::same(12))
+                    .show(ui, |ui| {
+                        ui.set_width(W - 24.0);
+                        ui.horizontal(|ui| {
+                            let (r, _) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
+                            ui.painter().circle(r.center(), 10.5, q.color, Stroke::new(1.5, Color32::from_rgb(12, 12, 14)));
+                            ui.painter().text(
+                                r.center(),
+                                egui::Align2::CENTER_CENTER,
+                                q.number.to_string(),
+                                egui::FontId::new(12.0, theme::semibold()),
+                                Color32::from_rgb(16, 16, 18),
+                            );
+                            ui.vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = 0.0;
+                                ui.set_max_width(W - 24.0 - 64.0);
+                                ui.label(RichText::new(&task.name).strong().size(15.0));
+                                ui.label(theme::small(&task.trader.name));
+                            });
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                                if theme::icon_button(ui, theme::I_CLOSE, tr("Закрити")).clicked() {
+                                    close = true;
+                                }
+                            });
+                        });
+                        ui.add_space(6.0);
+
+                        // Що зробити саме в цій точці.
+                        if let Some(o) = task.objectives.get(p.objective) {
+                            let kind = ObjectiveKind::from_type(&o.r#type);
+                            egui::Frame::new()
+                                .fill(q.color.gamma_multiply(0.14))
+                                .corner_radius(6.0)
+                                .inner_margin(egui::Margin::same(8))
+                                .show(ui, |ui| {
+                                    ui.set_width(ui.available_width());
+                                    ui.label(RichText::new(theme::with_icon(kind.glyph(), kind.label())).color(q.color).size(12.5));
+                                    ui.label(RichText::new(&o.description).size(14.0));
+                                    for line in objective_extras(o) {
+                                        ui.label(theme::small(line));
+                                    }
+                                });
+                        }
+
+                        // Решта цілей квесту.
+                        let others: Vec<&crate::api::Objective> =
+                            task.objectives.iter().enumerate().filter(|(i, _)| *i != p.objective).map(|(_, o)| o).collect();
+                        if !others.is_empty() {
+                            ui.add_space(6.0);
+                            ui.label(theme::small(tr("Інші цілі квесту")));
+                            egui::ScrollArea::vertical().max_height(130.0).show(ui, |ui| {
+                                for o in others {
+                                    let kind = ObjectiveKind::from_type(&o.r#type);
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.spacing_mut().item_spacing.x = 4.0;
+                                        ui.label(RichText::new(kind.glyph()).color(theme::MUTED));
+                                        let mut text = RichText::new(&o.description).size(13.0);
+                                        if o.optional {
+                                            text = text.color(theme::MUTED);
+                                        }
+                                        ui.label(text);
+                                        if o.optional {
+                                            ui.label(theme::small(tr("(необов'язково)")));
+                                        }
+                                    });
+                                }
+                            });
+                        }
+
+                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            if ui.add(theme::primary(theme::with_icon(theme::I_QUESTS, tr("Відкрити квест")))).clicked() {
+                                action = Some(MapAction::OpenTask(task.id.clone()));
+                            }
+                            if ui.button(theme::with_icon(theme::I_CHECK, tr("Виконано"))).clicked() {
+                                action = Some(MapAction::Done(task.id.clone()));
+                                close = true;
+                            }
+                            if let Some(w) = &task.wiki_link
+                                && ui.button(theme::with_icon(theme::I_LINK, "Wiki")).clicked()
+                            {
+                                let _ = open::that(w);
+                            }
+                        });
+                    });
+            });
+        if close {
+            self.popup = None;
+        }
+        action
     }
 
     /// Центр точок квесту на цій мапі (щоб показати їх).
@@ -850,7 +1011,7 @@ impl MapView {
         let on = |k: LayerKind| self.shown.contains(&k);
         if on(LayerKind::Quest) {
             for q in quests {
-                for o in &q.task.objectives {
+                for (oi, o) in q.task.objectives.iter().enumerate() {
                     let kind = ObjectiveKind::from_type(&o.r#type);
                     for p in o.points_on(&map.id) {
                         out.push(Marker {
@@ -861,7 +1022,7 @@ impl MapView {
                             label: q.task.name.clone(),
                             detail: o.description.clone(),
                             task_id: Some(q.task.id.clone()),
-                            quest: Some((q.number, kind)),
+                            quest: Some((q.number, kind, oi)),
                         });
                     }
                 }
@@ -944,6 +1105,37 @@ impl MapView {
         }
         out
     }
+}
+
+/// Подробиці цілі, яких часто немає в описі: предмет і кількість, «знайдено в рейді», маркер, ключі.
+fn objective_extras(o: &crate::api::Objective) -> Vec<String> {
+    let mut out = Vec::new();
+    let names = |list: &[Option<crate::api::ItemRef>]| -> Vec<String> {
+        list.iter().flatten().map(|i| i.name.clone()).filter(|n| !n.is_empty()).collect()
+    };
+    let items = names(&o.items);
+    if !items.is_empty() && items.len() <= 3 {
+        let mut s = tf!("Предмет: {}", items.join(", "));
+        if o.count > 1 {
+            s.push_str(&format!(" ×{}", o.count));
+        }
+        if o.found_in_raid {
+            s.push_str(&format!(" · {}", tr("знайдено в рейді")));
+        }
+        out.push(s);
+    } else if o.count > 1 {
+        out.push(tf!("Кількість: {}", o.count));
+    }
+    if let Some(m) = o.marker_item.as_ref().filter(|m| !m.name.is_empty()) {
+        out.push(tf!("Потрібно: {}", m.name));
+    }
+    for variant in o.required_keys.iter().flatten() {
+        let keys = names(variant);
+        if !keys.is_empty() {
+            out.push(tf!("Ключ: {}", keys.join(" / ")));
+        }
+    }
+    out
 }
 
 /// Шпилька квесту: вістря в точці `p`, у голівці — номер квесту, збоку — значок типу цілі.
