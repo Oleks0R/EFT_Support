@@ -254,6 +254,8 @@ pub fn row(ui: &mut Ui, selected: bool, height: f32, add: impl FnOnce(&mut Ui)) 
         }
         let inner = rect.shrink2(Vec2::new(10.0, 4.0));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(Layout::left_to_right(Align::Center)));
+        // Текст у рядку не виділяється і не забирає клік у самого рядка.
+        child.style_mut().interaction.selectable_labels = false;
         add(&mut child);
     }
     if resp.hovered() {
