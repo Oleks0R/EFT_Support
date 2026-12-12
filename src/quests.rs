@@ -53,6 +53,37 @@ pub fn state(t: &Task, p: &Progress, level: i64) -> State {
     }
 }
 
+/// Квести, які точно виконано, хоч їх і не позначено: наступний квест уже взято або здано,
+/// а він вимагає саме виконання цього. Логи гри бачать лише те, що сталося при відкритій програмі,
+/// тож без цього старі квести ланцюжка висіли б «доступними», а гілки після них — закритими.
+pub fn implied_done(tasks: &[Task], p: &Progress) -> Vec<String> {
+    let by_id: HashMap<&str, &Task> = tasks.iter().map(|t| (t.id.as_str(), t)).collect();
+    let mut stack: Vec<&str> = tasks.iter().filter(|t| p.is_done(&t.id) || p.is_active(&t.id)).map(|t| t.id.as_str()).collect();
+    let mut found: Vec<String> = Vec::new();
+    let mut seen: std::collections::HashSet<&str> = stack.iter().copied().collect();
+    while let Some(id) = stack.pop() {
+        let Some(t) = by_id.get(id) else { continue };
+        for r in &t.task_requirements {
+            // Достатньо, щоб попередній був лише «прийнятий» або «провалений», — тоді нічого не знаємо.
+            let needs_done = r.status.is_empty() || r.status.iter().all(|s| s == "complete");
+            let rid = r.task.id.as_str();
+            if !needs_done || rid.is_empty() || !by_id.contains_key(rid) || !seen.insert(rid) {
+                continue;
+            }
+            if !p.is_done(rid) {
+                found.push(rid.to_string());
+            }
+            stack.push(rid);
+        }
+    }
+    found
+}
+
+/// Найменший можливий рівень гравця: найвища вимога до рівня серед зданих квестів.
+pub fn level_floor(tasks: &[Task], p: &Progress) -> i64 {
+    tasks.iter().filter(|t| p.is_done(&t.id)).map(|t| t.min_player_level).max().unwrap_or(0)
+}
+
 /// Розкладка дерева: колонка — глибина в ланцюжку, рядок — місце в колонці.
 pub struct TreeLayout {
     /// (колонка, рядок) для кожного квесту, у тому ж порядку, що й на вході.
@@ -193,6 +224,32 @@ mod tests {
         p.faction = "USEC".into();
         assert!(!for_faction(&bear, &p));
         assert!(for_faction(&a, &p));
+    }
+
+    #[test]
+    fn infers_done_from_later_quests() {
+        let a = task("a", 5, &[]);
+        let b = task("b", 10, &[("a", &["complete"])]);
+        let c = task("c", 20, &[("b", &[])]);
+        let d = task("d", 1, &[("x", &["active"])]);
+        let x = task("x", 1, &[]);
+        let tasks = vec![a, b, c, d, x];
+        let mut p = Progress::default();
+        assert!(implied_done(&tasks, &p).is_empty());
+
+        // Взято «c» — отже «b» і «a» вже здано.
+        p.set_active_in("regular", "c", true);
+        let mut got = implied_done(&tasks, &p);
+        got.sort();
+        assert_eq!(got, vec!["a", "b"]);
+
+        // «d» вимагає лише прийнятого «x» — про виконання «x» нічого не відомо.
+        p.set_active_in("regular", "d", true);
+        assert!(!implied_done(&tasks, &p).contains(&"x".to_string()));
+
+        assert_eq!(level_floor(&tasks, &p), 0, "активні квести рівень не підказують");
+        p.set_done("b", true);
+        assert_eq!(level_floor(&tasks, &p), 10);
     }
 
     #[test]

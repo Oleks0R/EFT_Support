@@ -209,6 +209,8 @@ pub struct App {
     boss_view: bosses::BossState,
     /// Коли востаннє просили свіжі дані торговців (щоб після оновлення асортименту взяти новий час).
     traders_asked: f64,
+    /// Що бачили востаннє, коли виводили виконані квести з наступних (режим, квестів, виконано, активних).
+    implied_sig: (String, usize, usize, usize),
     /// Значок у треї (поки він живе, його видно).
     tray: Option<crate::tray::Tray>,
     start_hidden: bool,
@@ -262,6 +264,7 @@ impl App {
             ammo: Default::default(),
             boss_view: Default::default(),
             traders_asked: 0.0,
+            implied_sig: Default::default(),
             tray: crate::tray::init(cc),
             start_hidden: false,
             settings: Default::default(),
@@ -476,6 +479,32 @@ impl App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(200));
+    }
+
+    /// Позначити виконаними квести, після яких уже взято або здано наступні,
+    /// і підняти рівень гравця до найвищої вимоги серед зданих квестів.
+    fn sync_implied_progress(&mut self) {
+        let mode = self.progress.game_mode.clone();
+        let count = |m: &BTreeMap<String, BTreeSet<String>>| m.get(&mode).map_or(0, |s| s.len());
+        let sig = (mode.clone(), self.tasks.data.len(), count(&self.progress.completed_tasks), count(&self.progress.active_tasks));
+        if sig == self.implied_sig || self.tasks.data.is_empty() {
+            return;
+        }
+        let implied = quests::implied_done(&self.tasks.data, &self.progress);
+        for id in &implied {
+            self.progress.set_done(id, true);
+            self.progress.set_active_in(&mode, id, false);
+        }
+        let floor = quests::level_floor(&self.tasks.data, &self.progress);
+        let raised = floor > self.progress.level();
+        if raised {
+            self.progress.set_level(floor);
+        }
+        if !implied.is_empty() || raised {
+            self.progress.save();
+        }
+        let (done, active) = (count(&self.progress.completed_tasks), count(&self.progress.active_tasks));
+        self.implied_sig = (mode, self.tasks.data.len(), done, active);
     }
 
     /// Хрестик вікна: згорнути в трей (якщо так налаштовано) або вийти.
@@ -1506,6 +1535,7 @@ impl eframe::App for App {
         self.images.pump(&ctx);
         self.take_screenshot(&ctx);
         self.handle_close(&ctx);
+        self.sync_implied_progress();
         self.top_bar(ui);
         self.trade_banner(ui);
         self.status_bar(ui);
