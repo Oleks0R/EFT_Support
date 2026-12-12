@@ -167,6 +167,7 @@ impl App {
             .tasks
             .data
             .iter()
+            .filter(|t| quests::for_faction(t, &self.progress))
             .filter(|t| match quests::state(t, &self.progress, level) {
                 State::Active => true,
                 State::Available => !mine_only,

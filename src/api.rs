@@ -310,6 +310,13 @@ pub struct Task {
     pub experience: i64,
     #[serde(default, deserialize_with = "nn")]
     pub kappa_required: bool,
+    /// «Any», «BEAR» або «USEC»: деякі квести є лише для однієї фракції.
+    #[serde(default, deserialize_with = "nn")]
+    pub faction_name: String,
+    /// Квест відкривається сюжетним прогресом гри (внутрішні змінні гри чи діалог),
+    /// який ми не бачимо: доступним вважаємо лише тоді, коли гра його вже видала.
+    #[serde(default, deserialize_with = "nn")]
+    pub story_gated: bool,
     #[serde(default, deserialize_with = "nn")]
     pub lightkeeper_required: bool,
     #[serde(default)]
@@ -631,7 +638,7 @@ impl Kind {
             Kind::Tasks => {
                 let geo = format!("zones {{ map {{ id }} position {POS} }} requiredKeys {IREF}");
                 let detailed = format!(
-                    "{{ id name minPlayerLevel experience kappaRequired lightkeeperRequired wikiLink \
+                    "{{ id name minPlayerLevel experience kappaRequired lightkeeperRequired wikiLink factionName \
                      trader {{ id name }} map {{ id name }} \
                      taskRequirements {{ task {{ id name }} status }} \
                      objectives {{ type description optional maps {{ id name }} \
@@ -644,7 +651,7 @@ impl Kind {
                        ... on TaskObjectiveUseItem {{ useAny {IREF} count {geo} }} }} \
                      finishRewards {{ items {{ count item {IREF} }} }} }}"
                 );
-                let basic = "{ id name minPlayerLevel experience kappaRequired lightkeeperRequired wikiLink \
+                let basic = "{ id name minPlayerLevel experience kappaRequired lightkeeperRequired wikiLink factionName \
                      trader { id name } map { id name } \
                      taskRequirements { task { id name } status } \
                      objectives { type description optional maps { id name } } \

@@ -336,6 +336,8 @@ fn tasks(mode: &str, lang: &str) -> Result<Value, String> {
                 "minPlayerLevel": t["minPlayerLevel"],
                 "experience": t["experience"],
                 "kappaRequired": t["kappaRequired"],
+                "factionName": t["factionName"],
+                "storyGated": !arr(&t["otherRequirements"]).is_empty(),
                 "lightkeeperRequired": t["lightkeeperRequired"],
                 "wikiLink": t["wikiLink"],
                 "trader": t["trader"].as_str().map(|id| c.trader(id)),

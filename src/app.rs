@@ -871,6 +871,23 @@ impl App {
                             self.progress.set_level(lvl);
                             self.progress.save();
                         }
+                        ui.add_space(6.0);
+                        let shown = if self.progress.faction.is_empty() { "—" } else { self.progress.faction.as_str() };
+                        let mut changed = false;
+                        egui::ComboBox::from_id_salt("faction")
+                            .width(56.0)
+                            .selected_text(shown)
+                            .show_ui(ui, |ui| {
+                                for (v, l) in [("", "—"), ("BEAR", "BEAR"), ("USEC", "USEC")] {
+                                    changed |= ui.selectable_value(&mut self.progress.faction, v.to_string(), l).changed();
+                                }
+                            })
+                            .response
+                            .on_hover_text(tr("Ваша фракція: квести іншої фракції не показуються. «—» — показувати квести обох."));
+                        ui.label(theme::small(tr("Фракція")));
+                        if changed {
+                            self.progress.save();
+                        }
                     });
                 });
                 ui.horizontal(|ui| {
@@ -880,11 +897,13 @@ impl App {
                     }
                 });
 
-                let kappa_total = self.tasks.data.iter().filter(|t| t.kappa_required).count();
+                let mine = |t: &&Task| quests::for_faction(t, &self.progress);
+                let kappa_total = self.tasks.data.iter().filter(mine).filter(|t| t.kappa_required).count();
                 let kappa_done = self
                     .tasks
                     .data
                     .iter()
+                    .filter(mine)
                     .filter(|t| t.kappa_required && self.progress.is_done(&t.id))
                     .count();
                 let all_done = self
@@ -923,6 +942,7 @@ impl App {
                     .tasks
                     .data
                     .iter()
+                    .filter(|t| quests::for_faction(t, &self.progress))
                     .filter(|t| name_matches(&q, &t.id, &t.name, "", &self.alt_tasks))
                     .filter(|t| self.task_trader.is_empty() || t.trader.name == self.task_trader)
                     .filter(|t| {
@@ -966,7 +986,11 @@ impl App {
                                         name = name.color(theme::MUTED);
                                     }
                                     ui.add(egui::Label::new(name).truncate());
-                                    ui.label(theme::small(tf!("{} · рівень {}", t.trader.name, t.min_player_level)));
+                                    ui.label(theme::small(if t.min_player_level > 0 {
+                                        tf!("{} · рівень {}", t.trader.name, t.min_player_level)
+                                    } else {
+                                        t.trader.name.clone()
+                                    }));
                                 });
                                 if t.kappa_required {
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1520,7 +1544,10 @@ fn task_details(
                         theme::chip(ui, theme::with_icon(theme::I_DOT, tr("Доступний")), theme::BLUE, theme::BLUE_BG);
                     }
                     State::Locked => {
-                        theme::chip(ui, theme::with_icon(theme::I_LOCK, tr("Ще недоступний")), theme::MUTED, theme::CARD_HI);
+                        let chip = theme::chip(ui, theme::with_icon(theme::I_LOCK, tr("Ще недоступний")), theme::MUTED, theme::CARD_HI);
+                        if task.story_gated {
+                            chip.on_hover_text(tr("Цей квест відкривається з сюжетним прогресом гри. Він стане доступним тут, щойно ви візьмете його в грі."));
+                        }
                     }
                     State::Done => {}
                 }

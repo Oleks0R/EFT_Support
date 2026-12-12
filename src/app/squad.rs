@@ -217,6 +217,9 @@ impl App {
                         if m.player_level > 0 {
                             self.progress.set_level(m.player_level);
                         }
+                        if matches!(m.pmc_faction.to_uppercase().as_str(), "BEAR" | "USEC") {
+                            self.progress.faction = m.pmc_faction.to_uppercase();
+                        }
                         self.progress.save();
                         self.tt.notice = Some(tf!(
                             "Прогрес взято з TarkovTracker: виконаних квестів — {}.",

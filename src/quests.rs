@@ -31,13 +31,20 @@ pub fn requirement_met(r: &TaskRequirement, p: &Progress) -> bool {
     })
 }
 
+/// Чи стосується квест фракції гравця (квести іншої фракції не показуємо зовсім).
+pub fn for_faction(t: &Task, p: &Progress) -> bool {
+    let f = t.faction_name.as_str();
+    p.faction.is_empty() || f.is_empty() || f.eq_ignore_ascii_case("any") || f.eq_ignore_ascii_case(&p.faction)
+}
+
 /// `level` — рівень гравця; 0 означає «невідомо», тоді рівень не перевіряємо.
 pub fn state(t: &Task, p: &Progress, level: i64) -> State {
     if p.is_done(&t.id) {
         State::Done
     } else if p.is_active(&t.id) {
         State::Active
-    } else if (level > 0 && t.min_player_level > level)
+    } else if t.story_gated
+        || (level > 0 && t.min_player_level > level)
         || !t.task_requirements.iter().all(|r| requirement_met(r, p))
     {
         State::Locked
@@ -172,6 +179,20 @@ mod tests {
         assert_eq!(state(&b, &p, 5), State::Available);
         assert_eq!(state(&c, &p, 0), State::Available);
         assert_eq!(state(&f, &p, 0), State::Locked);
+
+        // Квест, який відкриває сюжет гри, доступний лише після того, як гра його видала.
+        let mut g = task("g", 1, &[]);
+        g.story_gated = true;
+        assert_eq!(state(&g, &p, 0), State::Locked);
+        p.set_active_in("regular", "g", true);
+        assert_eq!(state(&g, &p, 0), State::Active);
+
+        let mut bear = task("h", 1, &[]);
+        bear.faction_name = "BEAR".into();
+        assert!(for_faction(&bear, &p), "фракція невідома — показуємо");
+        p.faction = "USEC".into();
+        assert!(!for_faction(&bear, &p));
+        assert!(for_faction(&a, &p));
     }
 
     #[test]

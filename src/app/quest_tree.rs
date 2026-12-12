@@ -54,6 +54,7 @@ impl App {
             .iter()
             .filter(|t| self.task_trader.is_empty() || t.trader.name == self.task_trader)
             .filter(|t| !self.kappa_only || t.kappa_required)
+            .filter(|t| crate::quests::for_faction(t, &self.progress))
             .collect();
 
         let mut action = None;
