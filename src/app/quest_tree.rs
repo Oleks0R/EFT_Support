@@ -206,7 +206,7 @@ impl App {
                 .collect();
             egui::Frame::new()
                 .fill(theme::CARD)
-                .corner_radius(8)
+                .corner_radius(theme::R)
                 .inner_margin(egui::Margin::symmetric(10, 6))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
@@ -274,7 +274,7 @@ impl App {
 
         let progress = &self.progress;
         let mut view = self.tree.rect;
-        egui::Frame::new().fill(theme::BG).corner_radius(8).show(ui, |ui| {
+        egui::Frame::new().fill(theme::BG).corner_radius(theme::R).show(ui, |ui| {
             egui::Scene::new().zoom_range(0.05..=1.25).show(ui, &mut view, |ui| {
                 let painter = ui.painter().clone();
                 let has_sel = sel.is_some();
@@ -370,7 +370,7 @@ impl App {
                     } else {
                         Stroke::new(1.2, edge.gamma_multiply(a))
                     };
-                    painter.rect(r, 8.0, fill.gamma_multiply(a), stroke, StrokeKind::Inside);
+                    painter.rect(r, theme::RF, fill.gamma_multiply(a), stroke, StrokeKind::Inside);
                     painter.text(
                         Pos2::new(r.left() + 16.0, r.top() + 18.0),
                         Align2::CENTER_CENTER,
@@ -387,7 +387,7 @@ impl App {
                             Pos2::new(r.right() - 8.0 - g.size().x - 10.0, r.top() + 8.0),
                             Vec2::new(g.size().x + 10.0, 18.0),
                         );
-                        painter.rect_filled(br, 4.0, bg.gamma_multiply(a));
+                        painter.rect_filled(br, theme::RF, bg.gamma_multiply(a));
                         painter.galley(br.center() - g.size() / 2.0, g, fg);
                         name_w -= br.width() + 6.0;
                     }

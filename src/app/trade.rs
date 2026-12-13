@@ -584,7 +584,7 @@ fn price_chart(
     let width = ui.available_width();
     let (resp, painter) = ui.allocate_painter(Vec2::new(width, 240.0), egui::Sense::hover());
     let full = resp.rect;
-    painter.rect_filled(full, 6.0, theme::FIELD);
+    painter.rect_filled(full, theme::RF, theme::FIELD);
     let plot = Rect::from_min_max(full.min + Vec2::new(70.0, 10.0), full.max - Vec2::new(10.0, 24.0));
 
     let t0 = samples.first().map_or(now, |s| s.t).max(now.saturating_sub(7 * 86400));

@@ -197,7 +197,7 @@ impl App {
                     theme::cell(ui, cls_w, egui::Align::Center, |ui| {
                         let (bg, fg) = class_color(p.class);
                         let (r, _) = ui.allocate_exact_size(egui::vec2(26.0, 22.0), egui::Sense::hover());
-                        ui.painter().rect_filled(r, 4.0, bg);
+                        ui.painter().rect_filled(r, theme::RF, bg);
                         ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, p.class.to_string(), egui::FontId::new(13.0, theme::semibold()), fg);
                     });
                     theme::cell(ui, num_w, egui::Align::Max, |ui| ui.label(format!("{:.0}", p.durability)));

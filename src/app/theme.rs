@@ -1,5 +1,6 @@
-//! Оформлення: темна «тактична» палітра з бурштиновим акцентом, шрифти й
-//! спільні елементи (картки, рядки списків, вкладки, перемикачі, значки).
+//! Оформлення в дусі інтерфейсу гри: майже чорні панелі з тонкими сірими рамками,
+//! хакі-текст, гострі кути, заголовки великими літерами; світла плашка — вибране.
+//! Спільні елементи: картки, рядки списків, вкладки, перемикачі, значки.
 
 use eframe::egui::{
     self, Align, Color32, CornerRadius, FontFamily, FontId, Layout, Margin, Response, RichText,
@@ -8,26 +9,32 @@ use eframe::egui::{
 
 // ---------------------------------------------------------------- палітра
 
-pub const BG: Color32 = Color32::from_rgb(18, 20, 23);
-pub const NAV: Color32 = Color32::from_rgb(14, 16, 18);
-pub const PANEL: Color32 = Color32::from_rgb(23, 26, 30);
-pub const CARD: Color32 = Color32::from_rgb(29, 33, 38);
-pub const CARD_HI: Color32 = Color32::from_rgb(35, 39, 45);
-pub const FIELD: Color32 = Color32::from_rgb(15, 17, 20);
-pub const BORDER: Color32 = Color32::from_rgb(44, 49, 55);
-pub const HOVER: Color32 = Color32::from_rgb(36, 40, 46);
+pub const BG: Color32 = Color32::from_rgb(13, 14, 14);
+pub const NAV: Color32 = Color32::from_rgb(9, 10, 10);
+pub const PANEL: Color32 = Color32::from_rgb(17, 18, 18);
+pub const CARD: Color32 = Color32::from_rgb(23, 24, 23);
+pub const CARD_HI: Color32 = Color32::from_rgb(32, 33, 31);
+pub const FIELD: Color32 = Color32::from_rgb(8, 9, 9);
+pub const BORDER: Color32 = Color32::from_rgb(58, 59, 55);
+pub const HOVER: Color32 = Color32::from_rgb(38, 39, 36);
 /// Лінії сітки таблиць.
-pub const GRID: Color32 = Color32::from_rgb(38, 43, 49);
-pub const TEXT: Color32 = Color32::from_rgb(222, 218, 207);
-pub const MUTED: Color32 = Color32::from_rgb(140, 137, 127);
-pub const ACCENT: Color32 = Color32::from_rgb(226, 190, 102);
-pub const ACCENT_BG: Color32 = Color32::from_rgb(48, 41, 22);
-pub const GREEN: Color32 = Color32::from_rgb(128, 196, 138);
-pub const GREEN_BG: Color32 = Color32::from_rgb(27, 44, 31);
-pub const RED: Color32 = Color32::from_rgb(226, 124, 108);
-pub const RED_BG: Color32 = Color32::from_rgb(52, 29, 27);
-pub const BLUE: Color32 = Color32::from_rgb(120, 172, 226);
-pub const BLUE_BG: Color32 = Color32::from_rgb(25, 37, 52);
+pub const GRID: Color32 = Color32::from_rgb(36, 37, 34);
+/// Вибраний пункт меню й головна кнопка: світла плашка з темним текстом, як у грі.
+pub const SELECT: Color32 = Color32::from_rgb(196, 194, 178);
+pub const SELECT_TEXT: Color32 = Color32::from_rgb(14, 14, 13);
+/// Заокруглення кутів (майже гострі).
+pub const R: u8 = 2;
+pub const RF: f32 = 2.0;
+pub const TEXT: Color32 = Color32::from_rgb(200, 198, 181);
+pub const MUTED: Color32 = Color32::from_rgb(128, 127, 116);
+pub const ACCENT: Color32 = Color32::from_rgb(214, 190, 112);
+pub const ACCENT_BG: Color32 = Color32::from_rgb(42, 39, 26);
+pub const GREEN: Color32 = Color32::from_rgb(150, 186, 92);
+pub const GREEN_BG: Color32 = Color32::from_rgb(30, 38, 22);
+pub const RED: Color32 = Color32::from_rgb(204, 96, 80);
+pub const RED_BG: Color32 = Color32::from_rgb(48, 24, 21);
+pub const BLUE: Color32 = Color32::from_rgb(122, 160, 190);
+pub const BLUE_BG: Color32 = Color32::from_rgb(24, 32, 38);
 
 // ---------------------------------------------------------------- піктограми (Segoe Fluent Icons)
 
@@ -75,13 +82,18 @@ pub fn semibold() -> FontFamily {
     FontFamily::Name("semibold".into())
 }
 
-/// Заголовок розділу.
+/// Шрифт заголовків: вузький «технічний» (Bahnschrift), як написи в грі.
+pub fn heading() -> FontFamily {
+    FontFamily::Name("heading".into())
+}
+
+/// Заголовок розділу — великими літерами.
 pub fn title(text: impl Into<String>) -> RichText {
-    RichText::new(text).family(semibold()).size(20.0).color(TEXT)
+    RichText::new(text.into().to_uppercase()).family(heading()).size(21.0).color(TEXT)
 }
 
 pub fn subtitle(text: impl Into<String>) -> RichText {
-    RichText::new(text).family(semibold()).size(15.5).color(TEXT)
+    RichText::new(text.into().to_uppercase()).family(heading()).size(15.0).color(TEXT)
 }
 
 pub fn muted(text: impl Into<String>) -> RichText {
@@ -132,15 +144,24 @@ fn setup_fonts(ctx: &egui::Context) {
     semi.extend(defaults.iter().cloned());
     prop.extend(defaults);
 
+    // Заголовки: Bahnschrift (є у Windows 10/11), інакше — напівжирний.
+    let mut head = Vec::new();
+    if let Some(b) = read(&[r"C:\Windows\Fonts\bahnschrift.ttf"]) {
+        fonts.font_data.insert("heading".into(), egui::FontData::from_owned(b).into());
+        head.push("heading".to_string());
+    }
+    head.extend(semi.iter().cloned());
+
     fonts.families.insert(FontFamily::Proportional, prop);
     fonts.families.insert(semibold(), semi);
+    fonts.families.insert(heading(), head);
     ctx.set_fonts(fonts);
 }
 
 fn style(s: &mut egui::Style) {
     use TextStyle::*;
     s.text_styles = [
-        (Heading, FontId::new(20.0, semibold())),
+        (Heading, FontId::new(20.0, heading())),
         (Body, FontId::proportional(14.5)),
         (Button, FontId::proportional(14.5)),
         (Small, FontId::proportional(12.5)),
@@ -162,16 +183,16 @@ fn style(s: &mut egui::Style) {
     sp.scroll.floating = true;
 
     let v = &mut s.visuals;
-    let r = CornerRadius::same(6);
+    let r = CornerRadius::same(R);
     v.dark_mode = true;
     v.override_text_color = None;
     v.panel_fill = PANEL;
     v.window_fill = CARD;
     v.window_stroke = Stroke::new(1.0, BORDER);
-    v.window_corner_radius = CornerRadius::same(10);
-    v.menu_corner_radius = CornerRadius::same(8);
+    v.window_corner_radius = CornerRadius::same(R);
+    v.menu_corner_radius = CornerRadius::same(R);
     v.extreme_bg_color = FIELD;
-    v.faint_bg_color = Color32::from_rgb(26, 29, 33);
+    v.faint_bg_color = Color32::from_rgb(21, 22, 21);
     v.code_bg_color = FIELD;
     v.hyperlink_color = BLUE;
     v.warn_fg_color = ACCENT;
@@ -193,17 +214,18 @@ fn style(s: &mut egui::Style) {
     w.inactive.fg_stroke = Stroke::new(1.0, TEXT);
     w.inactive.corner_radius = r;
 
-    w.hovered.bg_fill = Color32::from_rgb(44, 49, 56);
-    w.hovered.weak_bg_fill = Color32::from_rgb(44, 49, 56);
-    w.hovered.bg_stroke = Stroke::new(1.0, Color32::from_rgb(92, 84, 60));
-    w.hovered.fg_stroke = Stroke::new(1.5, Color32::WHITE);
+    w.hovered.bg_fill = Color32::from_rgb(48, 49, 46);
+    w.hovered.weak_bg_fill = Color32::from_rgb(48, 49, 46);
+    w.hovered.bg_stroke = Stroke::new(1.0, Color32::from_rgb(120, 119, 108));
+    w.hovered.fg_stroke = Stroke::new(1.5, Color32::from_rgb(232, 230, 214));
     w.hovered.corner_radius = r;
     w.hovered.expansion = 0.0;
 
-    w.active.bg_fill = ACCENT_BG;
-    w.active.weak_bg_fill = ACCENT_BG;
-    w.active.bg_stroke = Stroke::new(1.0, ACCENT);
-    w.active.fg_stroke = Stroke::new(1.5, ACCENT);
+    // Від цього кольору egui бере й «жирний» текст, тож він має лишатися світлим.
+    w.active.bg_fill = Color32::from_rgb(74, 74, 67);
+    w.active.weak_bg_fill = Color32::from_rgb(74, 74, 67);
+    w.active.bg_stroke = Stroke::new(1.0, SELECT);
+    w.active.fg_stroke = Stroke::new(1.5, Color32::from_rgb(236, 234, 220));
     w.active.corner_radius = r;
     w.active.expansion = 0.0;
 
@@ -221,7 +243,7 @@ pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     egui::Frame::new()
         .fill(CARD)
         .stroke(Stroke::new(1.0, BORDER))
-        .corner_radius(10)
+        .corner_radius(R)
         .inner_margin(Margin::same(14))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -234,7 +256,10 @@ pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 pub fn section<R>(ui: &mut Ui, icon: &str, heading: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     card(ui, |ui| {
         ui.label(subtitle(with_icon(icon, heading)).color(ACCENT));
-        ui.add_space(4.0);
+        // Тонка лінія під заголовком, як у вікнах гри.
+        let r = ui.available_rect_before_wrap();
+        ui.painter().hline(r.x_range(), r.top() + 2.0, Stroke::new(1.0, GRID));
+        ui.add_space(8.0);
         add(ui)
     })
 }
@@ -251,10 +276,11 @@ pub fn row(ui: &mut Ui, selected: bool, height: f32, add: impl FnOnce(&mut Ui)) 
         } else {
             Color32::TRANSPARENT
         };
-        ui.painter().rect_filled(rect, 6.0, fill);
+        ui.painter().rect_filled(rect, RF, fill);
         if selected {
-            let bar = egui::Rect::from_min_size(rect.min + Vec2::new(0.0, 6.0), Vec2::new(3.0, rect.height() - 12.0));
-            ui.painter().rect_filled(bar, 2.0, ACCENT);
+            ui.painter().rect_stroke(rect, RF, Stroke::new(1.0, ACCENT.gamma_multiply(0.45)), egui::StrokeKind::Inside);
+            let bar = egui::Rect::from_min_size(rect.min, Vec2::new(3.0, rect.height()));
+            ui.painter().rect_filled(bar, 0.0, ACCENT);
         }
         let inner = rect.shrink2(Vec2::new(10.0, 4.0));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(Layout::left_to_right(Align::Center)));
@@ -313,15 +339,15 @@ pub fn nav_item(ui: &mut Ui, selected: bool, icon: &str, label: &str, compact: b
     let w = ui.available_width();
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 34.0), egui::Sense::click());
     let p = ui.painter();
+    // Вибраний пункт — світла плашка з темним текстом, як кнопки меню в грі.
     if selected {
-        p.rect_filled(rect, 7.0, ACCENT_BG);
-        let bar = egui::Rect::from_min_size(rect.min + Vec2::new(0.0, 7.0), Vec2::new(3.0, rect.height() - 14.0));
-        p.rect_filled(bar, 1.5, ACCENT);
+        p.rect_filled(rect, RF, SELECT);
     } else if resp.hovered() {
-        p.rect_filled(rect, 7.0, HOVER);
+        p.rect_filled(rect, RF, HOVER);
+        p.rect_stroke(rect, RF, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
     }
     let col = if selected {
-        ACCENT
+        SELECT_TEXT
     } else if resp.hovered() {
         TEXT
     } else {
@@ -335,9 +361,9 @@ pub fn nav_item(ui: &mut Ui, selected: bool, icon: &str, label: &str, compact: b
     p.text(
         rect.left_center() + Vec2::new(42.0, 0.0),
         egui::Align2::LEFT_CENTER,
-        label,
-        egui::FontId::new(14.5, if selected { semibold() } else { FontFamily::Proportional }),
-        if selected { ACCENT } else if resp.hovered() { TEXT } else { Color32::from_rgb(196, 192, 182) },
+        label.to_uppercase(),
+        egui::FontId::new(14.0, heading()),
+        if selected { SELECT_TEXT } else if resp.hovered() { TEXT } else { Color32::from_rgb(178, 176, 162) },
     );
     resp
 }
@@ -351,17 +377,17 @@ pub fn segmented<T: PartialEq + Clone>(ui: &mut Ui, value: &mut T, options: &[(T
     egui::Frame::new()
         .fill(FIELD)
         .stroke(Stroke::new(1.0, BORDER))
-        .corner_radius(7)
+        .corner_radius(R)
         .inner_margin(Margin::same(2))
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             ui.horizontal(|ui| {
                 for (v, label) in ordered {
                     let on = value == v;
-                    let btn = egui::Button::new(RichText::new(*label).size(13.5).color(if on { ACCENT } else { MUTED }))
-                        .fill(if on { ACCENT_BG } else { Color32::TRANSPARENT })
+                    let btn = egui::Button::new(RichText::new(*label).size(13.5).color(if on { SELECT_TEXT } else { MUTED }))
+                        .fill(if on { SELECT } else { Color32::TRANSPARENT })
                         .stroke(Stroke::NONE)
-                        .corner_radius(5)
+                        .corner_radius(R)
                         .min_size(Vec2::new(0.0, 22.0));
                     if ui.add(btn).clicked() && !on {
                         *value = v.clone();
@@ -379,7 +405,7 @@ pub fn chip(ui: &mut Ui, text: impl Into<String>, fg: Color32, bg: Color32) -> R
     let size = galley.size() + Vec2::new(14.0, 4.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
     if ui.is_rect_visible(rect) {
-        ui.painter().rect_filled(rect, 5.0, bg);
+        ui.painter().rect_filled(rect, RF, bg);
         ui.painter().galley(rect.center() - galley.size() / 2.0, galley, fg);
     }
     resp
@@ -389,23 +415,24 @@ pub fn chip(ui: &mut Ui, text: impl Into<String>, fg: Color32, bg: Color32) -> R
 pub fn stat(ui: &mut Ui, width: f32, label: &str, value: RichText) {
     egui::Frame::new()
         .fill(CARD_HI)
-        .corner_radius(8)
+        .stroke(Stroke::new(1.0, GRID))
+        .corner_radius(R)
         .inner_margin(Margin::symmetric(10, 7))
         .show(ui, |ui| {
             ui.set_width(width - 20.0);
             // Завжди підпис над числом, навіть у горизонтальному ряду з перенесенням.
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
-                ui.label(small(label));
-                ui.label(value.size(16.5).family(semibold()));
+                ui.label(small(label.to_uppercase()).size(11.0));
+                ui.label(value.size(17.0).family(heading()));
             });
         });
 }
 
 /// Основна кнопка (акцентна).
 pub fn primary(text: impl Into<String>) -> egui::Button<'static> {
-    egui::Button::new(RichText::new(text.into()).color(Color32::from_rgb(30, 24, 10)).family(semibold()))
-        .fill(ACCENT)
+    egui::Button::new(RichText::new(text.into().to_uppercase()).color(SELECT_TEXT).family(heading()))
+        .fill(SELECT)
         .stroke(Stroke::NONE)
         .min_size(Vec2::new(0.0, 28.0))
 }
@@ -421,7 +448,7 @@ pub fn search(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> Respons
     egui::Frame::new()
         .fill(FIELD)
         .stroke(Stroke::new(1.0, BORDER))
-        .corner_radius(8)
+        .corner_radius(R)
         .inner_margin(Margin::symmetric(9, 3))
         .show(ui, |ui| {
             // Ширина поля не залежить від того, чи видно кнопку «Очистити»: інакше панель,

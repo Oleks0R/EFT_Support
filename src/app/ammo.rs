@@ -257,7 +257,7 @@ impl App {
                                     _ => (theme::RED_BG, RED),
                                 };
                                 let (r, _) = ui.allocate_exact_size(egui::vec2(15.0, 20.0), egui::Sense::hover());
-                                ui.painter().rect_filled(r, 3.0, bg);
+                                ui.painter().rect_filled(r, theme::RF, bg);
                                 ui.painter().text(
                                     r.center(),
                                     egui::Align2::CENTER_CENTER,

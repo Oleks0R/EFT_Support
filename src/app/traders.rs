@@ -143,16 +143,16 @@ impl App {
         } else {
             theme::CARD
         };
-        p.rect_filled(rect, 6.0, bg);
+        p.rect_filled(rect, theme::RF, bg);
         let border = if selected { Stroke::new(2.0, GOLD) } else { Stroke::new(1.0, theme::BORDER) };
-        p.rect_stroke(rect, 6.0, border, StrokeKind::Inside);
+        p.rect_stroke(rect, theme::RF, border, StrokeKind::Inside);
 
         // Портрет (або значок для «Усі»).
         let photo = Rect::from_min_size(rect.min + Vec2::new((CARD_W - PHOTO) / 2.0, 8.0), Vec2::splat(PHOTO));
         let nothing = c.open == 0 && !c.id.is_empty();
         let tint = if nothing && !selected { Color32::from_gray(110) } else { Color32::WHITE };
         if c.id.is_empty() {
-            p.rect_filled(photo, 4.0, theme::FIELD);
+            p.rect_filled(photo, theme::RF, theme::FIELD);
             p.text(photo.center(), Align2::CENTER_CENTER, theme::I_QUESTS, FontId::proportional(34.0), GOLD);
         } else {
             let url = portrait(&c.id);
@@ -166,10 +166,10 @@ impl App {
                     );
                 }
                 None => {
-                    p.rect_filled(photo, 4.0, theme::FIELD);
+                    p.rect_filled(photo, theme::RF, theme::FIELD);
                 }
             }
-            p.rect_stroke(photo, 4.0, Stroke::new(1.0, Color32::from_black_alpha(160)), StrokeKind::Inside);
+            p.rect_stroke(photo, theme::RF, Stroke::new(1.0, Color32::from_black_alpha(160)), StrokeKind::Inside);
         }
 
         // Значок: скільки квестів можна виконувати зараз.
@@ -178,7 +178,7 @@ impl App {
             let font = FontId::new(12.0, theme::semibold());
             let w = ui.fonts_mut(|f| f.layout_no_wrap(text.clone(), font.clone(), Color32::BLACK).size().x) + 10.0;
             let badge = Rect::from_min_size(Pos2::new(photo.right() - w + 4.0, photo.top() - 4.0), Vec2::new(w, 18.0));
-            p.rect_filled(badge, 9.0, GOLD);
+            p.rect_filled(badge, theme::RF, GOLD);
             p.text(badge.center(), Align2::CENTER_CENTER, text, font, Color32::BLACK);
         }
 

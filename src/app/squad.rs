@@ -361,7 +361,7 @@ impl App {
                     egui::Frame::new()
                         .fill(theme::FIELD)
                         .stroke(egui::Stroke::new(1.0, theme::BORDER))
-                        .corner_radius(8)
+                        .corner_radius(theme::R)
                         .inner_margin(egui::Margin::symmetric(9, 5))
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
@@ -723,7 +723,7 @@ fn invite_qr(ui: &mut egui::Ui, invite: &mut String) {
                     let side = n as f32 * cell + quiet * 2.0;
                     let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(side), egui::Sense::hover());
                     let p = ui.painter();
-                    p.rect_filled(rect, 4.0, egui::Color32::WHITE);
+                    p.rect_filled(rect, theme::RF, egui::Color32::WHITE);
                     for y in 0..n {
                         for x in 0..n {
                             if colors[y * n + x] == qrcode::Color::Dark {

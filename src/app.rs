@@ -600,7 +600,7 @@ impl App {
                 // Логотип.
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(egui::Vec2::splat(36.0), egui::Sense::hover());
-                    ui.painter().rect_filled(r, 8.0, GOLD);
+                    ui.painter().rect_filled(r, theme::RF, GOLD);
                     ui.painter().text(
                         r.center(),
                         egui::Align2::CENTER_CENTER,
@@ -611,7 +611,7 @@ impl App {
                     if !compact {
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 0.0;
-                            ui.label(RichText::new(tr("EFT Помічник")).family(theme::semibold()).size(15.5).color(theme::TEXT));
+                            ui.label(RichText::new(tr("EFT Помічник").to_uppercase()).family(theme::heading()).size(16.0).color(theme::TEXT));
                             ui.label(RichText::new(tr("помічник у рейдах").to_uppercase()).size(9.5).color(GOLD));
                         });
                     }
@@ -1138,7 +1138,7 @@ impl App {
                         egui::ProgressBar::new(kappa_done as f32 / kappa_total as f32)
                             .desired_height(6.0)
                             .fill(GOLD)
-                            .corner_radius(3),
+                            .corner_radius(theme::R),
                     );
                 }
                 ui.add_space(6.0);
@@ -1845,7 +1845,7 @@ fn task_details(
                     for r in &task.finish_rewards.items {
                         egui::Frame::new()
                             .fill(theme::CARD_HI)
-                            .corner_radius(8)
+                            .corner_radius(theme::R)
                             .inner_margin(egui::Margin::symmetric(8, 4))
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
@@ -1931,18 +1931,25 @@ fn station_level_ui(
                 )));
                 if !lvl.item_requirements.is_empty() {
                     ui.add_space(4.0);
-                    ui.horizontal_wrapped(|ui| {
-                        for r in &lvl.item_requirements {
+                    // Плитки однакової ширини, рядками: рамки самі на новий рядок не переносяться.
+                    const TILE_W: f32 = 210.0;
+                    let gap = ui.spacing().item_spacing.x;
+                    let per_row = (((ui.available_width() + gap) / (TILE_W + gap)).floor() as usize).max(1);
+                    for chunk in lvl.item_requirements.chunks(per_row) {
+                    ui.horizontal(|ui| {
+                        for r in chunk {
                             egui::Frame::new()
                                 .fill(theme::CARD_HI)
-                                .corner_radius(8)
+                                .stroke(egui::Stroke::new(1.0, theme::GRID))
+                                .corner_radius(theme::R)
                                 .inner_margin(egui::Margin::symmetric(8, 4))
                                 .show(ui, |ui| {
+                                    ui.set_width(TILE_W - 16.0);
                                     ui.horizontal(|ui| {
                                         collect::icon(images, ui, r.item.icon_link.as_deref(), 30.0);
                                         ui.vertical(|ui| {
                                             ui.spacing_mut().item_spacing.y = 0.0;
-                                            ui.label(&r.item.name);
+                                            ui.add(egui::Label::new(&r.item.name).truncate()).on_hover_text(&r.item.name);
                                             ui.horizontal(|ui| {
                                                 ui.label(RichText::new(format!("×{}", fmt_count(r.count))).color(GOLD));
                                                 if r.found_in_raid() {
@@ -1954,6 +1961,7 @@ fn station_level_ui(
                                 });
                         }
                     });
+                    }
                 }
                 let mut reqs: Vec<String> = Vec::new();
                 for r in &lvl.station_level_requirements {
