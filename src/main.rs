@@ -6,6 +6,7 @@ mod api;
 mod app;
 mod store;
 mod story;
+mod story_tr;
 mod tracker;
 mod gamelog;
 mod images;

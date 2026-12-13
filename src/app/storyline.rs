@@ -6,6 +6,7 @@ use super::{App, GOLD, GREEN, Msg, Payload, theme};
 use crate::i18n::tr;
 use crate::store::Cached;
 use crate::story::{self, Chapter};
+use crate::story_tr::tr_story;
 
 #[derive(Default)]
 pub(super) struct StoryState {
@@ -121,7 +122,7 @@ impl App {
                             ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, glyph, egui::FontId::new(13.0, theme::semibold()), col);
                             ui.vertical(|ui| {
                                 ui.spacing_mut().item_spacing.y = 2.0;
-                                let name = RichText::new(&c.name).family(theme::semibold());
+                                let name = RichText::new(tr_story(&c.name)).family(theme::semibold());
                                 ui.add(egui::Label::new(if locked { name.color(theme::MUTED) } else { name }).truncate());
                                 ui.add(egui::ProgressBar::new(d as f32 / t.max(1) as f32).desired_height(4.0).desired_width(150.0).fill(if finished { GREEN } else { GOLD }));
                                 ui.label(theme::small(format!("{d}/{t}")));
@@ -132,7 +133,7 @@ impl App {
                         }
                     }
                     ui.add_space(8.0);
-                    ui.label(theme::small(tr("Дані спільноти tarkov-data-overlay (як у TarkovTracker), англійською.")));
+                    ui.label(theme::small(tr("Дані спільноти tarkov-data-overlay (як у TarkovTracker). Нові тексти, яких ще немає в перекладі, показуються англійською.")));
                 });
             });
         if pick.is_some() {
@@ -158,7 +159,7 @@ impl App {
             ui.vertical(|ui| {
                 ui.label(RichText::new(tf!("РОЗДІЛ {}", c.order)).size(11.0).color(theme::MUTED).family(theme::semibold()));
                 ui.horizontal(|ui| {
-                    ui.label(theme::title(&c.name).size(22.0));
+                    ui.label(theme::title(tr_story(&c.name)).size(22.0));
                     if let Some(w) = &c.wiki_link
                         && theme::icon_button(ui, theme::I_LINK, tr("Відкрити у Wiki")).clicked()
                     {
@@ -175,7 +176,7 @@ impl App {
                         theme::chip(ui, tr("Автозапуск"), theme::BLUE, theme::BLUE_BG);
                     }
                     for r in &c.chapter_requirements {
-                        theme::chip(ui, tf!("Після: {}", r.name), theme::TEXT, theme::CARD_HI);
+                        theme::chip(ui, tf!("Після: {}", tr_story(&r.name)), theme::TEXT, theme::CARD_HI);
                     }
                 });
             });
@@ -206,7 +207,7 @@ impl App {
                 }
             });
             if !c.rewards.is_empty() {
-                ui.label(RichText::new(theme::with_icon(theme::I_TROPHY, &c.rewards)).color(GREEN).size(12.5));
+                ui.label(RichText::new(theme::with_icon(theme::I_TROPHY, tr_story(&c.rewards))).color(GREEN).size(12.5));
             }
             ui.add_space(4.0);
         }
@@ -214,10 +215,10 @@ impl App {
             theme::card(ui, |ui| {
                 ui.set_width(ui.available_width());
                 if !c.description.is_empty() {
-                    ui.label(&c.description);
+                    ui.add(egui::Label::new(tr_story(&c.description)).wrap());
                 }
                 if !c.notes.is_empty() {
-                    ui.label(RichText::new(theme::with_icon(theme::I_INFO, &c.notes)).color(theme::MUTED).size(12.5));
+                    ui.label(RichText::new(theme::with_icon(theme::I_INFO, tr_story(&c.notes))).color(theme::MUTED).size(12.5));
                 }
             });
             ui.add_space(6.0);
@@ -250,7 +251,20 @@ impl App {
     /// Рядок цілі: номер, позначка, опис і підказка. Клік по рядку перемикає позначку.
     fn story_objective(&mut self, ui: &mut egui::Ui, number: Option<usize>, o: &story::StoryObjective) {
         let done = self.progress.story_done(&o.id);
-        let height = if o.notes.is_empty() { 34.0 } else { 50.0 };
+        let (desc, notes) = (tr_story(&o.description), tr_story(&o.notes));
+        // Висота під перенесений текст (переклади бувають довшими за оригінал).
+        let text_w = ui.available_width() - 70.0;
+        let measure = |t: RichText| {
+            egui::WidgetText::from(t)
+                .into_galley(ui, Some(egui::TextWrapMode::Wrap), text_w, egui::TextStyle::Body)
+                .size()
+                .y
+        };
+        let mut height = measure(RichText::new(desc)) + 16.0;
+        if !notes.is_empty() {
+            height += measure(RichText::new(notes).size(12.0)) + 1.0;
+        }
+        let height = height.max(34.0);
         let resp = theme::row(ui, false, height, |ui| {
             let (r, _) = ui.allocate_exact_size(egui::vec2(26.0, 26.0), egui::Sense::hover());
             let c = r.center();
@@ -264,13 +278,13 @@ impl App {
             }
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
-                let mut text = RichText::new(&o.description);
+                let mut text = RichText::new(desc);
                 if done {
                     text = text.color(theme::MUTED).strikethrough();
                 }
-                ui.label(text);
-                if !o.notes.is_empty() {
-                    ui.label(RichText::new(&o.notes).size(12.0).color(Color32::from_rgb(150, 160, 175)));
+                ui.add(egui::Label::new(text).wrap());
+                if !notes.is_empty() {
+                    ui.add(egui::Label::new(RichText::new(notes).size(12.0).color(Color32::from_rgb(150, 160, 175))).wrap());
                 }
             });
         });

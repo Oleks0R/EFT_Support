@@ -692,7 +692,7 @@ pub const STRINGS: &[(&str, &str, &str)] = &[
     ("Сюжет", "Story", "Сюжет"),
     ("сюжету", "story", "сюжета"),
     ("Не вдалося завантажити сюжет", "Couldn't load the story", "Не удалось загрузить сюжет"),
-    ("Дані спільноти tarkov-data-overlay (як у TarkovTracker), англійською.", "Community data from tarkov-data-overlay (as in TarkovTracker), in English.", "Данные сообщества tarkov-data-overlay (как в TarkovTracker), на английском."),
+    ("Дані спільноти tarkov-data-overlay (як у TarkovTracker). Нові тексти, яких ще немає в перекладі, показуються англійською.", "Community data from tarkov-data-overlay (as in TarkovTracker).", "Данные сообщества tarkov-data-overlay (как в TarkovTracker). Новые тексты, которых ещё нет в переводе, показываются на английском."),
     ("Завершено", "Completed", "Завершено"),
     ("Ще закрито", "Not unlocked yet", "Ещё закрыто"),
     ("Автозапуск", "Auto-start", "Автозапуск"),
