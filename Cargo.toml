@@ -27,3 +27,6 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_Wi
 mslnk = "0.1.8"
 rfd = "0.18.0"
 winreg = "0.56.0"
+
+[build-dependencies]
+winresource = "0.1.34"

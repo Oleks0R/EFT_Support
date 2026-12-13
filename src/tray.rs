@@ -17,30 +17,8 @@ pub static HIDDEN: AtomicBool = AtomicBool::new(false);
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN_VALUE: &str = "EFT Helper";
 
-/// Значок програми: золотий квадрат із темною мішенню (RGBA, `size`×`size`).
-pub fn icon_rgba(size: u32) -> Vec<u8> {
-    let s = size as f32;
-    let mut out = Vec::with_capacity((size * size * 4) as usize);
-    let gold = [226u8, 190, 102];
-    let dark = [14u8, 16, 18];
-    let r_corner = s * 0.22;
-    for y in 0..size {
-        for x in 0..size {
-            let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
-            // Заокруглені кути.
-            let cx = fx.clamp(r_corner, s - r_corner);
-            let cy = fy.clamp(r_corner, s - r_corner);
-            let corner = ((fx - cx).powi(2) + (fy - cy).powi(2)).sqrt();
-            let alpha = (r_corner + 0.5 - corner).clamp(0.0, 1.0);
-            // Мішень: два кільця й центр.
-            let d = ((fx - s / 2.0).powi(2) + (fy - s / 2.0).powi(2)).sqrt() / (s / 2.0);
-            let ring = (0.52..0.68).contains(&d) || (0.22..0.36).contains(&d) || d < 0.1;
-            let c = if ring { dark } else { gold };
-            out.extend_from_slice(&[c[0], c[1], c[2], (alpha * 255.0) as u8]);
-        }
-    }
-    out
-}
+/// Значок програми (той самий, що вбудовано в exe).
+pub use crate::icon_art::icon_rgba;
 
 pub fn window_icon() -> egui::IconData {
     egui::IconData { rgba: icon_rgba(64), width: 64, height: 64 }
@@ -229,7 +207,17 @@ mod tests {
         let px = super::icon_rgba(32);
         assert_eq!(px.len(), 32 * 32 * 4);
         assert_eq!(px[3], 0, "кут прозорий");
-        let mid = ((16 * 32 + 2) * 4) as usize;
-        assert_eq!(&px[mid..mid + 4], &[226, 190, 102, 255], "край — золотий");
+        let mid = ((16 * 32 + 1) * 4) as usize;
+        assert!(px[mid] > 100 && px[mid + 3] == 255, "біля краю — золота рамка");
+        let c = ((16 * 32 + 16) * 4) as usize;
+        assert_eq!(px[c + 3], 255, "центр непрозорий");
+        assert!(px[c] > px[c + 1], "у центрі червона точка");
+    }
+
+    #[test]
+    fn ico_has_all_sizes() {
+        let ico = crate::icon_art::icon_ico(&[16, 32, 256]);
+        assert_eq!(&ico[..6], &[0, 0, 1, 0, 3, 0]);
+        assert_eq!(ico[6 + 32], 0, "256 записано як 0");
     }
 }

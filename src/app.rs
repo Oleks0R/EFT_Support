@@ -606,14 +606,16 @@ impl App {
                 // Логотип.
                 ui.horizontal(|ui| {
                     let (r, _) = ui.allocate_exact_size(egui::Vec2::splat(36.0), egui::Sense::hover());
-                    ui.painter().rect_filled(r, theme::RF, GOLD);
-                    ui.painter().text(
-                        r.center(),
-                        egui::Align2::CENTER_CENTER,
-                        theme::I_TARGET,
-                        egui::FontId::proportional(20.0),
-                        theme::NAV,
-                    );
+                    // Той самий значок, що в exe і треї (текстура створюється раз).
+                    let id = egui::Id::new("app_logo_texture");
+                    let tex = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)).unwrap_or_else(|| {
+                        let px = (36.0 * ctx.pixels_per_point()).ceil().max(36.0) as u32 * 2;
+                        let img = egui::ColorImage::from_rgba_unmultiplied([px as usize, px as usize], &crate::icon_art::icon_rgba(px));
+                        let t = ctx.load_texture("app_logo", img, egui::TextureOptions::LINEAR);
+                        ctx.data_mut(|d| d.insert_temp(id, t.clone()));
+                        t
+                    });
+                    ui.painter().image(tex.id(), r, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
                     if !compact {
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 0.0;

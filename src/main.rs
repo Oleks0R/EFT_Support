@@ -7,6 +7,7 @@ mod app;
 mod store;
 mod story;
 mod story_tr;
+mod icon_art;
 mod tracker;
 mod gamelog;
 mod images;
