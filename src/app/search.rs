@@ -214,7 +214,8 @@ impl App {
             )
             .show(ui, |ui| {
                 ui.horizontal_centered(|ui| {
-                    let w = ui.available_width().min(640.0);
+                    // Майже на всю ширину, але не безкінечно на широкому екрані.
+                    let w = (ui.available_width() * 0.9).clamp(320.0_f32.min(ui.available_width()), 900.0);
                     ui.add_space(((ui.available_width() - w) / 2.0).max(0.0));
                     let r = ui.scope(|ui| {
                         theme::search(ui, &mut self.search.query, tr("Пошук усюди: предмети, квести, мапи, боси…   Ctrl+K"), w)
@@ -271,6 +272,13 @@ impl App {
             return;
         }
 
+        // Список не вужчий за 560 і не нижчий за свій вміст (у межах вікна): інакше Area
+        // бере розмір з попереднього кадру й показує ледь один рядок.
+        let screen = ctx.content_rect();
+        let popup_w = field.width().max(560.0).min(screen.right() - field.left() - 8.0);
+        let max_h = (screen.bottom() - field.bottom() - 40.0).clamp(160.0, 620.0);
+        let rows: usize = self.search.groups.iter().map(|g| g.2.len()).sum();
+        let want_h = (rows as f32 * 31.0 + self.search.groups.len() as f32 * 24.0 + 6.0).min(max_h);
         let mut pick = None;
         let area = egui::Area::new(egui::Id::new("global_search_results"))
             .order(egui::Order::Foreground)
@@ -283,7 +291,7 @@ impl App {
                     .inner_margin(egui::Margin::same(6))
                     .shadow(egui::epaint::Shadow { offset: [0, 6], blur: 18, spread: 0, color: egui::Color32::from_black_alpha(160) })
                     .show(ui, |ui| {
-                        ui.set_width(field.width() - 14.0);
+                        ui.set_width(popup_w - 14.0);
                         if q.chars().count() < 2 {
                             ui.label(theme::small(tr("Введіть хоча б 2 літери. Шукає предмети (і за скороченням), квести, мапи, босів, модулі схованки й розділи сюжету — російською та англійською.")));
                             return;
@@ -292,7 +300,7 @@ impl App {
                             ui.label(theme::muted(tr("Нічого не знайдено")));
                             return;
                         }
-                        egui::ScrollArea::vertical().max_height(460.0).show(ui, |ui| {
+                        egui::ScrollArea::vertical().min_scrolled_height(want_h).max_height(max_h).show(ui, |ui| {
                             ui.spacing_mut().item_spacing.y = 1.0;
                             let mut k = 0usize;
                             for (icon, head, hits) in &self.search.groups {
@@ -306,6 +314,7 @@ impl App {
                                 for h in hits {
                                     let sel = k == self.search.sel;
                                     let resp = theme::row(ui, sel, 30.0, |ui| {
+                                        ui.spacing_mut().item_spacing.x = 12.0;
                                         ui.add(egui::Label::new(RichText::new(&h.name)).truncate());
                                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                             let col = if matches!(h.target, Target::Item(_)) { GOLD } else { theme::MUTED };

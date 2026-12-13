@@ -257,10 +257,18 @@ fn main() -> eframe::Result<()> {
     }
     let progress: store::Progress = store::load_json("progress.json").unwrap_or_default();
     i18n::set(i18n::Lang::from_code(&progress.ui_lang));
+    // `--window-size 900x560` — розмір вікна (для перевірки вигляду на малому вікні).
+    let size = args
+        .iter()
+        .position(|a| a == "--window-size")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|s| s.split_once('x'))
+        .and_then(|(w, h)| Some([w.parse::<f32>().ok()?, h.parse::<f32>().ok()?]))
+        .unwrap_or([1280.0, 820.0]);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(i18n::tr("EFT Помічник"))
-            .with_inner_size([1280.0, 820.0])
+            .with_inner_size(size)
             .with_icon(std::sync::Arc::new(tray::window_icon()))
             .with_min_inner_size([900.0, 560.0]),
         ..Default::default()

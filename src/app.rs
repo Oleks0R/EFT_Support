@@ -652,6 +652,13 @@ impl App {
                     ),
                     (tr("Арсенал"), &[(Tab::Ammo, theme::I_AMMO, tr("Набої")), (Tab::Armor, theme::I_SHIELD, tr("Броня"))]),
                 ];
+                // Пункти меню прокручуються, якщо низьке вікно: інакше нижній блок налазить на них.
+                let bottom_h = ctx.data(|d| d.get_temp::<f32>(egui::Id::new("nav_bottom_h"))).unwrap_or(230.0);
+                egui::ScrollArea::vertical()
+                    .id_salt("nav_scroll")
+                    .max_height((ui.available_height() - bottom_h - 8.0).max(60.0))
+                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                    .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 for (head, tabs) in groups {
                     ui.add_space(10.0);
@@ -667,10 +674,12 @@ impl App {
                         }
                     }
                 }
+                    });
 
                 // Низ панелі.
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                     ui.spacing_mut().item_spacing.y = 6.0;
+                    let top = ui.max_rect().bottom();
                     let (icon, hint) = if compact {
                         (theme::I_CHEVRON, tr("Розгорнути меню"))
                     } else {
@@ -753,6 +762,9 @@ impl App {
                         self.progress.game_mode = mode;
                         settings_changed = true;
                     }
+                    // Висота нижнього блоку — щоб наступного кадру залишити під нього місце.
+                    let h = top - ui.min_rect().top();
+                    ctx.data_mut(|d| d.insert_temp(egui::Id::new("nav_bottom_h"), h));
                 });
             });
 
