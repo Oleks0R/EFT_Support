@@ -313,12 +313,7 @@ pub fn cell<R>(ui: &mut Ui, width: f32, align: Align, add: impl FnOnce(&mut Ui) 
         ui.set_width(width);
         add(ui)
     });
-    // Межа між колонками (крім першої).
-    let rect = r.response.rect;
-    if rect.left() > ui.max_rect().left() + 1.0 && ui.is_rect_visible(rect) {
-        let x = rect.left() - ui.spacing().item_spacing.x / 2.0;
-        ui.painter().vline(x, (rect.top() - 3.0)..=(rect.bottom() + 3.0), Stroke::new(1.0, GRID));
-    }
+    // Вертикальних меж між колонками немає: рядки розділяє лише тонка горизонтальна лінія.
     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("theme_row_has_cells"), true));
     r.inner
 }
