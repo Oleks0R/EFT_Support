@@ -12,6 +12,7 @@ mod history;
 mod settings;
 mod storyline;
 mod armor;
+mod search;
 mod trade;
 mod traders;
 mod update;
@@ -217,6 +218,7 @@ pub struct App {
     history: history::History,
     story: storyline::StoryState,
     armor: armor::ArmorState,
+    search: search::SearchState,
     /// Коли востаннє просили свіжі дані торговців (щоб після оновлення асортименту взяти новий час).
     traders_asked: f64,
     /// Що бачили востаннє, коли виводили виконані квести з наступних (режим, квестів, виконано, активних).
@@ -276,6 +278,7 @@ impl App {
             history: Default::default(),
             story: storyline::StoryState::from_cache(),
             armor: Default::default(),
+            search: Default::default(),
             traders_asked: 0.0,
             implied_sig: Default::default(),
             tray: crate::tray::init(cc),
@@ -345,6 +348,9 @@ impl App {
                 .find(|(id, n)| *id == q || n.to_lowercase() == q)
                 .or_else(|| names.iter().find(|(_, n)| n.to_lowercase().contains(&q)))
                 .map(|(id, _)| id.to_string())
+        }
+        if let Some(q) = arg("--global-search") {
+            app.search_preset(&q);
         }
         if let Some(q) = arg("--item") {
             app.selected_item = find(&q, app.items.data.iter().map(|i| (i.id.as_str(), i.short_name.as_str())));
@@ -1555,6 +1561,7 @@ impl eframe::App for App {
         self.sync_implied_progress();
         self.navigation(&ctx);
         self.top_bar(ui);
+        self.global_search(ui);
         self.trade_banner(ui);
         self.status_bar(ui);
         match self.tab {

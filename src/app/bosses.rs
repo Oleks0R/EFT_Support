@@ -116,6 +116,13 @@ impl App {
         // Один бос може мати кілька id (різні варіанти) — показуємо одного, з портретом і лутом.
         bosses.sort_by_key(|b| (b.0.name.clone(), b.0.image_portrait_link.is_none(), std::cmp::Reverse(b.0.items.len())));
         bosses.dedup_by(|a, b| a.0.name == b.0.name);
+        // Вибраний id може бути іншим варіантом того ж боса (напр., із загального пошуку).
+        if let Some(s) = self.boss_view.selected.clone()
+            && !bosses.iter().any(|b| b.0.id == s)
+        {
+            let name = self.bosses.data.iter().find(|b| b.id == s).map(|b| b.name.clone());
+            self.boss_view.selected = name.and_then(|n| bosses.iter().find(|b| b.0.name == n)).map(|b| b.0.id.clone());
+        }
         if self.boss_view.selected.is_none() {
             self.boss_view.selected = bosses.first().map(|b| b.0.id.clone());
         }
