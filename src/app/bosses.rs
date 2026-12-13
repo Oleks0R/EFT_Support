@@ -8,7 +8,7 @@ use crate::i18n::tr;
 
 #[derive(Default)]
 pub(super) struct BossState {
-    selected: Option<String>,
+    pub(super) selected: Option<String>,
 }
 
 fn part_name(id: &str) -> &'static str {

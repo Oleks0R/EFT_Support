@@ -8,6 +8,7 @@ mod squad;
 pub(crate) mod theme;
 mod ammo;
 mod bosses;
+mod history;
 mod settings;
 mod trade;
 mod traders;
@@ -207,6 +208,8 @@ pub struct App {
     bosses: Dataset<api::Boss>,
     ammo: ammo::AmmoState,
     boss_view: bosses::BossState,
+    /// Історія переходів для кнопок «назад/вперед».
+    history: history::History,
     /// Коли востаннє просили свіжі дані торговців (щоб після оновлення асортименту взяти новий час).
     traders_asked: f64,
     /// Що бачили востаннє, коли виводили виконані квести з наступних (режим, квестів, виконано, активних).
@@ -263,6 +266,7 @@ impl App {
             bosses: Dataset::from_cache(Kind::Bosses, &tag),
             ammo: Default::default(),
             boss_view: Default::default(),
+            history: Default::default(),
             traders_asked: 0.0,
             implied_sig: Default::default(),
             tray: crate::tray::init(cc),
@@ -1536,6 +1540,7 @@ impl eframe::App for App {
         self.take_screenshot(&ctx);
         self.handle_close(&ctx);
         self.sync_implied_progress();
+        self.navigation(&ctx);
         self.top_bar(ui);
         self.trade_banner(ui);
         self.status_bar(ui);
