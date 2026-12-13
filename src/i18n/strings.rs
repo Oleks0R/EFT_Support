@@ -657,6 +657,8 @@ pub const STRINGS: &[(&str, &str, &str)] = &[
     ("Якщо продати зараз:", "If sold now:", "Если продать сейчас:"),
     ("Купив", "Bought", "Купил"),
     ("Фракція", "Faction", "Фракция"),
+    ("Мій профіль на tarkov.dev", "My tarkov.dev profile", "Мой профиль на tarkov.dev"),
+    ("Відкрити ваш профіль на tarkov.dev у браузері — там видно точний рівень. Номер акаунта взято з логів гри.", "Open your tarkov.dev profile in the browser — it shows your exact level. The account number comes from the game logs.", "Открыть ваш профиль на tarkov.dev в браузере — там виден точный уровень. Номер аккаунта взят из логов игры."),
     ("Визначається автоматично: з TarkovTracker (якщо підключено) і з квестів, які гра записує в логи — зданий квест показує, що рівень уже не нижчий за його вимогу, а квести лише для BEAR чи USEC — вашу фракцію. Клік — уточнити у вкладці «Квести».", "Detected automatically: from TarkovTracker (if connected) and from the quests the game writes to its logs — a completed quest means your level is at least its requirement, and BEAR- or USEC-only quests give your faction. Click to adjust on the Quests tab.", "Определяется автоматически: из TarkovTracker (если подключён) и из квестов, которые игра пишет в логи — сданный квест значит, что уровень не ниже его требования, а квесты только для BEAR или USEC — вашу фракцию. Клик — уточнить во вкладке «Квесты»."),
     ("фракція ?", "faction ?", "фракция ?"),
     ("рівень", "level", "уровень"),

@@ -837,6 +837,27 @@ impl App {
         if resp.clicked() {
             self.tab = Tab::Quests;
         }
+        // Точний рівень видно на сторінці профілю tarkov.dev. Програма сама туди нічого не
+        // надсилає: сторінку відкриває браузер лише після кліку.
+        if let Some(aid) = self.log.account_id.clone() {
+            let mode = self.log.session_mode.clone().unwrap_or_else(|| self.progress.game_mode.clone());
+            let mode = if mode == "pve" { "pve" } else { "regular" };
+            let url = format!("https://tarkov.dev/players/{mode}/{aid}");
+            let text = if compact {
+                theme::I_LINK.to_string()
+            } else {
+                theme::with_icon(theme::I_LINK, tr("Мій профіль на tarkov.dev"))
+            };
+            let r = ui
+                .add(egui::Button::new(RichText::new(text).size(11.5).color(theme::MUTED)).frame(false))
+                .on_hover_text(tr("Відкрити ваш профіль на tarkov.dev у браузері — там видно точний рівень. Номер акаунта взято з логів гри."));
+            if r.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if r.clicked() {
+                let _ = open::that(&url);
+            }
+        }
     }
 
     /// Змінити мову інтерфейсу. Повертає мову назв, яку варто поставити разом з нею.

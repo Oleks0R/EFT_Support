@@ -22,6 +22,7 @@ pub struct LogState {
     pub error: Option<String>,
     pub location: Option<String>,
     pub session_mode: Option<String>,
+    pub account_id: Option<String>,
     pub recent: Vec<String>,
     dir_input: String,
 }
@@ -107,6 +108,9 @@ impl App {
         }
         if u.session_mode.is_some() {
             self.log.session_mode = u.session_mode;
+        }
+        if u.account_id.is_some() {
+            self.log.account_id = u.account_id;
         }
         let changed = !u.offsets.is_empty() || !u.events.is_empty();
         for (k, v) in u.offsets {

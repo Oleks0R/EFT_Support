@@ -38,6 +38,8 @@ pub struct LogUpdate {
     pub location: Option<String>,
     /// Режим поточної (останньої) сесії гри.
     pub session_mode: Option<String>,
+    /// Номер акаунта гравця (`AccountId:` у application-лозі) — лише для посилання на профіль.
+    pub account_id: Option<String>,
     /// `false` для першого проходу (історія), `true` — для нових подій під час роботи.
     pub live: bool,
     pub error: Option<String>,
@@ -131,6 +133,8 @@ struct Watcher {
     re_task: Regex,
     re_mode: Regex,
     re_loc: Regex,
+    re_account: Regex,
+    account_id: Option<String>,
     folder_modes: HashMap<PathBuf, String>,
     app_offsets: HashMap<PathBuf, u64>,
     location: Option<String>,
@@ -146,6 +150,8 @@ impl Watcher {
             .unwrap(),
             re_mode: Regex::new(r"Session mode:\s*(\w+)").unwrap(),
             re_loc: Regex::new(r"Location:\s*(\w+)").unwrap(),
+            re_account: Regex::new(r"AccountId:\s*(\d+)").unwrap(),
+            account_id: None,
             folder_modes: HashMap::new(),
             app_offsets: HashMap::new(),
             location: None,
@@ -184,6 +190,9 @@ impl Watcher {
             if let Some((text, new_off)) = read_new(&f, off) {
                 if let Some(c) = self.re_loc.captures_iter(&text).last() {
                     self.location = Some(c[1].to_string());
+                }
+                if let Some(c) = self.re_account.captures_iter(&text).last() {
+                    self.account_id = Some(c[1].to_string());
                 }
                 self.app_offsets.insert(f, new_off);
             }
@@ -248,6 +257,20 @@ impl Watcher {
             self.update_location(dir);
             up.session_mode = self.folder_mode(dir);
         }
+        if self.account_id.is_none() {
+            // У найновішій сесії ще не було входу — шукаємо в попередніх.
+            for dir in dirs.iter().rev().skip(1).take(10) {
+                if let Some(id) = files_with(dir, "application").iter().find_map(|f| {
+                    let b = std::fs::read(f).ok()?;
+                    let text = String::from_utf8_lossy(&b);
+                    self.re_account.captures_iter(&text).last().map(|c| c[1].to_string())
+                }) {
+                    self.account_id = Some(id);
+                    break;
+                }
+            }
+        }
+        up.account_id = self.account_id.clone();
         up.location = self.location.clone();
         up
     }
@@ -305,6 +328,13 @@ pub fn spawn_watcher(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_account_id() {
+        let w = Watcher::new();
+        let line = "2026-01-01 10:00:00.000|1.0|Info|application|CompleteSelectedProfile ProfileId:5f00aa AccountId:1234567";
+        assert_eq!(&w.re_account.captures(line).unwrap()[1], "1234567");
+    }
 
     #[test]
     fn parses_quest_messages_and_folder_order() {
