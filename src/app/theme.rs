@@ -419,7 +419,9 @@ pub fn stat(ui: &mut Ui, width: f32, label: &str, value: RichText) {
         .corner_radius(R)
         .inner_margin(Margin::symmetric(10, 7))
         .show(ui, |ui| {
-            ui.set_width(width - 20.0);
+            // Вміст = ширина мінус поля (2×10) і рамка (2×1): інакше блок ширший за відведене
+            // місце, і панель, що підлаштовується під вміст, розширюється з кожним кадром.
+            ui.set_width(width - 22.0);
             // Завжди підпис над числом, навіть у горизонтальному ряду з перенесенням.
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
