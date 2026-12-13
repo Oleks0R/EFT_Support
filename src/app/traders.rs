@@ -213,18 +213,19 @@ impl App {
         let now = crate::store::now();
         let restock = match c.reset {
             Some(r) if r > now => Some(countdown(r - now)),
-            Some(_) => Some(tr("оновлюється…").to_string()),
+            Some(_) => Some(tr("оновлення…").to_string()),
             None => None,
         };
         if let Some(text) = &restock {
             let soon = c.reset.is_some_and(|r| r <= now + 600);
-            p.text(
-                Pos2::new(rect.center().x, rect.bottom() - 10.0),
-                Align2::CENTER_CENTER,
+            // Текст не ширший за картку: довгий обрізається з «…».
+            let mut job = egui::text::LayoutJob::single_section(
                 format!("{} {}", theme::I_CLOCK, text),
-                FontId::proportional(11.5),
-                if soon { theme::GREEN } else { theme::TEXT },
+                egui::text::TextFormat::simple(FontId::proportional(11.5), if soon { theme::GREEN } else { theme::TEXT }),
             );
+            job.wrap = egui::text::TextWrapping::truncate_at_width(CARD_W - 8.0);
+            let g = p.layout_job(job);
+            p.galley(Pos2::new(rect.center().x - g.size().x / 2.0, rect.bottom() - 10.0 - g.size().y / 2.0), g, theme::TEXT);
         }
 
         resp.on_hover_ui(|ui| {

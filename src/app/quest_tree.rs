@@ -1,19 +1,23 @@
-//! Дерево квестів: ланцюжки «попередній → наступний» з кольором за станом.
+//! Дерево квестів: ланцюжки «попередній → наступний» зі стрілками, окремо — квести без ланцюжка.
+//! На кожній картці видно, що її відкриває: рівень або сюжет; над деревом — умови вибраного квесту.
 
 use eframe::egui::{
-    self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2,
+    self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, StrokeKind, Vec2,
     epaint::CubicBezierShape,
     text::{LayoutJob, TextFormat, TextWrapping},
 };
 
-use super::{App, GOLD, GREEN, QuestAction, State, quests, state_look, theme};
+use super::{App, GOLD, GREEN, QuestAction, RED, State, quests, state_look, theme};
 use crate::api::Task;
 use crate::i18n::tr;
+use crate::store::Progress;
 
-const NODE_W: f32 = 220.0;
-const NODE_H: f32 = 46.0;
-const COL_W: f32 = 290.0;
-const ROW_H: f32 = 60.0;
+const NODE_W: f32 = 236.0;
+const NODE_H: f32 = 54.0;
+const COL_W: f32 = 304.0;
+const ROW_H: f32 = 68.0;
+/// Місце над колонками під підписи.
+const HEAD: f32 = 46.0;
 
 pub(super) struct TreeState {
     /// Видима ділянка дерева (змінюється під час руху й масштабування).
@@ -30,6 +34,49 @@ impl Default for TreeState {
     fn default() -> Self {
         Self { rect: Rect::ZERO, key: String::new(), fit: false, focus: None }
     }
+}
+
+/// Значок у кутку картки: що відкриває квест (рівень чи сюжет) і чи цього вже досягнуто.
+fn badge(t: &Task, st: State, level: i64) -> Option<(String, Color32, Color32)> {
+    let open = matches!(st, State::Done | State::Active);
+    if t.story_gated && !open {
+        return Some((format!("{} {}", theme::I_BOOK, tr("сюжет")), theme::BLUE, theme::BLUE_BG));
+    }
+    if t.min_player_level > 1 {
+        let short = level > 0 && t.min_player_level > level && !open;
+        let (fg, bg) = if short { (RED, theme::RED_BG) } else { (theme::MUTED, theme::CARD_HI) };
+        return Some((tf!("рів. {}", t.min_player_level), fg, bg));
+    }
+    None
+}
+
+/// Умови відкриття квесту: (текст, виконано, квест для переходу).
+fn conditions(t: &Task, p: &Progress, level: i64) -> Vec<(String, bool, Option<String>)> {
+    let mut out = Vec::new();
+    for r in &t.task_requirements {
+        if r.task.id.is_empty() {
+            continue;
+        }
+        let only_accept = !r.status.is_empty() && r.status.iter().all(|s| s == "active");
+        let failed = r.status.iter().any(|s| s == "failed") && !r.status.iter().any(|s| s == "complete");
+        let text = if failed {
+            tf!("провалити «{}»", r.task.name)
+        } else if only_accept {
+            tf!("взяти «{}»", r.task.name)
+        } else {
+            tf!("виконати «{}»", r.task.name)
+        };
+        out.push((text, quests::requirement_met(r, p), Some(r.task.id.clone())));
+    }
+    if t.min_player_level > 1 {
+        let ok = level == 0 || level >= t.min_player_level;
+        out.push((tf!("рівень {}", t.min_player_level), ok, None));
+    }
+    if t.story_gated {
+        let ok = p.is_done(&t.id) || p.is_active(&t.id);
+        out.push((tr("сюжетний прогрес у грі").to_string(), ok, None));
+    }
+    out
 }
 
 impl App {
@@ -56,6 +103,7 @@ impl App {
             .filter(|t| !self.kappa_only || t.kappa_required)
             .filter(|t| crate::quests::for_faction(t, &self.progress))
             .collect();
+        let level = self.progress.level();
 
         let mut action = None;
         ui.horizontal_wrapped(|ui| {
@@ -65,14 +113,17 @@ impl App {
                 ui.add_space(4.0);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if theme::icon_button(ui, theme::I_FIT, tr("Показати все дерево")).clicked() {
+                if theme::icon_button(ui, theme::I_FIT, tr("Показати все дерево"))
+                    .on_hover_text(tr("Клік виділяє ланцюжок квесту, перетягування рухає дерево."))
+                    .clicked()
+                {
                     self.tree.fit = true;
                 }
                 ui.label(theme::small(tf!("Квестів: {}", tasks.len())));
             });
         });
         ui.label(theme::small(tr(
-            "Перетягування або коліщатко — рух, Ctrl + коліщатко — масштаб. Клік виділяє ланцюжок, подвійний клік відкриває опис. Фільтри торговця й Kappa зі списку діють і тут.",
+            "Стрілка веде до квесту, який відкривається далі. У кутку — потрібний рівень (червоний — ще не досягнуто) або сюжет. Подвійний клік — опис, Ctrl + коліщатко — масштаб.",
         )));
         ui.add_space(4.0);
 
@@ -81,26 +132,58 @@ impl App {
             return None;
         }
 
-        let lay = quests::layout(&tasks);
-        let rects: Vec<Rect> = lay
-            .pos
+        // Ланцюжки окремо від квестів, які ні від чого не залежать і нічого не відкривають.
+        let n = tasks.len();
+        let full = quests::layout(&tasks);
+        let mut linked = vec![false; n];
+        for &(p, c) in &full.edges {
+            linked[p] = true;
+            linked[c] = true;
+        }
+        let chained: Vec<usize> = (0..n).filter(|&i| linked[i]).collect();
+        let mut solo: Vec<usize> = (0..n).filter(|&i| !linked[i]).collect();
+        solo.sort_by(|&a, &b| {
+            let (x, y) = (tasks[a], tasks[b]);
+            x.story_gated
+                .cmp(&y.story_gated)
+                .then(x.min_player_level.cmp(&y.min_player_level))
+                .then(x.name.cmp(&y.name))
+        });
+        let sub: Vec<&Task> = chained.iter().map(|&i| tasks[i]).collect();
+        let lay = quests::layout(&sub);
+        let mut rects = vec![Rect::NOTHING; n];
+        let (mut cols, mut rows) = (0usize, 0usize);
+        for (k, &(c, r)) in lay.pos.iter().enumerate() {
+            rects[chained[k]] =
+                Rect::from_min_size(Pos2::new(c as f32 * COL_W, HEAD + r as f32 * ROW_H), Vec2::new(NODE_W, NODE_H));
+            cols = cols.max(c + 1);
+            rows = rows.max(r + 1);
+        }
+        let edges: Vec<(usize, usize)> = lay.edges.iter().map(|&(p, c)| (chained[p], chained[c])).collect();
+        let solo_top = if chained.is_empty() { 0.0 } else { HEAD + rows as f32 * ROW_H + 50.0 };
+        let solo_cols = cols.clamp(4, 6);
+        for (k, &i) in solo.iter().enumerate() {
+            let (c, r) = (k % solo_cols, k / solo_cols);
+            rects[i] = Rect::from_min_size(
+                Pos2::new(c as f32 * COL_W, solo_top + HEAD + r as f32 * ROW_H),
+                Vec2::new(NODE_W, NODE_H),
+            );
+        }
+        // Разом із заголовками розділів, щоб вони не обрізались.
+        let bounds = rects
             .iter()
-            .map(|&(c, r)| Rect::from_min_size(Pos2::new(c as f32 * COL_W, r as f32 * ROW_H), Vec2::new(NODE_W, NODE_H)))
-            .collect();
-        let bounds = rects.iter().fold(Rect::NOTHING, |a, r| a.union(*r)).expand(30.0);
+            .fold(Rect::from_min_size(Pos2::ZERO, Vec2::splat(1.0)), |a, r| a.union(*r))
+            .expand(30.0);
 
         // Виділений квест і весь його ланцюжок (попередні й наступні).
-        let sel = self
-            .selected_task
-            .as_ref()
-            .and_then(|id| tasks.iter().position(|t| &t.id == id));
-        let mut chain = vec![false; tasks.len()];
+        let sel = self.selected_task.as_ref().and_then(|id| tasks.iter().position(|t| &t.id == id));
+        let mut chain = vec![false; n];
         if let Some(s) = sel {
             chain[s] = true;
             for forward in [false, true] {
                 let mut stack = vec![s];
                 while let Some(i) = stack.pop() {
-                    for &(p, c) in &lay.edges {
+                    for &(p, c) in &edges {
                         let (from, to) = if forward { (p, c) } else { (c, p) };
                         if from == i && !chain[to] {
                             chain[to] = true;
@@ -109,6 +192,62 @@ impl App {
                     }
                 }
             }
+        }
+
+        // Умови вибраного квесту — над деревом.
+        if let Some(s) = sel {
+            let t = tasks[s];
+            let conds = conditions(t, &self.progress, level);
+            let next: Vec<&Task> = self
+                .tasks
+                .data
+                .iter()
+                .filter(|x| x.task_requirements.iter().any(|r| r.task.id == t.id))
+                .collect();
+            egui::Frame::new()
+                .fill(theme::CARD)
+                .corner_radius(8)
+                .inner_margin(egui::Margin::symmetric(10, 6))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.spacing_mut().item_spacing.y = 4.0;
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(RichText::new(&t.name).family(theme::semibold()));
+                        ui.label(theme::small(tr("— щоб відкрити:")));
+                        if conds.is_empty() {
+                            ui.label(RichText::new(tr("нічого, доступний одразу")).color(GREEN).size(12.5));
+                        }
+                        for (text, ok, id) in &conds {
+                            let (ic, col) = if *ok { (theme::I_CHECK, GREEN) } else { (theme::I_CLOSE, RED) };
+                            let label = RichText::new(theme::with_icon(ic, text)).color(col).size(12.5);
+                            let resp = match id {
+                                Some(_) => ui.add(egui::Button::new(label).frame(false)),
+                                None => ui.label(label),
+                            };
+                            if let Some(id) = id
+                                && resp.clicked()
+                            {
+                                action = Some(QuestAction::Select(id.clone()));
+                            }
+                        }
+                    });
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(theme::small(tr("Відкриває далі:")));
+                        if next.is_empty() {
+                            ui.label(theme::muted(tr("нічого")));
+                        }
+                        for x in next.iter().take(8) {
+                            let text = RichText::new(format!("{} · {}", x.name, x.trader.name)).size(12.5).color(theme::BLUE);
+                            if ui.add(egui::Button::new(text).frame(false)).clicked() {
+                                action = Some(QuestAction::Select(x.id.clone()));
+                            }
+                        }
+                        if next.len() > 8 {
+                            ui.label(theme::small(tf!("і ще {}", next.len() - 8)));
+                        }
+                    });
+                });
+            ui.add_space(4.0);
         }
 
         // Початковий вид: усе дерево, якщо воно читається; інакше — лівий верхній кут.
@@ -133,31 +272,78 @@ impl App {
             self.tree.rect = Rect::from_center_size(rects[i].center(), avail);
         }
 
-        let level = self.progress.level();
         let progress = &self.progress;
         let mut view = self.tree.rect;
         egui::Frame::new().fill(theme::BG).corner_radius(8).show(ui, |ui| {
             egui::Scene::new().zoom_range(0.05..=1.25).show(ui, &mut view, |ui| {
                 let painter = ui.painter().clone();
                 let has_sel = sel.is_some();
+                let head_font = FontId::new(13.0, theme::semibold());
 
-                for &(p, c) in &lay.edges {
+                // Підписи розділів і колонок.
+                if !chained.is_empty() {
+                    painter.text(
+                        Pos2::new(0.0, 0.0),
+                        Align2::LEFT_TOP,
+                        tr("Ланцюжки квестів"),
+                        FontId::new(16.0, theme::semibold()),
+                        GOLD,
+                    );
+                    for c in 0..cols {
+                        let label = if c == 0 { tr("Початок").to_string() } else { tf!("Крок {}", c + 1) };
+                        painter.text(
+                            Pos2::new(c as f32 * COL_W + 4.0, HEAD - 8.0),
+                            Align2::LEFT_BOTTOM,
+                            label,
+                            head_font.clone(),
+                            theme::MUTED,
+                        );
+                    }
+                }
+                if !solo.is_empty() {
+                    painter.text(
+                        Pos2::new(0.0, solo_top),
+                        Align2::LEFT_TOP,
+                        tr("Окремі квести"),
+                        FontId::new(16.0, theme::semibold()),
+                        GOLD,
+                    );
+                    painter.text(
+                        Pos2::new(0.0, solo_top + HEAD - 8.0),
+                        Align2::LEFT_BOTTOM,
+                        tr("Не залежать від інших квестів: відкриваються рівнем або сюжетом. Відсортовано за рівнем."),
+                        head_font.clone(),
+                        theme::MUTED,
+                    );
+                }
+
+                for &(p, c) in &edges {
                     let a = rects[p].right_center();
-                    let b = rects[c].left_center();
+                    let b = rects[c].left_center() - Vec2::new(6.0, 0.0);
                     let dx = ((b.x - a.x) * 0.5).max(20.0);
                     let hl = has_sel && chain[p] && chain[c];
+                    let parent_done = progress.is_done(&tasks[p].id);
                     let (w, col) = if hl {
                         (2.2, GOLD)
                     } else if has_sel {
                         (1.0, Color32::from_rgb(44, 48, 54))
+                    } else if parent_done {
+                        (1.4, GREEN.gamma_multiply(0.6))
                     } else {
-                        (1.2, Color32::from_rgb(78, 84, 92))
+                        (1.3, Color32::from_rgb(88, 94, 102))
                     };
                     painter.add(CubicBezierShape::from_points_stroke(
                         [a, a + Vec2::new(dx, 0.0), b - Vec2::new(dx, 0.0), b],
                         false,
                         Color32::TRANSPARENT,
                         Stroke::new(w, col),
+                    ));
+                    // Наконечник стрілки біля наступного квесту.
+                    let tip = b + Vec2::new(6.0, 0.0);
+                    painter.add(Shape::convex_polygon(
+                        vec![tip, tip + Vec2::new(-8.0, -4.5), tip + Vec2::new(-8.0, 4.5)],
+                        col,
+                        Stroke::NONE,
                     ));
                 }
 
@@ -186,32 +372,46 @@ impl App {
                     };
                     painter.rect(r, 8.0, fill.gamma_multiply(a), stroke, StrokeKind::Inside);
                     painter.text(
-                        r.left_center() + Vec2::new(12.0, 0.0),
-                        Align2::LEFT_CENTER,
+                        Pos2::new(r.left() + 16.0, r.top() + 18.0),
+                        Align2::CENTER_CENTER,
                         ic,
                         FontId::proportional(13.0),
                         col.gamma_multiply(a),
                     );
+
+                    // Значок рівня чи сюжету в правому верхньому куті.
+                    let mut name_w = NODE_W - 40.0;
+                    if let Some((text, fg, bg)) = badge(t, st, level) {
+                        let g = painter.layout_no_wrap(text, FontId::new(11.0, theme::semibold()), fg.gamma_multiply(a));
+                        let br = Rect::from_min_size(
+                            Pos2::new(r.right() - 8.0 - g.size().x - 10.0, r.top() + 8.0),
+                            Vec2::new(g.size().x + 10.0, 18.0),
+                        );
+                        painter.rect_filled(br, 4.0, bg.gamma_multiply(a));
+                        painter.galley(br.center() - g.size() / 2.0, g, fg);
+                        name_w -= br.width() + 6.0;
+                    }
+
                     let name_col = if st == State::Locked { theme::MUTED } else { theme::TEXT };
                     let mut job = LayoutJob::single_section(
                         t.name.clone(),
                         TextFormat::simple(FontId::new(13.5, theme::semibold()), name_col.gamma_multiply(a)),
                     );
-                    job.wrap = TextWrapping::truncate_at_width(NODE_W - 50.0);
+                    job.wrap = TextWrapping::truncate_at_width(name_w);
                     let galley = painter.layout_job(job);
-                    painter.galley(r.min + Vec2::new(32.0, 6.0), galley, name_col);
+                    painter.galley(Pos2::new(r.left() + 30.0, r.top() + 9.0), galley, name_col);
                     painter.text(
-                        r.left_bottom() + Vec2::new(32.0, -6.0),
+                        Pos2::new(r.left() + 30.0, r.bottom() - 9.0),
                         Align2::LEFT_BOTTOM,
-                        level_line(t),
+                        &t.trader.name,
                         FontId::proportional(11.5),
                         theme::MUTED.gamma_multiply(a),
                     );
                     if t.kappa_required {
                         painter.text(
-                            r.right_top() + Vec2::new(-10.0, 8.0),
-                            Align2::RIGHT_TOP,
-                            theme::I_STAR,
+                            Pos2::new(r.right() - 10.0, r.bottom() - 9.0),
+                            Align2::RIGHT_BOTTOM,
+                            format!("{} Kappa", theme::I_STAR),
                             FontId::proportional(11.0),
                             GOLD.gamma_multiply(a),
                         );
@@ -219,8 +419,17 @@ impl App {
 
                     let resp = resp.on_hover_ui(|ui| {
                         ui.label(RichText::new(&t.name).family(theme::semibold()));
-                        ui.label(theme::small(level_line(t)));
+                        ui.label(theme::small(&t.trader.name));
                         ui.label(RichText::new(theme::with_icon(ic, label)).color(col));
+                        let conds = conditions(t, progress, level);
+                        if !conds.is_empty() {
+                            ui.add_space(2.0);
+                            ui.label(theme::small(tr("Щоб відкрити:")));
+                            for (text, ok, _) in conds {
+                                let (ic, c) = if ok { (theme::I_CHECK, GREEN) } else { (theme::I_CLOSE, RED) };
+                                ui.label(RichText::new(theme::with_icon(ic, &text)).color(c).size(12.5));
+                            }
+                        }
                     });
                     if resp.hovered() {
                         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -235,14 +444,5 @@ impl App {
         });
         self.tree.rect = view;
         action
-    }
-}
-
-/// «Прапор · рівень 8» або просто «Прапор», якщо рівень не потрібен.
-fn level_line(t: &crate::api::Task) -> String {
-    if t.min_player_level > 0 {
-        tf!("{} · рівень {}", t.trader.name, t.min_player_level)
-    } else {
-        t.trader.name.clone()
     }
 }

@@ -1840,7 +1840,8 @@ fn task_details(
         if !task.finish_rewards.items.is_empty() {
             ui.add_space(8.0);
             theme::section(ui, theme::I_TROPHY, tr("Нагороди"), |ui| {
-                ui.horizontal_wrapped(|ui| {
+                // По одній нагороді в рядку: довгі назви не вилазять за картку.
+                ui.vertical(|ui| {
                     for r in &task.finish_rewards.items {
                         egui::Frame::new()
                             .fill(theme::CARD_HI)
@@ -1849,7 +1850,7 @@ fn task_details(
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     collect::icon(images, ui, r.item.icon_link.as_deref(), 28.0);
-                                    ui.label(&r.item.name);
+                                    ui.add(egui::Label::new(&r.item.name).wrap());
                                     ui.label(RichText::new(format!("×{}", fmt_count(r.count))).color(GOLD));
                                 });
                             });
@@ -1869,9 +1870,16 @@ fn task_details(
             }
             ui.add_space(4.0);
             ui.columns(2, |cols| {
-                cols[0].label(theme::small(tr("Попередні квести")));
-                if task.task_requirements.is_empty() {
-                    cols[0].label(theme::muted(tr("немає")));
+                cols[0].label(theme::small(tr("Щоб відкрити")));
+                if task.min_player_level > 1 {
+                    cols[0].label(tf!("рівень {}", task.min_player_level));
+                }
+                if task.story_gated {
+                    cols[0].label(RichText::new(theme::with_icon(theme::I_BOOK, tr("сюжетний прогрес у грі"))).color(theme::BLUE))
+                        .on_hover_text(tr("Квест видає гра під час проходження сюжету, а не після іншого квесту."));
+                }
+                if task.task_requirements.is_empty() && task.min_player_level <= 1 && !task.story_gated {
+                    cols[0].label(theme::muted(tr("нічого, доступний одразу")));
                 }
                 for r in &task.task_requirements {
                     if cols[0].link(&r.task.name).clicked() {

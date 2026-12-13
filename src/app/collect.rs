@@ -215,7 +215,7 @@ impl App {
                     .sum();
                 ui.label(theme::small(tf!("Позицій: {} · ще потрібно штук: {}", needs.len(), total_left)));
 
-                let (icon_w, need_w, have_w) = (44.0, 110.0, 150.0);
+                let (icon_w, need_w, have_w) = (44.0, 110.0, 176.0);
                 let rest = ui.available_width() - icon_w - need_w - have_w - 4.0 * 8.0 - 24.0;
                 let name_w = (rest * 0.45).max(180.0);
                 let why_w = (rest - name_w).max(160.0);
