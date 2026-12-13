@@ -16,6 +16,8 @@ pub const CARD_HI: Color32 = Color32::from_rgb(35, 39, 45);
 pub const FIELD: Color32 = Color32::from_rgb(15, 17, 20);
 pub const BORDER: Color32 = Color32::from_rgb(44, 49, 55);
 pub const HOVER: Color32 = Color32::from_rgb(36, 40, 46);
+/// Лінії сітки таблиць.
+pub const GRID: Color32 = Color32::from_rgb(38, 43, 49);
 pub const TEXT: Color32 = Color32::from_rgb(222, 218, 207);
 pub const MUTED: Color32 = Color32::from_rgb(140, 137, 127);
 pub const ACCENT: Color32 = Color32::from_rgb(226, 190, 102);
@@ -67,6 +69,7 @@ pub const I_SETTINGS: &str = "\u{E713}";
 pub const I_BOSS: &str = "\u{E7EF}";
 pub const I_AMMO: &str = "\u{E945}";
 pub const I_BOOK: &str = "\u{E8F1}";
+pub const I_SHIELD: &str = "\u{EA18}";
 
 pub fn semibold() -> FontFamily {
     FontFamily::Name("semibold".into())
@@ -257,7 +260,14 @@ pub fn row(ui: &mut Ui, selected: bool, height: f32, add: impl FnOnce(&mut Ui)) 
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(Layout::left_to_right(Align::Center)));
         // Текст у рядку не виділяється і не забирає клік у самого рядка.
         child.style_mut().interaction.selectable_labels = false;
+        let flag = egui::Id::new("theme_row_has_cells");
+        ui.ctx().data_mut(|d| d.insert_temp(flag, false));
         add(&mut child);
+        // Рядок таблиці (з комірками) — лінія-межа під ним.
+        if ui.ctx().data(|d| d.get_temp::<bool>(flag)).unwrap_or(false) {
+            let y = rect.bottom() + ui.spacing().item_spacing.y / 2.0;
+            ui.painter().hline(rect.x_range(), y, Stroke::new(1.0, GRID));
+        }
     }
     if resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -273,11 +283,18 @@ pub fn cell<R>(ui: &mut Ui, width: f32, align: Align, add: impl FnOnce(&mut Ui) 
     } else {
         Layout::left_to_right(Align::Center)
     };
-    ui.allocate_ui_with_layout(Vec2::new(width, h), layout, |ui| {
+    let r = ui.allocate_ui_with_layout(Vec2::new(width, h), layout, |ui| {
         ui.set_width(width);
         add(ui)
-    })
-    .inner
+    });
+    // Межа між колонками (крім першої).
+    let rect = r.response.rect;
+    if rect.left() > ui.max_rect().left() + 1.0 && ui.is_rect_visible(rect) {
+        let x = rect.left() - ui.spacing().item_spacing.x / 2.0;
+        ui.painter().vline(x, (rect.top() - 3.0)..=(rect.bottom() + 3.0), Stroke::new(1.0, GRID));
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("theme_row_has_cells"), true));
+    r.inner
 }
 
 /// Дворядкова комірка: назва й дрібний підпис під нею.

@@ -33,7 +33,7 @@ pub(super) struct AmmoState {
 const YELLOW: Color32 = Color32::from_rgb(222, 196, 96);
 
 /// Найдешевша пропозиція торговця (не барахолки).
-fn best_trader(i: &Item) -> Option<&ItemPrice> {
+pub(super) fn best_trader(i: &Item) -> Option<&ItemPrice> {
     i.buy_for
         .iter()
         .filter(|p| p.vendor.normalized_name != "flea-market" && p.price_rub.unwrap_or(0) > 0)
@@ -41,7 +41,7 @@ fn best_trader(i: &Item) -> Option<&ItemPrice> {
 }
 
 /// Найдешевша ціна за штуку: у торговця або на барахолці.
-fn best_price(i: &Item) -> Option<i64> {
+pub(super) fn best_price(i: &Item) -> Option<i64> {
     let trader = best_trader(i).and_then(|p| p.price_rub);
     let flea = i.last_low_price.filter(|v| *v > 0);
     match (trader, flea) {
@@ -204,7 +204,7 @@ impl App {
         // Заголовок з сортуванням.
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
-            ui.add_space(8.0);
+            ui.add_space(10.0);
             ui.allocate_exact_size(egui::vec2(icon_w, 18.0), egui::Sense::hover());
             let cols = [
                 (AmmoSort::Name, name_w, egui::Align::Min, tr("Набій")),
@@ -283,7 +283,10 @@ impl App {
                                 ui.label(RichText::new(fmt_rub(f)).color(GOLD));
                                 ui.label(theme::small(tr("барахолка")))
                             }
-                            (None, None) => ui.label(theme::muted(tr("не продається"))),
+                            (None, None) => {
+                                ui.add_space(9.0);
+                                ui.label(theme::muted(tr("не продається")))
+                            }
                         }
                         })
                         .inner

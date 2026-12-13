@@ -11,6 +11,7 @@ mod bosses;
 mod history;
 mod settings;
 mod storyline;
+mod armor;
 mod trade;
 mod traders;
 mod update;
@@ -39,6 +40,7 @@ enum Tab {
     Bosses,
     Settings,
     Story,
+    Armor,
     Quests,
     Raid,
     Collect,
@@ -214,6 +216,7 @@ pub struct App {
     /// Історія переходів для кнопок «назад/вперед».
     history: history::History,
     story: storyline::StoryState,
+    armor: armor::ArmorState,
     /// Коли востаннє просили свіжі дані торговців (щоб після оновлення асортименту взяти новий час).
     traders_asked: f64,
     /// Що бачили востаннє, коли виводили виконані квести з наступних (режим, квестів, виконано, активних).
@@ -272,6 +275,7 @@ impl App {
             boss_view: Default::default(),
             history: Default::default(),
             story: storyline::StoryState::from_cache(),
+            armor: Default::default(),
             traders_asked: 0.0,
             implied_sig: Default::default(),
             tray: crate::tray::init(cc),
@@ -311,6 +315,7 @@ impl App {
                 "bosses" => Tab::Bosses,
                 "settings" => Tab::Settings,
                 "story" => Tab::Story,
+                "armor" => Tab::Armor,
                 "raid" => Tab::Raid,
                 "collect" => Tab::Collect,
                 "hideout" => Tab::Hideout,
@@ -639,7 +644,7 @@ impl App {
                             (Tab::Trade, theme::I_TRADE, tr("Торгівля")),
                         ],
                     ),
-                    (tr("Арсенал"), &[(Tab::Ammo, theme::I_AMMO, tr("Набої"))]),
+                    (tr("Арсенал"), &[(Tab::Ammo, theme::I_AMMO, tr("Набої")), (Tab::Armor, theme::I_SHIELD, tr("Броня"))]),
                 ];
                 ui.spacing_mut().item_spacing.y = 2.0;
                 for (head, tabs) in groups {
@@ -1559,6 +1564,7 @@ impl eframe::App for App {
             Tab::Bosses => self.bosses_tab(ui),
             Tab::Settings => self.settings_tab(ui),
             Tab::Story => self.story_tab(ui),
+            Tab::Armor => self.armor_tab(ui),
             Tab::Quests => self.quests_tab(ui),
             Tab::Raid => self.raid_tab(ui),
             Tab::Collect => self.collect_tab(ui),

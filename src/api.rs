@@ -116,6 +116,48 @@ pub struct ItemProps {
     pub tracer: bool,
     #[serde(deserialize_with = "nn")]
     pub ammo_type: String,
+    /// Тип властивостей (ItemPropertiesArmor, …Helmet, …ChestRig, …ArmorAttachment, …Glasses).
+    #[serde(alias = "__typename", deserialize_with = "nn")]
+    pub properties_type: String,
+    /// Клас броні (0 — не броня).
+    #[serde(deserialize_with = "nn")]
+    pub class: i64,
+    #[serde(deserialize_with = "nn")]
+    pub durability: f64,
+    #[serde(deserialize_with = "material")]
+    pub material: String,
+    #[serde(deserialize_with = "nn")]
+    pub zones: Vec<String>,
+    #[serde(deserialize_with = "nn")]
+    pub ergo_penalty: f64,
+    #[serde(deserialize_with = "nn")]
+    pub speed_penalty: f64,
+    #[serde(deserialize_with = "nn")]
+    pub turn_penalty: f64,
+}
+
+/// Матеріал броні: рядок (знімки) або `{ name }` (GraphQL).
+fn material<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    Ok(match serde_json::Value::deserialize(d)? {
+        serde_json::Value::String(s) => s,
+        serde_json::Value::Object(o) => o.get("name").and_then(|v| v.as_str()).unwrap_or_default().to_string(),
+        _ => String::new(),
+    })
+}
+
+/// Вид броні для списку в «Арсеналі».
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, PartialOrd, Ord)]
+pub enum ArmorKind {
+    Vest,
+    Rig,
+    Helmet,
+    Plate,
+    Attachment,
+    Glasses,
+}
+
+impl ArmorKind {
+    pub const ALL: [ArmorKind; 6] = [Self::Vest, Self::Rig, Self::Helmet, Self::Plate, Self::Attachment, Self::Glasses];
 }
 
 /// «Caliber556x45NATO» → «5.56x45 NATO», «Caliber762x54R» → «7.62x54R».
@@ -207,6 +249,9 @@ pub struct Item {
     pub buy_for: Vec<ItemPrice>,
     #[serde(default)]
     pub properties: Option<ItemProps>,
+    /// Вага, кг.
+    #[serde(default, deserialize_with = "nn")]
+    pub weight: f64,
 }
 
 pub const ROUBLES_ID: &str = "5449016a4bdc2d6f028b456f";
@@ -232,6 +277,23 @@ impl Item {
         self.properties
             .as_ref()
             .filter(|p| !p.caliber.is_empty() && self.types.iter().any(|t| t == "ammo"))
+    }
+
+    /// Броня: вид і властивості (лише предмети з класом захисту).
+    pub fn armor(&self) -> Option<(ArmorKind, &ItemProps)> {
+        let p = self.properties.as_ref().filter(|p| p.class > 0)?;
+        let has = |t: &str| self.types.iter().any(|x| x == t);
+        let kind = match p.properties_type.as_str() {
+            "ItemPropertiesArmor" => ArmorKind::Vest,
+            "ItemPropertiesChestRig" => ArmorKind::Rig,
+            "ItemPropertiesHelmet" if has("helmet") => ArmorKind::Helmet,
+            "ItemPropertiesArmorAttachment" if has("armorPlate") => ArmorKind::Plate,
+            "ItemPropertiesGlasses" => ArmorKind::Glasses,
+            _ if has("glasses") => ArmorKind::Glasses,
+            "ItemPropertiesHelmet" | "ItemPropertiesArmorAttachment" => ArmorKind::Attachment,
+            _ => return None,
+        };
+        Some((kind, p))
     }
 
     /// Калібр зброї (для фільтра набоїв за зброєю).
@@ -785,12 +847,18 @@ impl Kind {
             Kind::Items => vec![
                 "{ id name shortName avg24hPrice low24hPrice lastLowPrice changeLast48hPercent \
                  high24hPrice lastOfferCount updated \
-                 basePrice width height wikiLink link iconLink types \
+                 basePrice width height weight wikiLink link iconLink types \
                  sellFor { priceRUB vendor { name normalizedName } } \
                  buyFor { priceRUB vendor { name normalizedName ... on TraderOffer { minTraderLevel } } } \
-                 properties { ... on ItemPropertiesAmmo { caliber damage armorDamage penetrationPower \
+                 properties { __typename \
+                   ... on ItemPropertiesAmmo { caliber damage armorDamage penetrationPower \
                    fragmentationChance projectileCount initialSpeed tracer ammoType } \
-                   ... on ItemPropertiesWeapon { caliber } } }"
+                   ... on ItemPropertiesWeapon { caliber } \
+                   ... on ItemPropertiesArmor { class durability material { name } zones ergoPenalty speedPenalty turnPenalty } \
+                   ... on ItemPropertiesChestRig { class durability material { name } zones ergoPenalty speedPenalty turnPenalty } \
+                   ... on ItemPropertiesHelmet { class durability material { name } ergoPenalty speedPenalty turnPenalty } \
+                   ... on ItemPropertiesArmorAttachment { class durability material { name } } \
+                   ... on ItemPropertiesGlasses { class durability material { name } } } }"
                     .into(),
                 "{ id name shortName avg24hPrice low24hPrice lastLowPrice changeLast48hPercent \
                  high24hPrice lastOfferCount updated \

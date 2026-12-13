@@ -126,6 +126,13 @@ struct RawProps {
     initial_speed: f64,
     tracer: bool,
     ammo_type: String,
+    class: f64,
+    durability: f64,
+    material: String,
+    zones: Vec<String>,
+    ergo_penalty: f64,
+    speed_penalty: f64,
+    turn_penalty: f64,
 }
 
 #[derive(Deserialize, Default)]
@@ -144,6 +151,7 @@ struct RawItem {
     base_price: Option<i64>,
     width: Option<i64>,
     height: Option<i64>,
+    weight: Option<f64>,
     wiki_link: Option<String>,
     link: Option<String>,
     icon_link: Option<String>,
@@ -274,6 +282,7 @@ fn items(mode: &str, lang: &str) -> Result<Value, String> {
                 "updated": it.updated,
                 "basePrice": it.base_price,
                 "width": it.width,
+                "weight": it.weight,
                 "height": it.height,
                 "wikiLink": it.wiki_link,
                 "link": it.link,
@@ -294,6 +303,16 @@ fn items(mode: &str, lang: &str) -> Result<Value, String> {
                         "ammoType": p.ammo_type,
                     })),
                     "ItemPropertiesWeapon" => Some(json!({ "caliber": p.caliber })),
+                    t if p.class > 0.0 => Some(json!({
+                        "propertiesType": t,
+                        "class": p.class.round() as i64,
+                        "durability": p.durability,
+                        "material": p.material,
+                        "zones": p.zones,
+                        "ergoPenalty": p.ergo_penalty,
+                        "speedPenalty": p.speed_penalty,
+                        "turnPenalty": p.turn_penalty,
+                    })),
                     _ => None,
                 }),
             })
