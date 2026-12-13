@@ -121,8 +121,8 @@ impl App {
             raids: raids.len(),
             scav: raids.iter().filter(|r| r.scav).count(),
             secs: raids.iter().filter_map(|r| r.end.map(|e| e.saturating_sub(r.start) as i64)).sum(),
-            survived: raids.iter().filter(|r| r.outcome == "survived").count(),
-            marked: raids.iter().filter(|r| !r.outcome.is_empty()).count(),
+            survived: raids.iter().filter(|r| self.raids.outcome(r).0 == "survived").count(),
+            marked: raids.iter().filter(|r| !self.raids.outcome(r).0.is_empty()).count(),
             sold: self.raids.sales.iter().filter(|s| &s.mode == mode && in_day(s.at)).map(|s| self.sale_rub(s)).sum(),
             quests_done: self.raids.quests.iter().filter(|q| &q.mode == mode && q.kind == 1 && in_day(q.at)).count(),
         }
@@ -230,14 +230,14 @@ impl App {
                 RichText::new("—").color(theme::MUTED)
             } else {
                 let pct = s.survived * 100 / s.marked;
-                RichText::new(format!("{pct}%")).color(if pct >= 50 { GREEN } else { RED })
+                RichText::new(format!("{pct}% · {}/{}", s.survived, s.marked)).color(if pct >= 50 { GREEN } else { RED })
             };
             theme::stat(ui, w, tr("Виживання"), surv);
             theme::stat(ui, w, tr("Барахолка"), RichText::new(if s.sold > 0 { format!("+{}", fmt_rub(s.sold)) } else { "—".into() }).color(GOLD));
             theme::stat(ui, w, tr("Квестів здано"), RichText::new(s.quests_done.to_string()));
         });
         if s.marked < s.raids {
-            ui.label(theme::small(tr("Виживання рахується лише за рейдами, де ви позначили результат: гра не пише його в логи.")));
+            ui.label(theme::small(tr("Гра не пише результат рейду в логи. «Загинув» програма ставить сама, якщо після рейду прийшло повідомлення страховки; решту позначайте вручну — виживання рахується лише за позначеними рейдами.")));
         }
     }
 
@@ -246,10 +246,11 @@ impl App {
         for r in list {
             let e = by_map.entry(self.map_name(&r.location)).or_default();
             e.0 += 1;
-            if r.outcome == "survived" {
+            let (outcome, _) = self.raids.outcome(r);
+            if outcome == "survived" {
                 e.1 += 1;
             }
-            if !r.outcome.is_empty() {
+            if !outcome.is_empty() {
                 e.2 += 1;
             }
         }
@@ -306,18 +307,21 @@ impl App {
                         ui.label(theme::small(self.day_label(&self.day_key(r.start))));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let mut out = r.outcome.clone();
+                        let (eff, auto) = self.raids.outcome(r);
+                        let mut out = eff.to_string();
                         let opts = [
                             ("mia".to_string(), tr("MIA")),
                             ("killed".to_string(), tr("Загинув")),
                             ("survived".to_string(), tr("Вижив")),
                         ];
-                        let before = out.clone();
                         if theme::segmented(ui, &mut out, &opts) {
                             set = Some((r.id.clone(), out.clone()));
                         }
-                        if !before.is_empty() && ui.small_button(theme::I_CLOSE).on_hover_text(tr("Зняти позначку")).clicked() {
+                        if !r.outcome.is_empty() && ui.small_button(theme::I_CLOSE).on_hover_text(tr("Зняти позначку")).clicked() {
                             set = Some((r.id.clone(), String::new()));
+                        }
+                        if auto {
+                            ui.label(theme::small(tr("авто"))).on_hover_text(tr("Після рейду прийшло повідомлення страховки: застраховані речі лишилися в рейді, отже ЧВК не вийшов. Можна виправити вручну."));
                         }
                     });
                 });

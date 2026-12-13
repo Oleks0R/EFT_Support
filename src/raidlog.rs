@@ -66,12 +66,23 @@ pub struct QuestEv {
     pub kind: u8,
 }
 
+/// Повідомлення страховика: застраховані речі лишилися в рейді (гравець загинув або MIA).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Insurance {
+    pub at: u64,
+    pub mode: String,
+    /// Внутрішня назва локації (`bigmap`, `Woods`).
+    pub location: String,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RaidLog {
     pub raids: Vec<Raid>,
     pub sales: Vec<Sale>,
     pub quests: Vec<QuestEv>,
+    pub insurance: Vec<Insurance>,
 }
 
 impl RaidLog {
@@ -81,6 +92,27 @@ impl RaidLog {
 
     pub fn save(&self) {
         store::save_json(FILE, self);
+    }
+
+    /// Чи прийшло після цього рейду повідомлення страховика (тобто ЧВК не вийшов з рейду).
+    pub fn insured_death(&self, r: &Raid) -> bool {
+        let until = r.end.map_or(r.start + 3 * 3600, |e| e + 30 * 60);
+        !r.scav
+            && self.insurance.iter().any(|i| {
+                i.mode == r.mode && i.location.eq_ignore_ascii_case(&r.location) && i.at + 300 >= r.start && i.at <= until
+            })
+    }
+
+    /// Результат рейду: ручна позначка, а без неї — `killed`, якщо прийшла страховка.
+    /// Другий елемент — `true`, якщо результат визначено автоматично.
+    pub fn outcome<'a>(&self, r: &'a Raid) -> (&'a str, bool) {
+        if !r.outcome.is_empty() {
+            (&r.outcome, false)
+        } else if self.insured_death(r) {
+            ("killed", true)
+        } else {
+            ("", false)
+        }
     }
 
     /// Додати знайдене в логах. Логи гра з часом видаляє, тож старе лишається, а ручні
@@ -111,6 +143,12 @@ impl RaidLog {
         for q in fresh.quests {
             if !self.quests.iter().any(|o| o.task == q.task && o.kind == q.kind && o.at.abs_diff(q.at) < 120) {
                 self.quests.push(q);
+                changed = true;
+            }
+        }
+        for i in fresh.insurance {
+            if !self.insurance.contains(&i) {
+                self.insurance.push(i);
                 changed = true;
             }
         }
@@ -153,6 +191,7 @@ struct Parser {
     re_real: Regex,
     re_task: Regex,
     re_sale: Regex,
+    re_insurance: Regex,
 }
 
 impl Parser {
@@ -163,6 +202,10 @@ impl Parser {
             re_task: Regex::new(r#""templateId"\s*:\s*"([0-9a-f]{24}) (description|successMessageText|failMessageText)""#).unwrap(),
             re_sale: Regex::new(
                 r#"(?s)"dt":\s*(\d+).{0,400}?"soldItem":\s*"([0-9a-f]{24})",\s*"itemCount":\s*(\d+).{0,800}?"_tpl":\s*"([0-9a-f]{24})".{0,300}?"StackObjectsCount":\s*(\d+)"#,
+            )
+            .unwrap(),
+            re_insurance: Regex::new(
+                r#"(?s)"type":\s*2,\s*"dt":\s*(\d+).{0,300}?"systemData":\s*\{\s*"date":\s*"[^"]*",\s*"time":\s*"[^"]*",\s*"location":\s*"(\w+)""#,
             )
             .unwrap(),
         }
@@ -239,6 +282,12 @@ impl Parser {
                 if !out.quests.iter().any(|o| o.task == ev.task && o.kind == ev.kind && o.at.abs_diff(ev.at) < 120) {
                     out.quests.push(ev);
                 }
+            }
+        }
+        for c in self.re_insurance.captures_iter(text) {
+            let i = Insurance { at: c[1].parse().unwrap_or(0), mode: mode.to_string(), location: c[2].to_string() };
+            if !out.insurance.contains(&i) {
+                out.insurance.push(i);
             }
         }
         for c in self.re_sale.captures_iter(text) {
@@ -326,8 +375,26 @@ mod tests {
 2026-12-11 02:15:00.000|1|Info|push-notifications|Got notification | new_message
     "templateId": "59674cd986f7744ab26e32f2 successMessageText",
     "templateId": "59674cd986f7744ab26e32f2 successMessageText","#;
+        let text = format!(
+            "{text}\n{}",
+            r#"    "type": 2,
+    "dt": 1765000000,
+    "text": "",
+    "templateId": "5914450f86f7744bb83be8a2 0",
+    "systemData": {
+      "date": "05.12.2026",
+      "time": "20:30",
+      "location": "bigmap"
+    },"#
+        );
+        let text = text.as_str();
         let mut out = RaidLog::default();
         Parser::new().notifications(text, "regular", 0, &mut out);
+        assert_eq!(out.insurance.len(), 1);
+        let pmc = Raid { mode: "regular".into(), location: "bigmap".into(), start: 1_764_999_000, end: Some(1_765_000_100), ..Default::default() };
+        assert_eq!(out.outcome(&pmc), ("killed", true), "страховка після рейду — загинув");
+        let other = Raid { location: "Woods".into(), ..pmc.clone() };
+        assert_eq!(out.outcome(&other), ("", false));
         assert_eq!(out.sales.len(), 1);
         assert_eq!((out.sales[0].count, out.sales[0].amount), (3, 195_000));
         assert_eq!(out.sales[0].currency, ROUBLES);
