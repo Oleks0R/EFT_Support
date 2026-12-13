@@ -12,6 +12,7 @@ mod history;
 mod settings;
 mod storyline;
 mod armor;
+mod overlay;
 mod search;
 mod trade;
 mod traders;
@@ -219,6 +220,7 @@ pub struct App {
     story: storyline::StoryState,
     armor: armor::ArmorState,
     search: search::SearchState,
+    overlay: overlay::OverlayState,
     /// Коли востаннє просили свіжі дані торговців (щоб після оновлення асортименту взяти новий час).
     traders_asked: f64,
     /// Що бачили востаннє, коли виводили виконані квести з наступних (режим, квестів, виконано, активних).
@@ -279,6 +281,7 @@ impl App {
             story: storyline::StoryState::from_cache(),
             armor: Default::default(),
             search: Default::default(),
+            overlay: Default::default(),
             traders_asked: 0.0,
             implied_sig: Default::default(),
             tray: crate::tray::init(cc),
@@ -356,6 +359,11 @@ impl App {
             app.selected_item = find(&q, app.items.data.iter().map(|i| (i.id.as_str(), i.short_name.as_str())));
         }
         app.shot = arg("--screenshot").map(|p| (p, false));
+        app.overlay_apply_hotkey(&cc.egui_ctx);
+        // Для перевірки: `--overlay ledx` одразу відкриває вікно цін з цим запитом.
+        if let Some(q) = arg("--overlay") {
+            app.overlay_open(&cc.egui_ctx, Some(&q));
+        }
         app.start_hidden = args.iter().any(|a| a == "--tray");
         app.start_price_worker(&cc.egui_ctx);
         if args.iter().any(|a| a == "--raid-available") {
@@ -1100,6 +1108,7 @@ impl App {
                         label: tf!("{} · рівень {}", s.name, lvl.level),
                         count: r.count as i64,
                         fir: r.found_in_raid(),
+                        kappa: false,
                     });
                 }
             }
@@ -1118,6 +1127,7 @@ impl App {
                         label: t.name.clone(),
                         count: o.count.max(1),
                         fir: o.found_in_raid,
+                        kappa: t.kappa_required,
                     });
                 }
             }
@@ -1648,6 +1658,10 @@ impl App {
     }
 }
 impl eframe::App for App {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.overlay_logic(ctx);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.poll(&ctx);
@@ -1705,6 +1719,8 @@ struct ItemUse {
     label: String,
     count: i64,
     fir: bool,
+    /// Квест потрібен для Kappa.
+    kappa: bool,
 }
 
 /// Картка предмета. Повертає `true`, якщо панель треба закрити.

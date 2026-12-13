@@ -2,7 +2,7 @@
 
 use eframe::egui::{self, RichText};
 
-use super::{App, GREEN, RED, theme};
+use super::{App, GOLD, GREEN, RED, overlay, theme};
 use crate::i18n::{self, Lang, tr};
 use crate::{market, store, tray};
 
@@ -27,6 +27,8 @@ impl App {
                     self.settings_language(ui, &ctx);
                     ui.add_space(8.0);
                     self.settings_background(ui);
+                    ui.add_space(8.0);
+                    self.settings_overlay(ui, &ctx);
                     ui.add_space(8.0);
                     self.settings_game(ui, &ctx);
                     ui.add_space(8.0);
@@ -115,6 +117,86 @@ impl App {
                 "Поки програма працює (навіть у треї), ціни записуються кожні 30 хв для історії й сповіщень. Останній запис: {}",
                 when
             )));
+        });
+    }
+
+    fn settings_overlay(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        theme::section(ui, theme::I_PRICES, tr("Вікно цін поверх гри"), |ui| {
+            let mut on = self.progress.overlay_enabled;
+            if ui.checkbox(&mut on, tr("Відкривати гарячою клавішею (працює й коли програма в треї)")).changed() {
+                self.progress.overlay_enabled = on;
+                self.progress.save();
+                self.overlay_apply_hotkey(ctx);
+            }
+            ui.add_enabled_ui(on, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(theme::small(tr("Гаряча клавіша")));
+                    if self.overlay.capturing {
+                        theme::chip(ui, tr("Натисніть комбінацію… (Esc — скасувати)"), GOLD, theme::ACCENT_BG);
+                        let got = ui.input_mut(|i| {
+                            let mut got = None;
+                            i.events.retain(|e| match e {
+                                egui::Event::Key { key, pressed: true, modifiers, .. } if got.is_none() => {
+                                    got = Some((*key, *modifiers));
+                                    false
+                                }
+                                _ => true,
+                            });
+                            got
+                        });
+                        match got {
+                            Some((egui::Key::Escape, _)) => {
+                                self.overlay.capturing = false;
+                                self.overlay_apply_hotkey(ctx);
+                            }
+                            Some((key, m)) => {
+                                if let Some(combo) = overlay::combo_from(key, m) {
+                                    self.progress.overlay_hotkey = combo;
+                                    self.progress.save();
+                                    self.overlay.capturing = false;
+                                    self.overlay_apply_hotkey(ctx);
+                                }
+                            }
+                            None => {}
+                        }
+                    } else {
+                        theme::chip(ui, &self.progress.overlay_hotkey, theme::TEXT, theme::CARD_HI);
+                        if ui.small_button(tr("Змінити")).clicked() {
+                            // Поки чекаємо нову комбінацію, стара не повинна відкривати вікно.
+                            self.overlay.capturing = true;
+                            self.overlay_apply_hotkey(ctx);
+                        }
+                        if self.progress.overlay_hotkey != overlay::DEFAULT_HOTKEY && ui.small_button(tr("Як було")).clicked() {
+                            self.progress.overlay_hotkey = overlay::DEFAULT_HOTKEY.into();
+                            self.progress.save();
+                            self.overlay_apply_hotkey(ctx);
+                        }
+                        if ui.small_button(tr("Відкрити зараз")).clicked() {
+                            self.overlay_open(ctx, None);
+                        }
+                    }
+                });
+                if let Some(e) = &self.overlay.error {
+                    ui.label(RichText::new(e).color(RED));
+                }
+                ui.horizontal(|ui| {
+                    ui.label(theme::small(tr("Непрозорість фону")));
+                    let mut op = self.progress.overlay_opacity;
+                    let r = ui.add(egui::Slider::new(&mut op, 0.5..=1.0).custom_formatter(|v, _| format!("{:.0}%", v * 100.0)));
+                    if r.changed() {
+                        self.progress.overlay_opacity = op;
+                    }
+                    if r.drag_stopped() || r.lost_focus() {
+                        self.progress.save();
+                    }
+                });
+                let mut blur = self.progress.overlay_hide_on_blur;
+                if ui.checkbox(&mut blur, tr("Ховати, коли клацаю в гру чи інше вікно")).changed() {
+                    self.progress.overlay_hide_on_blur = blur;
+                    self.progress.save();
+                }
+            });
+            ui.label(theme::small(tr("Поверх гри вікно видно, лише якщо в налаштуваннях графіки гри обрано режим «Без рамки» (Borderless). У повноекранному режимі Windows не показує інші вікна над грою. Програма не читає пам’ять гри й нічого в неї не впроваджує.")));
         });
     }
 

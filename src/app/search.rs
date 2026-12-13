@@ -39,13 +39,16 @@ pub(super) struct SearchState {
 }
 
 /// Наскільки добре назва збігається з запитом: менше — краще; `None` — не збігається.
-fn score(q: &str, name: &str, alt: Option<&String>) -> Option<u8> {
+pub(super) fn score(q: &str, name: &str, alt: Option<&String>) -> Option<u8> {
     let n = fold(name);
     if n == q {
         Some(0)
     } else if n.starts_with(q) {
         Some(1)
     } else if n.split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(q)) {
+        Some(2)
+    } else if alt.is_some_and(|a| a.split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(q))) {
+        // Слово з назви другою мовою (чи скорочення, напр. «GPU») — не гірше за слово з основної.
         Some(2)
     } else if n.contains(q) {
         Some(3)

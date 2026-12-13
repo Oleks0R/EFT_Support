@@ -96,6 +96,18 @@ pub struct Progress {
     pub show_done_quests: bool,
     /// Куплені на барахолці предмети, які чекають вигідного продажу (для кожного режиму).
     pub trades: BTreeMap<String, Vec<Trade>>,
+    /// Вікно цін поверх гри: гаряча клавіша увімкнена.
+    pub overlay_enabled: bool,
+    /// Комбінація для вікна цін, напр. «Ctrl+Shift+F».
+    pub overlay_hotkey: String,
+    /// Непрозорість фону вікна цін (0.5–1.0).
+    pub overlay_opacity: f32,
+    /// Ховати вікно цін, коли клацнули в інше вікно.
+    pub overlay_hide_on_blur: bool,
+    pub overlay_pos: Option<[f32; 2]>,
+    pub overlay_size: Option<[f32; 2]>,
+    /// Останні запити у вікні цін.
+    pub overlay_recent: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -132,6 +144,13 @@ impl Default for Progress {
             quests_all: false,
             show_done_quests: false,
             trades: BTreeMap::new(),
+            overlay_enabled: true,
+            overlay_hotkey: "Ctrl+Shift+F".into(),
+            overlay_opacity: 0.94,
+            overlay_hide_on_blur: true,
+            overlay_pos: None,
+            overlay_size: None,
+            overlay_recent: Vec::new(),
             faction: String::new(),
             nav_compact: false,
             close_to_tray: true,
