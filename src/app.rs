@@ -10,6 +10,7 @@ mod ammo;
 mod bosses;
 mod history;
 mod settings;
+mod storyline;
 mod trade;
 mod traders;
 mod update;
@@ -37,6 +38,7 @@ enum Tab {
     Ammo,
     Bosses,
     Settings,
+    Story,
     Quests,
     Raid,
     Collect,
@@ -121,6 +123,7 @@ enum Payload {
     Goons(Res<GoonReport>),
     Traders(Res<api::Trader>),
     Bosses(Res<api::Boss>),
+    Story(Result<crate::store::Cached<Vec<crate::story::Chapter>>, String>),
     Tracker(squad::TrackerMsg),
     Log(crate::gamelog::LogUpdate),
     MapMeta(Result<Vec<crate::mapview::MapMeta>, String>),
@@ -210,6 +213,7 @@ pub struct App {
     boss_view: bosses::BossState,
     /// Історія переходів для кнопок «назад/вперед».
     history: history::History,
+    story: storyline::StoryState,
     /// Коли востаннє просили свіжі дані торговців (щоб після оновлення асортименту взяти новий час).
     traders_asked: f64,
     /// Що бачили востаннє, коли виводили виконані квести з наступних (режим, квестів, виконано, активних).
@@ -267,6 +271,7 @@ impl App {
             ammo: Default::default(),
             boss_view: Default::default(),
             history: Default::default(),
+            story: storyline::StoryState::from_cache(),
             traders_asked: 0.0,
             implied_sig: Default::default(),
             tray: crate::tray::init(cc),
@@ -305,6 +310,7 @@ impl App {
                 "ammo" => Tab::Ammo,
                 "bosses" => Tab::Bosses,
                 "settings" => Tab::Settings,
+                "story" => Tab::Story,
                 "raid" => Tab::Raid,
                 "collect" => Tab::Collect,
                 "hideout" => Tab::Hideout,
@@ -552,6 +558,7 @@ impl App {
                 Payload::Goons(r) => self.goons.apply(r),
                 Payload::Traders(r) => self.traders.apply(r),
                 Payload::Bosses(r) => self.bosses.apply(r),
+                Payload::Story(r) => self.story.apply(r),
                 Payload::Log(u) => self.apply_log(u),
                 Payload::MapMeta(r) => self.live.apply_meta(r),
                 Payload::Update(m) => self.update_apply(ctx, m),
@@ -620,6 +627,7 @@ impl App {
                         tr("Прогрес"),
                         &[
                             (Tab::Quests, theme::I_QUESTS, tr("Квести")),
+                            (Tab::Story, theme::I_BOOK, tr("Сюжет")),
                             (Tab::Collect, theme::I_COLLECT, tr("Збір")),
                             (Tab::Hideout, theme::I_HIDEOUT, tr("Схованка")),
                         ],
@@ -1550,6 +1558,7 @@ impl eframe::App for App {
             Tab::Ammo => self.ammo_tab(ui),
             Tab::Bosses => self.bosses_tab(ui),
             Tab::Settings => self.settings_tab(ui),
+            Tab::Story => self.story_tab(ui),
             Tab::Quests => self.quests_tab(ui),
             Tab::Raid => self.raid_tab(ui),
             Tab::Collect => self.collect_tab(ui),

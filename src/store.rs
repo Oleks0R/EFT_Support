@@ -88,6 +88,8 @@ pub struct Progress {
     pub close_to_tray: bool,
     /// Сповіщення Windows, коли куплений предмет час продавати.
     pub notify_toast: bool,
+    /// Виконані цілі сюжетних розділів (за режимом гри).
+    pub story: BTreeMap<String, BTreeSet<String>>,
     /// Показувати всі квести, а не лише доступні зараз.
     pub quests_all: bool,
     /// Показувати виконані квести у списку.
@@ -134,6 +136,7 @@ impl Default for Progress {
             nav_compact: false,
             close_to_tray: true,
             notify_toast: true,
+            story: BTreeMap::new(),
         }
     }
 }
@@ -228,6 +231,15 @@ impl Progress {
         } else {
             set.remove(task_id);
         }
+    }
+
+    pub fn story_done(&self, objective_id: &str) -> bool {
+        self.story.get(&self.game_mode).is_some_and(|s| s.contains(objective_id))
+    }
+
+    pub fn set_story(&mut self, objective_id: &str, on: bool) {
+        let mode = self.game_mode.clone();
+        set_flag(&mut self.story, &mode, objective_id, on);
     }
 
     pub fn level(&self) -> i64 {

@@ -5,6 +5,7 @@ mod i18n;
 mod api;
 mod app;
 mod store;
+mod story;
 mod tracker;
 mod gamelog;
 mod images;

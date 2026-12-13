@@ -15,6 +15,7 @@ pub(super) struct Page {
     station: Option<String>,
     map: Option<String>,
     boss: Option<String>,
+    chapter: Option<String>,
 }
 
 pub(super) struct History {
@@ -73,6 +74,7 @@ impl App {
             station: self.selected_station.clone(),
             map: self.selected_map.clone(),
             boss: self.boss_view.selected.clone(),
+            chapter: self.story.selected.clone(),
         }
     }
 
@@ -85,6 +87,7 @@ impl App {
         self.selected_station = p.station;
         self.selected_map = p.map;
         self.boss_view.selected = p.boss;
+        self.story.selected = p.chapter;
     }
 
     /// Викликати раз на кадр, після малювання: кнопки «назад/вперед» і запис переходів.
@@ -127,6 +130,7 @@ mod tests {
             station: None,
             map: None,
             boss: None,
+            chapter: None,
         }
     }
 
