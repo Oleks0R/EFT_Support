@@ -16,6 +16,7 @@ mod mapview;
 mod market;
 mod tray;
 mod quests;
+mod raidlog;
 mod snapshot;
 mod updater;
 

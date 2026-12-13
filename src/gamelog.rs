@@ -75,7 +75,7 @@ pub fn find_game_dir(custom: &str) -> Option<PathBuf> {
         .find(|p| p.join("Logs").is_dir())
 }
 
-fn normalize_mode(raw: &str) -> String {
+pub(crate) fn normalize_mode(raw: &str) -> String {
     let m = raw.to_lowercase();
     if m.contains("pve") {
         "pve".into()
@@ -96,7 +96,7 @@ fn folder_key(name: &str, re: &Regex) -> (u32, u32, u32, u32, u32, u32) {
         .unwrap_or_default()
 }
 
-fn files_with(dir: &Path, needle: &str) -> Vec<PathBuf> {
+pub(crate) fn files_with(dir: &Path, needle: &str) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = std::fs::read_dir(dir)
         .into_iter()
         .flatten()

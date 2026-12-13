@@ -77,6 +77,7 @@ pub const I_BOSS: &str = "\u{E7EF}";
 pub const I_AMMO: &str = "\u{E945}";
 pub const I_BOOK: &str = "\u{E8F1}";
 pub const I_SHIELD: &str = "\u{EA18}";
+pub const I_CHART: &str = "\u{E9D2}";
 
 pub fn semibold() -> FontFamily {
     FontFamily::Name("semibold".into())

@@ -5,6 +5,7 @@ mod livemap;
 mod quest_tree;
 mod raid;
 mod squad;
+mod stats;
 pub(crate) mod theme;
 mod ammo;
 mod bosses;
@@ -49,6 +50,7 @@ enum Tab {
     Hideout,
     Maps,
     Squad,
+    Stats,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -136,6 +138,8 @@ enum Payload {
     Update(update::UpdateMsg),
     /// Історія цін з диска: (режим, дані).
     History(String, crate::market::History),
+    /// Перечитані логи рейдів (`None` — папку гри не знайдено).
+    Raids(Option<crate::raidlog::RaidLog>),
 }
 
 struct Msg {
@@ -221,6 +225,8 @@ pub struct App {
     armor: armor::ArmorState,
     search: search::SearchState,
     overlay: overlay::OverlayState,
+    raids: crate::raidlog::RaidLog,
+    stats: stats::StatsState,
     /// Коли востаннє просили свіжі дані торговців (щоб після оновлення асортименту взяти новий час).
     traders_asked: f64,
     /// Що бачили востаннє, коли виводили виконані квести з наступних (режим, квестів, виконано, активних).
@@ -282,6 +288,8 @@ impl App {
             armor: Default::default(),
             search: Default::default(),
             overlay: Default::default(),
+            raids: crate::raidlog::RaidLog::load(),
+            stats: Default::default(),
             traders_asked: 0.0,
             implied_sig: Default::default(),
             tray: crate::tray::init(cc),
@@ -327,10 +335,12 @@ impl App {
                 "hideout" => Tab::Hideout,
                 "maps" => Tab::Maps,
                 "squad" => Tab::Squad,
+                "stats" => Tab::Stats,
                 _ => Tab::Prices,
             };
         }
         app.selected_map = arg("--map");
+        app.stats.day = arg("--stats-day");
         app.live.view.open_popup = arg("--quest-popup");
         // Для перевірки: мова інтерфейсу на цей запуск і текст у пошуку цін.
         if let Some(l) = arg("--ui-lang") {
@@ -586,6 +596,7 @@ impl App {
                 Payload::Bosses(r) => self.bosses.apply(r),
                 Payload::Story(r) => self.story.apply(r),
                 Payload::Log(u) => self.apply_log(u),
+                Payload::Raids(r) => self.stats_apply(r),
                 Payload::MapMeta(r) => self.live.apply_meta(r),
                 Payload::Update(m) => self.update_apply(ctx, m),
                 Payload::Names(kind, lang, r) => {
@@ -647,6 +658,7 @@ impl App {
                         tr("Рейд"),
                         &[
                             (Tab::Raid, theme::I_RAID, tr("План рейду")),
+                            (Tab::Stats, theme::I_CHART, tr("Статистика")),
                             (Tab::Maps, theme::I_MAPS, tr("Мапи")),
                             (Tab::Bosses, theme::I_BOSS, tr("Боси")),
                             (Tab::Squad, theme::I_SQUAD, tr("Загін")),
@@ -1670,6 +1682,7 @@ impl eframe::App for App {
         self.take_screenshot(&ctx);
         self.handle_close(&ctx);
         self.sync_implied_progress();
+        self.stats_tick(&ctx);
         self.navigation(&ctx);
         self.top_bar(ui);
         self.global_search(ui);
@@ -1689,6 +1702,7 @@ impl eframe::App for App {
             Tab::Hideout => self.hideout_tab(ui),
             Tab::Maps => self.maps_tab(ui),
             Tab::Squad => self.squad_tab(ui),
+            Tab::Stats => self.stats_tab(ui),
         }
     }
 }
