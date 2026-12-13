@@ -80,8 +80,28 @@ pub fn implied_done(tasks: &[Task], p: &Progress) -> Vec<String> {
 }
 
 /// Найменший можливий рівень гравця: найвища вимога до рівня серед зданих квестів.
+/// Взяті не враховуються: «прийнятим» квест буває й до потрібного рівня (напр., «Путь охотника»).
 pub fn level_floor(tasks: &[Task], p: &Progress) -> i64 {
     tasks.iter().filter(|t| p.is_done(&t.id)).map(|t| t.min_player_level).max().unwrap_or(0)
+}
+
+/// Фракція з квестів: гравець бере й здає лише квести своєї фракції (BEAR чи USEC).
+/// Якщо трапились обидві (напр., позначено вручну помилково) — береться та, якої більше.
+pub fn implied_faction(tasks: &[Task], p: &Progress) -> Option<&'static str> {
+    let (mut bear, mut usec) = (0, 0);
+    for t in tasks.iter().filter(|t| p.is_done(&t.id) || p.is_active(&t.id)) {
+        match t.faction_name.to_uppercase().as_str() {
+            "BEAR" => bear += 1,
+            "USEC" => usec += 1,
+            _ => {}
+        }
+    }
+    match (bear, usec) {
+        (0, 0) => None,
+        (b, u) if b > u => Some("BEAR"),
+        (b, u) if u > b => Some("USEC"),
+        _ => None,
+    }
 }
 
 /// Розкладка дерева: колонка — глибина в ланцюжку, рядок — місце в колонці.
@@ -223,6 +243,10 @@ mod tests {
         assert!(for_faction(&bear, &p), "фракція невідома — показуємо");
         p.faction = "USEC".into();
         assert!(!for_faction(&bear, &p));
+        assert_eq!(implied_faction(&[a.clone(), bear.clone()], &p), None, "нічого не взято");
+        let mode = p.game_mode.clone();
+        p.set_active_in(&mode, &bear.id, true);
+        assert_eq!(implied_faction(&[a.clone(), bear.clone()], &p), Some("BEAR"));
         assert!(for_faction(&a, &p));
     }
 

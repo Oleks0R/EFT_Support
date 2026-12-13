@@ -517,9 +517,16 @@ impl App {
             self.progress.set_active_in(&mode, id, false);
         }
         let floor = quests::level_floor(&self.tasks.data, &self.progress);
-        let raised = floor > self.progress.level();
+        let mut raised = floor > self.progress.level();
         if raised {
             self.progress.set_level(floor);
+        }
+        // Фракція — з квестів, які гравець узяв чи здав (з логів гри, TarkovTracker чи вручну).
+        if let Some(f) = quests::implied_faction(&self.tasks.data, &self.progress)
+            && self.progress.faction != f
+        {
+            self.progress.faction = f.to_string();
+            raised = true;
         }
         if !implied.is_empty() || raised {
             self.progress.save();
@@ -625,6 +632,7 @@ impl App {
                     }
                 });
                 ui.add_space(10.0);
+                self.profile_badge(ui, compact);
 
                 let groups: [(&str, &[(Tab, &str, &str)]); 4] = [
                     (
@@ -663,7 +671,7 @@ impl App {
                     .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 for (head, tabs) in groups {
-                    ui.add_space(10.0);
+                    ui.add_space(6.0);
                     if compact {
                         ui.separator();
                     } else {
@@ -774,6 +782,60 @@ impl App {
             self.data_settings_changed(&ctx);
         } else if do_refresh {
             self.refresh(&ctx);
+        }
+    }
+
+    /// Фракція й рівень гравця під логотипом. Беруться самі: з TarkovTracker і з квестів
+    /// (взяті квести показують мінімальний рівень, квести BEAR/USEC — фракцію).
+    fn profile_badge(&mut self, ui: &mut egui::Ui, compact: bool) {
+        let level = self.progress.level();
+        let faction = self.progress.faction.clone();
+        let (fc, fbg) = match faction.as_str() {
+            "USEC" => (theme::BLUE, theme::BLUE_BG),
+            "BEAR" => (theme::RED, theme::RED_BG),
+            _ => (theme::MUTED, theme::CARD),
+        };
+        let hint = tr("Визначається автоматично: з TarkovTracker (якщо підключено) і з квестів, які гра записує в логи — зданий квест показує, що рівень уже не нижчий за його вимогу, а квести лише для BEAR чи USEC — вашу фракцію. Клік — уточнити у вкладці «Квести».");
+        let frame = egui::Frame::new()
+            .fill(theme::CARD)
+            .stroke(egui::Stroke::new(1.0, theme::BORDER))
+            .corner_radius(theme::R)
+            .inner_margin(egui::Margin::symmetric(if compact { 4 } else { 8 }, 6));
+        let resp = frame
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                if compact {
+                    ui.vertical_centered(|ui| {
+                        let f = if faction.is_empty() { "?" } else { &faction[..1] };
+                        ui.label(RichText::new(f).color(fc).family(theme::heading()).size(13.0));
+                        ui.label(RichText::new(if level > 0 { level.to_string() } else { "—".into() }).color(theme::TEXT).size(13.0));
+                    });
+                    return;
+                }
+                ui.horizontal(|ui| {
+                    let label = if faction.is_empty() { tr("фракція ?").to_string() } else { faction.clone() };
+                    egui::Frame::new()
+                        .fill(fbg)
+                        .corner_radius(theme::R)
+                        .inner_margin(egui::Margin::symmetric(6, 2))
+                        .show(ui, |ui| ui.label(RichText::new(label).color(fc).family(theme::heading()).size(12.0)));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if level > 0 {
+                            ui.label(RichText::new(level.to_string()).color(GOLD).family(theme::heading()).size(17.0));
+                            ui.label(RichText::new(tr("рівень").to_uppercase()).color(theme::MUTED).size(10.5));
+                        } else {
+                            ui.label(RichText::new(tr("рівень ?")).color(theme::MUTED).size(12.0));
+                        }
+                    });
+                });
+            })
+            .response;
+        let resp = ui.interact(resp.rect, egui::Id::new("profile_badge"), egui::Sense::click()).on_hover_text(hint);
+        if resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        if resp.clicked() {
+            self.tab = Tab::Quests;
         }
     }
 
