@@ -206,10 +206,14 @@ impl App {
             .data
             .iter()
             .filter(|t| quests::for_faction(t, &self.progress))
-            .filter(|t| match quests::state(t, &self.progress, level) {
-                State::Active => true,
-                State::Available => !mine_only,
-                _ => false,
+            .filter(|t| {
+                // Квест, відкритий кнопкою «Показати на мапі», видно в будь-якому стані.
+                self.live.view.highlight_task.as_deref() == Some(t.id.as_str())
+                    || match quests::state(t, &self.progress, level) {
+                        State::Active => true,
+                        State::Available => !mine_only,
+                        _ => false,
+                    }
             })
             .filter_map(|t| {
                 let n: usize = t.objectives.iter().map(|o| o.points_on(&map.id).len()).sum();

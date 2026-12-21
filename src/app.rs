@@ -1374,6 +1374,7 @@ impl App {
                             &self.tasks.data,
                             quests::state(task, &self.progress, self.progress.level()),
                             &squad,
+                            &|id| self.progress.has_key(id),
                         );
                     }
                     None => theme::empty(
@@ -1403,6 +1404,11 @@ impl App {
                 self.progress.set_done(&id, done);
                 self.progress.save();
                 self.tracker_write(ui.ctx(), &id, done);
+            }
+            Some(QuestAction::ShowOnMap(id, map)) => {
+                self.live.view.highlight_task = Some(id.clone());
+                self.live.view.open_popup = Some(id);
+                self.open_live_map(&map);
             }
             None => {}
         }
@@ -1716,6 +1722,84 @@ enum QuestAction {
     /// Вибрати й показати в дереві.
     ShowTree(String),
     SetDone(String, bool),
+    /// Відкрити мапу з точками квесту: (квест, мапа).
+    ShowOnMap(String, String),
+}
+
+/// Що треба для квесту: предмети, ключі й мапи, зібрані з усіх цілей.
+#[derive(Default)]
+struct QuestNeeds {
+    /// (предмет, скільки, FIR, що зробити, інші варіанти)
+    items: Vec<(api::ItemRef, i64, bool, &'static str, usize)>,
+    /// Взаємозамінні ключі для однієї цілі.
+    keys: Vec<Vec<api::ItemRef>>,
+    /// (id, назва, точок на мапі)
+    maps: Vec<(String, String, usize)>,
+}
+
+fn quest_needs(task: &Task) -> QuestNeeds {
+    let mut n = QuestNeeds::default();
+    let add = |n: &mut QuestNeeds, i: &api::ItemRef, count: i64, fir: bool, what: &'static str, alts: usize| {
+        if let Some(e) = n.items.iter_mut().find(|e| e.0.id == i.id && e.3 == what) {
+            e.1 += count.max(1);
+            e.2 |= fir;
+        } else {
+            n.items.push((i.clone(), count.max(1), fir, what, alts));
+        }
+    };
+    for o in task.objectives.iter().filter(|o| !o.optional) {
+        match o.r#type.as_str() {
+            "giveItem" => {
+                if let Some(i) = o.items().next() {
+                    add(&mut n, i, o.count, o.found_in_raid, "здати", o.items().count() - 1);
+                }
+            }
+            "plantItem" => {
+                if let Some(i) = o.items().next() {
+                    add(&mut n, i, o.count, false, "закласти", o.items().count() - 1);
+                }
+            }
+            "mark" => {
+                if let Some(i) = &o.marker_item {
+                    add(&mut n, i, 1, false, "позначити", 0);
+                }
+            }
+            "useItem" => {
+                if let Some(i) = o.use_any.iter().flatten().next() {
+                    add(&mut n, i, o.count, false, "використати", o.use_any.iter().flatten().count() - 1);
+                }
+            }
+            "findQuestItem" => {
+                if let Some(i) = &o.quest_item {
+                    add(&mut n, i, o.count, false, "знайти", 0);
+                }
+            }
+            _ => {}
+        }
+        for opt in o.key_options() {
+            let mut ids: Vec<&str> = opt.iter().map(|k| k.id.as_str()).collect();
+            ids.sort();
+            let seen = n.keys.iter().any(|k| {
+                let mut o: Vec<&str> = k.iter().map(|k| k.id.as_str()).collect();
+                o.sort();
+                o == ids
+            });
+            if !seen {
+                n.keys.push(opt.into_iter().cloned().collect());
+            }
+        }
+    }
+    let mut maps: Vec<&api::Named> = task.map.iter().collect();
+    for o in &task.objectives {
+        maps.extend(o.maps.iter());
+    }
+    for m in maps {
+        if !n.maps.iter().any(|(id, _, _)| *id == m.id) {
+            let pts = task.objectives.iter().map(|o| o.points_on(&m.id).len()).sum();
+            n.maps.push((m.id.clone(), m.name.clone(), pts));
+        }
+    }
+    n
 }
 
 /// Піктограма, колір і підказка для стану квесту.
@@ -1854,6 +1938,7 @@ fn task_details(
     all: &[Task],
     state: State,
     squad: &[(String, crate::tracker::TaskStatus)],
+    has_key: &dyn Fn(&str) -> bool,
 ) -> Option<QuestAction> {
     let done = state == State::Done;
     let mut action = None;
@@ -1926,6 +2011,62 @@ fn task_details(
                         ui.add_space(8.0);
                     }
                 });
+            }
+        });
+
+        let needs = quest_needs(task);
+        ui.add_space(8.0);
+        theme::section(ui, theme::I_COLLECT, tr("Що потрібно"), |ui| {
+            if needs.items.is_empty() && needs.keys.is_empty() && needs.maps.is_empty() {
+                ui.label(theme::muted(tr("Нічого особливого: дивіться цілі нижче.")));
+            }
+            if !needs.maps.is_empty() {
+                ui.label(theme::small(tr("Де")));
+                for (id, name, pts) in &needs.maps {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(theme::with_icon(theme::I_MAPS, name)).family(theme::semibold()));
+                        ui.label(theme::small(if *pts > 0 { tf!("точок: {}", pts) } else { tr("без точок на мапі").into() }));
+                        if ui.button(tr("Показати на мапі")).clicked() {
+                            action = Some(QuestAction::ShowOnMap(task.id.clone(), id.clone()));
+                        }
+                    });
+                }
+                ui.add_space(4.0);
+            }
+            if !needs.items.is_empty() {
+                ui.label(theme::small(tr("Предмети")));
+                for (item, count, fir, what, alts) in &needs.items {
+                    ui.horizontal(|ui| {
+                        collect::icon(images, ui, item.icon_link.as_deref(), 28.0);
+                        ui.add(egui::Label::new(&item.name).wrap());
+                        ui.label(RichText::new(format!("×{}", fmt_count(*count as f64))).color(GOLD));
+                        if *fir {
+                            theme::chip(ui, "FIR", GOLD, theme::ACCENT_BG);
+                        }
+                        ui.label(theme::small(tr(what)));
+                        if *alts > 0 {
+                            ui.label(theme::small(tf!("або ще {} варіантів", alts)));
+                        }
+                    });
+                }
+                ui.add_space(4.0);
+            }
+            if !needs.keys.is_empty() {
+                ui.label(theme::small(tr("Ключі")));
+                for opt in &needs.keys {
+                    ui.horizontal_wrapped(|ui| {
+                        for (i, k) in opt.iter().enumerate() {
+                            if i > 0 {
+                                ui.label(theme::small(tr("або")));
+                            }
+                            collect::icon(images, ui, k.icon_link.as_deref(), 28.0);
+                            ui.label(&k.name);
+                            if has_key(&k.id) {
+                                theme::chip(ui, theme::with_icon(theme::I_DONE, tr("є")), GREEN, theme::GREEN_BG);
+                            }
+                        }
+                    });
+                }
             }
         });
 
