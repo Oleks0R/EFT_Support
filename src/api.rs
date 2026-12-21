@@ -812,6 +812,58 @@ impl MapObject {
     }
 }
 
+// ---------------------------------------------------------------- крафт і бартер
+
+impl CountedItem {
+    /// Інструмент: потрібен для крафту, але не витрачається.
+    pub fn is_tool(&self) -> bool {
+        self.attributes.iter().flatten().any(|a| {
+            (a.r#type == "tool" || a.name == "tool") && a.value.as_deref().is_none_or(|v| v != "false")
+        })
+    }
+}
+
+/// Крафт у схованці.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Craft {
+    #[serde(default, deserialize_with = "nn")]
+    pub id: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub station: Named,
+    #[serde(default, deserialize_with = "nn")]
+    pub level: i64,
+    /// Тривалість у секундах.
+    #[serde(default, deserialize_with = "nn")]
+    pub duration: i64,
+    #[serde(default, deserialize_with = "nn")]
+    pub required_items: Vec<CountedItem>,
+    #[serde(default, deserialize_with = "nn")]
+    pub reward_items: Vec<CountedItem>,
+    #[serde(default)]
+    pub task_unlock: Option<Named>,
+}
+
+/// Бартер у торговця.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Barter {
+    #[serde(default, deserialize_with = "nn")]
+    pub id: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub trader: Named,
+    #[serde(default, deserialize_with = "nn")]
+    pub level: i64,
+    #[serde(default, deserialize_with = "nn")]
+    pub required_items: Vec<CountedItem>,
+    #[serde(default, deserialize_with = "nn")]
+    pub reward_items: Vec<CountedItem>,
+    #[serde(default)]
+    pub task_unlock: Option<Named>,
+    #[serde(default, deserialize_with = "nn")]
+    pub buy_limit: i64,
+}
+
 // ---------------------------------------------------------------- запити
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -823,6 +875,8 @@ pub enum Kind {
     Goons,
     Traders,
     Bosses,
+    Crafts,
+    Barters,
 }
 
 const IREF: &str = "{ id name shortName iconLink }";
@@ -838,6 +892,8 @@ impl Kind {
             Kind::Goons => "goonReports",
             Kind::Traders => "traders",
             Kind::Bosses => "bosses",
+            Kind::Crafts => "crafts",
+            Kind::Barters => "barters",
         }
     }
 
@@ -935,6 +991,16 @@ impl Kind {
             Kind::Goons => vec!["{ map { id name } timestamp }".into()],
             Kind::Traders => vec!["{ id name normalizedName resetTime imageLink }".into()],
             Kind::Bosses => vec!["{ id name normalizedName imagePortraitLink health { id max } items { id } }".into()],
+            Kind::Crafts => vec![format!(
+                "{{ id station {{ id name }} level duration taskUnlock {{ id name }} \
+                 requiredItems {{ count item {IREF} attributes {{ type name value }} }} \
+                 rewardItems {{ count item {IREF} }} }}"
+            )],
+            Kind::Barters => vec![format!(
+                "{{ id trader {{ id name }} level buyLimit taskUnlock {{ id name }} \
+                 requiredItems {{ count item {IREF} }} \
+                 rewardItems {{ count item {IREF} }} }}"
+            )],
         }
     }
 }

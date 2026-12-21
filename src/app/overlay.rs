@@ -401,7 +401,7 @@ impl App {
 /// Позначки «потрібно»: схованка, квести (скільки штук) і Kappa.
 fn overlay_need_chips(ui: &mut egui::Ui, uses: &[super::ItemUse]) {
     let hideout: i64 = uses.iter().filter(|u| u.hideout).map(|u| u.count).sum();
-    let quest: i64 = uses.iter().filter(|u| !u.hideout).map(|u| u.count).sum();
+    let quest: i64 = uses.iter().filter(|u| !u.hideout && !u.key).map(|u| u.count).sum();
     let kappa = uses.iter().any(|u| u.kappa);
     let fir = uses.iter().any(|u| u.fir);
     if hideout == 0 && quest == 0 {

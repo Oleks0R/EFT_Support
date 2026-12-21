@@ -649,6 +649,82 @@ fn bosses(mode: &str, lang: &str) -> Result<Value, String> {
     Ok(Value::Array(out))
 }
 
+/// Предмет із кількістю; `attributes` — у формі GraphQL ({type, name, value}).
+fn counted(c: &Ctx, r: &Value) -> Value {
+    let attrs: Vec<Value> = r["attributes"]
+        .as_object()
+        .map(|m| {
+            m.iter()
+                .map(|(k, v)| {
+                    let v = match v {
+                        Value::String(s) => s.clone(),
+                        other => other.to_string(),
+                    };
+                    json!({ "type": k, "name": k, "value": v })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    json!({ "count": r["count"], "item": c.item_ref(&r["item"], None, None), "attributes": attrs })
+}
+
+/// Квест, що відкриває крафт чи бартер: id і назва.
+fn task_ref(tasks: &Value, t: &Tr, id: &Value) -> Value {
+    match id.as_str() {
+        Some(id) => json!({ "id": id, "name": t.tv(&tasks["data"]["tasks"][id]["name"]) }),
+        None => Value::Null,
+    }
+}
+
+/// Крафти схованки.
+fn crafts(mode: &str, lang: &str) -> Result<Value, String> {
+    let c = Ctx::load(mode, lang)?;
+    let raw = file(mode, "crafts")?;
+    let hideout = file(mode, "hideout")?;
+    let htr = tr(mode, "hideout", lang)?;
+    let tasks = file(mode, "tasks")?;
+    let ttr = tr(mode, "tasks", lang)?;
+    let out: Vec<Value> = arr(&raw["data"])
+        .iter()
+        .map(|k| {
+            let sid = k["station"].as_str().unwrap_or_default();
+            json!({
+                "id": k["id"],
+                "station": { "id": sid, "name": htr.tv(&hideout["data"][sid]["name"]) },
+                "level": k["level"],
+                "duration": k["duration"],
+                "taskUnlock": task_ref(&tasks, &ttr, &k["taskUnlock"]),
+                "requiredItems": arr(&k["requiredItems"]).iter().map(|r| counted(&c, r)).collect::<Vec<_>>(),
+                "rewardItems": [counted(&c, &k["productItem"])],
+            })
+        })
+        .collect();
+    Ok(Value::Array(out))
+}
+
+/// Бартери торговців.
+fn barters(mode: &str, lang: &str) -> Result<Value, String> {
+    let c = Ctx::load(mode, lang)?;
+    let raw = file(mode, "barters")?;
+    let tasks = file(mode, "tasks")?;
+    let ttr = tr(mode, "tasks", lang)?;
+    let out: Vec<Value> = arr(&raw["data"])
+        .iter()
+        .map(|b| {
+            json!({
+                "id": b["id"],
+                "trader": c.trader(b["trader"].as_str().unwrap_or_default()),
+                "level": b["minTraderLevel"],
+                "buyLimit": b["buyLimit"],
+                "taskUnlock": task_ref(&tasks, &ttr, &b["taskUnlock"]),
+                "requiredItems": arr(&b["requiredItems"]).iter().map(|r| counted(&c, r)).collect::<Vec<_>>(),
+                "rewardItems": [counted(&c, &b["offeredItem"])],
+            })
+        })
+        .collect();
+    Ok(Value::Array(out))
+}
+
 /// Лише назви предметів або квестів мовою `lang` (для пошуку двома мовами).
 pub fn names(kind: Kind, lang: &str) -> Result<Vec<crate::api::NameRow>, String> {
     use crate::api::NameRow;
@@ -692,5 +768,7 @@ pub fn fetch(kind: Kind, lang: &str, mode: &str) -> Result<Value, String> {
         Kind::Goons => goons(mode, lang),
         Kind::Traders => traders(mode, lang),
         Kind::Bosses => bosses(mode, lang),
+        Kind::Crafts => crafts(mode, lang),
+        Kind::Barters => barters(mode, lang),
     }
 }

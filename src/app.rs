@@ -1,6 +1,7 @@
 //! Інтерфейс помічника: вкладки «Ціни», «Квести», «Схованка», «Мапи», «Загін».
 
 mod collect;
+mod crafts;
 mod livemap;
 mod quest_tree;
 mod raid;
@@ -51,6 +52,7 @@ enum Tab {
     Maps,
     Squad,
     Stats,
+    Crafts,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -129,6 +131,8 @@ enum Payload {
     Goons(Res<GoonReport>),
     Traders(Res<api::Trader>),
     Bosses(Res<api::Boss>),
+    Crafts(Res<api::Craft>),
+    Barters(Res<api::Barter>),
     Story(Result<crate::store::Cached<Vec<crate::story::Chapter>>, String>),
     Tracker(squad::TrackerMsg),
     Log(crate::gamelog::LogUpdate),
@@ -217,6 +221,9 @@ pub struct App {
     goons: Dataset<GoonReport>,
     traders: Dataset<api::Trader>,
     bosses: Dataset<api::Boss>,
+    crafts: Dataset<api::Craft>,
+    barters: Dataset<api::Barter>,
+    craft_view: crafts::CraftState,
     ammo: ammo::AmmoState,
     boss_view: bosses::BossState,
     /// Історія переходів для кнопок «назад/вперед».
@@ -281,6 +288,9 @@ impl App {
             goons: Dataset::from_cache(Kind::Goons, &tag),
             traders: Dataset::from_cache(Kind::Traders, &tag),
             bosses: Dataset::from_cache(Kind::Bosses, &tag),
+            crafts: Dataset::from_cache(Kind::Crafts, &tag),
+            barters: Dataset::from_cache(Kind::Barters, &tag),
+            craft_view: Default::default(),
             ammo: Default::default(),
             boss_view: Default::default(),
             history: Default::default(),
@@ -336,6 +346,7 @@ impl App {
                 "maps" => Tab::Maps,
                 "squad" => Tab::Squad,
                 "stats" => Tab::Stats,
+                "crafts" => Tab::Crafts,
                 _ => Tab::Prices,
             };
         }
@@ -459,6 +470,8 @@ impl App {
         self.goons = Dataset::from_cache(Kind::Goons, &tag);
         self.traders = Dataset::from_cache(Kind::Traders, &tag);
         self.bosses = Dataset::from_cache(Kind::Bosses, &tag);
+        self.crafts = Dataset::from_cache(Kind::Crafts, &tag);
+        self.barters = Dataset::from_cache(Kind::Barters, &tag);
     }
 
     fn refresh(&mut self, ctx: &egui::Context) {
@@ -477,6 +490,10 @@ impl App {
         self.bosses.loading = true;
         spawn_fetch(&self.tx, ctx, Kind::Traders, &lang, &mode, Payload::Traders);
         spawn_fetch(&self.tx, ctx, Kind::Bosses, &lang, &mode, Payload::Bosses);
+        self.crafts.loading = true;
+        self.barters.loading = true;
+        spawn_fetch(&self.tx, ctx, Kind::Crafts, &lang, &mode, Payload::Crafts);
+        spawn_fetch(&self.tx, ctx, Kind::Barters, &lang, &mode, Payload::Barters);
     }
 
     /// Час оновлення асортименту вже минув — раз на 2 хвилини просимо новий.
@@ -594,6 +611,8 @@ impl App {
                 Payload::Goons(r) => self.goons.apply(r),
                 Payload::Traders(r) => self.traders.apply(r),
                 Payload::Bosses(r) => self.bosses.apply(r),
+                Payload::Crafts(r) => self.crafts.apply(r),
+                Payload::Barters(r) => self.barters.apply(r),
                 Payload::Story(r) => self.story.apply(r),
                 Payload::Log(u) => self.apply_log(u),
                 Payload::Raids(r) => self.stats_apply(r),
@@ -678,6 +697,7 @@ impl App {
                         &[
                             (Tab::Prices, theme::I_PRICES, tr("Ціни")),
                             (Tab::Trade, theme::I_TRADE, tr("Торгівля")),
+                            (Tab::Crafts, theme::I_CRAFT, tr("Крафт і бартер")),
                         ],
                     ),
                     (tr("Арсенал"), &[(Tab::Ammo, theme::I_AMMO, tr("Набої")), (Tab::Armor, theme::I_SHIELD, tr("Броня"))]),
@@ -981,17 +1001,34 @@ impl App {
             match self.items.data.iter().find(|i| i.id == id).cloned() {
                 Some(item) => {
                     let uses = self.item_uses(&item.id);
-                    let mut close = false;
+                    let locks = self.key_locks(&item.id);
+                    let has_key = self.progress.has_key(&item.id);
+                    let mut act = None;
                     egui::Panel::right("item_details")
                         .resizable(true)
                         .default_size(390.0)
                         .min_size(320.0)
                         .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(12)))
                         .show(ui, |ui| {
-                            close = item_details(ui, &mut self.images, &item, &uses);
+                            act = item_details(ui, &mut self.images, &item, &uses, &locks, has_key);
                         });
-                    if close {
-                        self.selected_item = None;
+                    match act {
+                        Some(ItemAction::Close) => self.selected_item = None,
+                        Some(ItemAction::Quest(id)) => {
+                            self.selected_task = Some(id);
+                            self.quest_view = QuestView::Details;
+                            self.tab = Tab::Quests;
+                        }
+                        Some(ItemAction::Map(map)) => {
+                            self.live.view.search = item.name.clone();
+                            self.live.view.shown.insert(crate::mapview::LayerKind::Lock);
+                            self.open_live_map(&map);
+                        }
+                        Some(ItemAction::OwnKey(on)) => {
+                            self.progress.set_key(&item.id, on);
+                            self.progress.save();
+                        }
+                        None => {}
                     }
                 }
                 None => self.selected_item = None,
@@ -1116,6 +1153,8 @@ impl App {
             for lvl in s.levels.iter().filter(|l| l.level > cur) {
                 for r in lvl.item_requirements.iter().filter(|r| r.item.id == id) {
                     out.push(ItemUse {
+                        task_id: None,
+                        key: false,
                         hideout: true,
                         label: tf!("{} · рівень {}", s.name, lvl.level),
                         count: r.count as i64,
@@ -1135,6 +1174,8 @@ impl App {
                 };
                 if hit {
                     out.push(ItemUse {
+                        task_id: Some(t.id.clone()),
+                        key: false,
                         hideout: false,
                         label: t.name.clone(),
                         count: o.count.max(1),
@@ -1143,8 +1184,33 @@ impl App {
                     });
                 }
             }
+            // Ключ для цілі: один рядок на квест.
+            let key_for = t.objectives.iter().any(|o| o.key_options().any(|opt| opt.iter().any(|k| k.id == id)));
+            if key_for && quests::for_faction(t, &self.progress) {
+                out.push(ItemUse {
+                    task_id: Some(t.id.clone()),
+                    key: true,
+                    hideout: false,
+                    label: t.name.clone(),
+                    count: 1,
+                    fir: false,
+                    kappa: t.kappa_required,
+                });
+            }
         }
         out
+    }
+
+    /// Що відкриває ключ: (id мапи, назва мапи, скільки замків).
+    fn key_locks(&self, id: &str) -> Vec<(String, String, usize)> {
+        self.maps
+            .data
+            .iter()
+            .filter_map(|m| {
+                let n = m.locks.iter().filter(|l| l.key.as_ref().is_some_and(|k| k.id == id)).count();
+                (n > 0).then(|| (m.id.clone(), m.name.clone(), n))
+            })
+            .collect()
     }
 
     // ------------------------------------------------------------ КВЕСТИ
@@ -1697,6 +1763,7 @@ impl eframe::App for App {
         match self.tab {
             Tab::Prices => self.prices_tab(ui),
             Tab::Trade => self.trade_tab(ui),
+            Tab::Crafts => self.crafts_tab(ui),
             Tab::Ammo => self.ammo_tab(ui),
             Tab::Bosses => self.bosses_tab(ui),
             Tab::Settings => self.settings_tab(ui),
@@ -1813,6 +1880,10 @@ fn state_look(st: State) -> (&'static str, Color32, &'static str) {
 }
 
 struct ItemUse {
+    /// Квест, якщо це квест.
+    task_id: Option<String>,
+    /// Ключ для цілі квесту (не здається).
+    key: bool,
     hideout: bool,
     label: String,
     count: i64,
@@ -1821,9 +1892,26 @@ struct ItemUse {
     kappa: bool,
 }
 
-/// Картка предмета. Повертає `true`, якщо панель треба закрити.
-fn item_details(ui: &mut egui::Ui, images: &mut crate::images::ImageCache, item: &Item, uses: &[ItemUse]) -> bool {
-    let mut close = false;
+/// Що зробити після кліку в картці предмета.
+enum ItemAction {
+    Close,
+    Quest(String),
+    /// Показати замки цього ключа на мапі.
+    Map(String),
+    /// Позначити, що ключ є (чи немає).
+    OwnKey(bool),
+}
+
+/// Картка предмета.
+fn item_details(
+    ui: &mut egui::Ui,
+    images: &mut crate::images::ImageCache,
+    item: &Item,
+    uses: &[ItemUse],
+    locks: &[(String, String, usize)],
+    has_key: bool,
+) -> Option<ItemAction> {
+    let mut action = None;
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         theme::card(ui, |ui| {
             ui.horizontal(|ui| {
@@ -1835,7 +1923,7 @@ fn item_details(ui: &mut egui::Ui, images: &mut crate::images::ImageCache, item:
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
                     if theme::icon_button(ui, theme::I_CLOSE, tr("Закрити")).clicked() {
-                        close = true;
+                        action = Some(ItemAction::Close);
                     }
                 });
             });
@@ -1863,9 +1951,52 @@ fn item_details(ui: &mut egui::Ui, images: &mut crate::images::ImageCache, item:
         });
 
         ui.add_space(8.0);
-        if !uses.is_empty() {
+        let is_key = item.types.iter().any(|t| t == "keys") || !locks.is_empty() || uses.iter().any(|u| u.key);
+        if is_key {
+            theme::section(ui, theme::I_KEY, tr("Ключ"), |ui| {
+                let mut own = has_key;
+                if ui.checkbox(&mut own, tr("У мене є цей ключ")).changed() {
+                    action = Some(ItemAction::OwnKey(own));
+                }
+                ui.add_space(4.0);
+                ui.label(theme::small(tr("Що відкриває")));
+                if locks.is_empty() {
+                    ui.label(theme::muted(tr("Замків на мапах tarkov.dev не знає.")));
+                }
+                for (id, name, n) in locks {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(theme::with_icon(theme::I_MAPS, name)).family(theme::semibold()));
+                        ui.label(theme::small(tf!("замків: {}", n)));
+                        if ui.button(tr("Показати на мапі")).clicked() {
+                            action = Some(ItemAction::Map(id.clone()));
+                        }
+                    });
+                }
+                let quests: Vec<&ItemUse> = uses.iter().filter(|u| u.key).collect();
+                ui.add_space(4.0);
+                ui.label(theme::small(tr("Потрібен для квестів")));
+                if quests.is_empty() {
+                    ui.label(theme::muted(tr("для невиконаних квестів не потрібен")));
+                }
+                for u in quests {
+                    ui.horizontal(|ui| {
+                        ui.label(theme::muted(theme::I_QUESTS));
+                        if ui.link(&u.label).clicked()
+                            && let Some(id) = &u.task_id
+                        {
+                            action = Some(ItemAction::Quest(id.clone()));
+                        }
+                        if u.kappa {
+                            ui.label(RichText::new(theme::I_STAR).color(GOLD).size(12.0)).on_hover_text(tr("Потрібен для Kappa"));
+                        }
+                    });
+                }
+            });
+            ui.add_space(8.0);
+        }
+        if uses.iter().any(|u| !u.key) {
             theme::section(ui, theme::I_COLLECT, tr("Потрібно для"), |ui| {
-                for u in uses {
+                for u in uses.iter().filter(|u| !u.key) {
                     ui.horizontal(|ui| {
                         ui.label(theme::muted(if u.hideout { theme::I_HIDEOUT } else { theme::I_QUESTS }));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1875,7 +2006,16 @@ fn item_details(ui: &mut egui::Ui, images: &mut crate::images::ImageCache, item:
                                     .on_hover_text(tr("Потрібно «знайдене в рейді»"));
                             }
                             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                                ui.add(egui::Label::new(&u.label).truncate());
+                                match &u.task_id {
+                                    Some(id) => {
+                                        if ui.add(egui::Link::new(&u.label)).on_hover_text(tr("Відкрити квест")).clicked() {
+                                            action = Some(ItemAction::Quest(id.clone()));
+                                        }
+                                    }
+                                    None => {
+                                        ui.add(egui::Label::new(&u.label).truncate());
+                                    }
+                                }
                             });
                         });
                     });
@@ -1916,7 +2056,7 @@ fn item_details(ui: &mut egui::Ui, images: &mut crate::images::ImageCache, item:
             }
         });
     });
-    close
+    action
 }
 
 fn price_list(ui: &mut egui::Ui, prices: &[&api::ItemPrice]) {
