@@ -1,0 +1,383 @@
+//! Вкладка «Ключі»: які ключі брати на локацію. Оцінка луту — за контейнерами
+//! біля дверей, які відкриває ключ (tarkov.dev знає, де стоять замки й контейнери).
+
+use std::collections::{BTreeMap, HashMap};
+
+use eframe::egui::{self, RichText};
+
+use super::{App, GREEN, collect, fmt_rub, name_matches, theme};
+use crate::api::{MapInfo, MapObject, Pos};
+use crate::i18n::{fold, tr};
+use crate::quests;
+
+/// Контейнер вважається «за дверима», якщо він ближче за стільки метрів по горизонталі
+/// і на тому ж поверсі.
+const RADIUS: f64 = 8.0;
+const FLOOR: f64 = 2.5;
+
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub(super) enum KeySort {
+    #[default]
+    Loot,
+    Price,
+}
+
+/// Ключ на вибраній мапі.
+#[derive(Clone)]
+struct KeyRow {
+    id: String,
+    name: String,
+    short: String,
+    icon: Option<String>,
+    doors: usize,
+    score: f64,
+    /// Контейнери поруч: (назва, скільки, вага одного), від найціннішого.
+    loot: Vec<(String, usize, f64)>,
+    price: Option<i64>,
+    /// Скільки невиконаних квестів потребують ключ.
+    quests: usize,
+}
+
+#[derive(Default)]
+pub(super) struct KeyState {
+    pub map: Option<String>,
+    pub sort: KeySort,
+    pub query: String,
+    pub mine_only: bool,
+    cached_for: String,
+    rows: Vec<KeyRow>,
+    /// Старий кеш мап без типів контейнерів — попросили свіжі дані один раз.
+    asked_refresh: bool,
+}
+
+/// Наскільки цінний контейнер: сейф і збройовий ящик — так, шухляда — ледве.
+fn weight(o: &MapObject) -> f64 {
+    let n = if o.normalized_name.is_empty() {
+        o.label().to_lowercase().replace(' ', "-")
+    } else {
+        o.normalized_name.to_lowercase()
+    };
+    let has = |s: &str| n.contains(s);
+    if has("bank-safe") {
+        12.0
+    } else if has("safe") {
+        10.0
+    } else if has("bank-cash") {
+        4.0
+    } else if has("weapon-box") || has("technical-supply") || has("medcase") {
+        4.0
+    } else if has("suitcase") || has("pc-block") || has("medical-supply") {
+        3.0
+    } else if has("jacket") || has("toolbox") || has("grenade") || has("ammo-box") || has("medbag") || has("cash-register") || has("ration") {
+        2.0
+    } else if has("duffle") || has("wooden-crate") {
+        1.0
+    } else if has("drawer") {
+        0.5
+    } else {
+        // Тіла, схрони в землі та інше, що не стоїть за дверима.
+        0.0
+    }
+}
+
+fn near(a: &Pos, b: &Pos) -> bool {
+    let (dx, dz) = (a.x - b.x, a.z - b.z);
+    dx * dx + dz * dz <= RADIUS * RADIUS && (a.y - b.y).abs() <= FLOOR
+}
+
+/// Ключі мапи з оцінкою луту поруч з їхніми дверима.
+fn score_keys(map: &MapInfo) -> Vec<KeyRow> {
+    // id ключа → (ключ, дверей, індекси контейнерів поруч).
+    let mut by_key: BTreeMap<String, (crate::api::ItemRef, usize, Vec<usize>)> = BTreeMap::new();
+    for l in &map.locks {
+        let Some(k) = &l.key else { continue };
+        let e = by_key.entry(k.id.clone()).or_insert_with(|| (k.clone(), 0, Vec::new()));
+        e.1 += 1;
+        let Some(lp) = &l.position else { continue };
+        for (i, c) in map.loot_containers.iter().enumerate() {
+            if c.pos().is_some_and(|cp| near(&cp, lp)) && !e.2.contains(&i) {
+                e.2.push(i);
+            }
+        }
+    }
+    by_key
+        .into_values()
+        .map(|(k, doors, idx)| {
+            let mut kinds: HashMap<String, (usize, f64)> = HashMap::new();
+            for i in idx {
+                let c = &map.loot_containers[i];
+                let w = weight(c);
+                if w > 0.0 {
+                    let e = kinds.entry(c.label().to_string()).or_insert((0, w));
+                    e.0 += 1;
+                }
+            }
+            let score = kinds.values().map(|(n, w)| *n as f64 * w).sum();
+            let mut loot: Vec<_> = kinds.into_iter().map(|(name, (n, w))| (name, n, w)).collect();
+            loot.sort_by(|a, b| b.2.total_cmp(&a.2).then(b.1.cmp(&a.1)));
+            KeyRow {
+                id: k.id,
+                name: k.name,
+                short: k.short_name,
+                icon: k.icon_link,
+                doors,
+                score,
+                loot,
+                price: None,
+                quests: 0,
+            }
+        })
+        .collect()
+}
+
+impl App {
+    /// Мапи, де є замки з ключами; дублікати (нічна Фабрика тощо) — окремо, як у грі.
+    fn key_maps(&self) -> Vec<(String, String, usize)> {
+        self.maps
+            .data
+            .iter()
+            .filter_map(|m| {
+                let mut ids: Vec<&str> = m.locks.iter().filter_map(|l| l.key.as_ref().map(|k| k.id.as_str())).collect();
+                ids.sort_unstable();
+                ids.dedup();
+                (!ids.is_empty()).then(|| (m.id.clone(), m.name.clone(), ids.len()))
+            })
+            .collect()
+    }
+
+    fn keys_recompute(&mut self) {
+        let Some(map_id) = self.key_view.map.clone() else { return };
+        let cache = format!(
+            "{map_id}|{:?}|{:?}|{:?}|{}",
+            self.maps.fetched_at,
+            self.items.fetched_at,
+            self.tasks.fetched_at,
+            self.progress.game_mode
+        );
+        if self.key_view.cached_for == cache {
+            return;
+        }
+        let Some(map) = self.maps.data.iter().find(|m| m.id == map_id) else { return };
+        let mut rows = score_keys(map);
+        let items: HashMap<&str, &crate::api::Item> = self.items.data.iter().map(|i| (i.id.as_str(), i)).collect();
+        for r in &mut rows {
+            if let Some(it) = items.get(r.id.as_str()) {
+                r.price = it.flea().or_else(|| it.buy_cost());
+                if r.icon.is_none() {
+                    r.icon = it.icon_link.clone();
+                }
+            }
+            r.quests = self
+                .tasks
+                .data
+                .iter()
+                .filter(|t| {
+                    quests::for_faction(t, &self.progress)
+                        && !self.progress.is_done(&t.id)
+                        && t.objectives.iter().any(|o| o.key_options().any(|opt| opt.iter().any(|k| k.id == r.id)))
+                })
+                .count();
+        }
+        self.key_view.rows = rows;
+        self.key_view.cached_for = cache;
+    }
+
+    pub(super) fn keys_tab(&mut self, ui: &mut egui::Ui) {
+        let maps = self.key_maps();
+        if self.key_view.map.as_ref().is_none_or(|id| !maps.iter().any(|m| &m.0 == id)) {
+            self.key_view.map = maps.iter().max_by_key(|m| m.2).map(|m| m.0.clone());
+        }
+        // Кеш мап без типів контейнерів (до v0.4.13) оцінює лише англійські назви — оновити.
+        let old = self.maps.data.iter().any(|m| !m.loot_containers.is_empty())
+            && self.maps.data.iter().all(|m| m.loot_containers.iter().all(|c| c.normalized_name.is_empty()));
+        if old && !self.maps.loading && !self.key_view.asked_refresh {
+            self.key_view.asked_refresh = true;
+            let (lang, mode) = (self.progress.lang.clone(), crate::api::api_mode(&self.progress.game_mode).to_string());
+            self.maps.loading = true;
+            super::spawn_fetch(&self.tx, ui.ctx(), crate::api::Kind::Maps, &lang, &mode, super::Payload::Maps);
+        }
+        self.keys_recompute();
+
+        let mut pick: Option<String> = None;
+        egui::Panel::left("keys_maps")
+            .resizable(false)
+            .exact_size(200.0)
+            .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(12)))
+            .show(ui, |ui| {
+                ui.label(theme::title(tr("Локація")));
+                ui.add_space(6.0);
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    for (id, name, n) in &maps {
+                        let sel = self.key_view.map.as_deref() == Some(id.as_str());
+                        if theme::row(ui, sel, 34.0, |ui| {
+                            ui.label(RichText::new(name).color(if sel { theme::TEXT } else { theme::MUTED }));
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                ui.label(theme::small(n.to_string()));
+                            });
+                        })
+                        .clicked()
+                        {
+                            pick = Some(id.clone());
+                        }
+                    }
+                });
+            });
+        if let Some(id) = pick {
+            self.key_view.map = Some(id);
+            self.keys_recompute();
+        }
+
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(12)))
+            .show(ui, |ui| self.keys_body(ui));
+    }
+
+    fn keys_body(&mut self, ui: &mut egui::Ui) {
+        if self.maps.data.is_empty() || self.key_view.map.is_none() {
+            super::empty_state(ui, self.maps.loading, tr("мап"));
+            return;
+        }
+        let st = &mut self.key_view;
+        ui.horizontal(|ui| {
+            theme::search(ui, &mut st.query, tr("Назва ключа…"), 260.0);
+            ui.add_space(8.0);
+            ui.checkbox(&mut st.mine_only, tr("Лише мої ключі"));
+            ui.add_space(8.0);
+            ui.label(theme::muted(tr("Сортувати:")));
+            let mut sort = st.sort;
+            theme::segmented(ui, &mut sort, &[(KeySort::Loot, tr("лут")), (KeySort::Price, tr("ціна ключа"))]);
+            st.sort = sort;
+        });
+        ui.label(theme::small(tr(
+            "Оцінка луту — за контейнерами в радіусі 8 м від дверей на тому ж поверсі: сейф і збройовий ящик важать більше, шухляда — менше. Розсипаний лут tarkov.dev не знає, тож це орієнтир, а не гарантія.",
+        )));
+        ui.add_space(6.0);
+
+        let q = fold(st.query.trim());
+        let progress = &self.progress;
+        let alt = &self.alt_items;
+        let mut rows: Vec<&KeyRow> = st
+            .rows
+            .iter()
+            .filter(|r| q.is_empty() || name_matches(&q, &r.id, &r.name, &r.short, alt))
+            .filter(|r| !st.mine_only || progress.has_key(&r.id))
+            .collect();
+        match st.sort {
+            KeySort::Loot => rows.sort_by(|a, b| b.score.total_cmp(&a.score)),
+            KeySort::Price => rows.sort_by_key(|r| std::cmp::Reverse(r.price.unwrap_or(0))),
+        }
+        let best = st.rows.iter().map(|r| r.score).fold(0.0, f64::max).max(1.0);
+
+        ui.label(theme::small(tf!("Ключів: {}", rows.len())));
+        if rows.is_empty() {
+            theme::empty(ui, theme::I_SEARCH, tr("Нічого не знайдено"), tr("Спробуйте іншу назву або зніміть фільтри."));
+            return;
+        }
+
+        let images = &mut self.images;
+        let map_id = st.map.clone().unwrap_or_default();
+        let mut open_item: Option<String> = None;
+        let mut show: Option<String> = None;
+        let mut own: Option<(String, bool)> = None;
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show_rows(ui, 76.0, rows.len(), |ui, range| {
+            ui.spacing_mut().item_spacing.y = 4.0;
+            for r in &rows[range] {
+                let has = progress.has_key(&r.id);
+                theme::row(ui, false, 76.0, |ui| {
+                    collect::icon(images, ui, r.icon.as_deref(), 44.0);
+                    let right_w = 200.0;
+                    let mid_w = (ui.available_width() - right_w - 16.0).max(200.0);
+                    ui.allocate_ui(egui::vec2(mid_w, 72.0), |ui| {
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 2.0;
+                            ui.horizontal(|ui| {
+                                if ui.link(RichText::new(&r.name).family(theme::semibold())).on_hover_text(tr("Відкрити картку ключа")).clicked() {
+                                    open_item = Some(r.id.clone());
+                                }
+                                if has {
+                                    ui.label(RichText::new(theme::with_icon(theme::I_DONE, tr("є"))).size(12.0).color(GREEN));
+                                }
+                            });
+                            let mut sub = tf!("дверей: {}", r.doors);
+                            if r.quests > 0 {
+                                sub.push_str(" · ");
+                                sub.push_str(&tf!("потрібен для квестів: {}", r.quests));
+                            }
+                            ui.label(theme::small(sub));
+                            let loot = if r.loot.is_empty() {
+                                tr("Цінних контейнерів поруч не видно").to_string()
+                            } else {
+                                r.loot.iter().take(5).map(|(n, c, _)| format!("{c}× {n}")).collect::<Vec<_>>().join(" · ")
+                            };
+                            ui.label(RichText::new(loot).size(12.0).color(theme::TEXT));
+                        });
+                    });
+                    ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        let frac = (r.score / best).clamp(0.0, 1.0);
+                        let col = if frac >= 0.6 { GREEN } else if frac >= 0.3 { theme::ACCENT } else { theme::MUTED };
+                        ui.label(RichText::new(tf!("лут {}", r.score.round() as i64)).size(16.0).family(theme::semibold()).color(col))
+                            .on_hover_text(tr("Сума ваг контейнерів поруч з дверима"));
+                        ui.label(theme::small(match r.price {
+                            Some(p) => tf!("ключ {}", fmt_rub(p)),
+                            None => tr("ключ без ціни").to_string(),
+                        }));
+                        ui.horizontal(|ui| {
+                            if ui.small_button(theme::with_icon(theme::I_MAPS, tr("На мапі"))).clicked() {
+                                show = Some(r.name.clone());
+                            }
+                            let mut on = has;
+                            if ui.checkbox(&mut on, tr("є")).on_hover_text(tr("У мене є цей ключ")).changed() {
+                                own = Some((r.id.clone(), on));
+                            }
+                        });
+                    });
+                });
+            }
+        });
+        if let Some(id) = open_item {
+            self.selected_item = Some(id);
+            self.tab = super::Tab::Prices;
+        }
+        if let Some((id, on)) = own {
+            self.progress.set_key(&id, on);
+            self.progress.save();
+        }
+        if let Some(name) = show {
+            self.live.view.search = name;
+            self.live.view.shown.insert(crate::mapview::LayerKind::Lock);
+            self.open_live_map(&map_id);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::{ItemRef, Lock};
+
+    fn obj(kind: &str, x: f64, y: f64) -> MapObject {
+        MapObject { name: kind.into(), normalized_name: kind.into(), position: Some(Pos { x, y, z: 0.0 }), ..Default::default() }
+    }
+
+    #[test]
+    fn counts_only_containers_behind_the_door() {
+        let key = ItemRef { id: "k".into(), name: "Key".into(), ..Default::default() };
+        let map = MapInfo {
+            locks: vec![Lock { key: Some(key), position: Some(Pos { x: 0.0, y: 0.0, z: 0.0 }), ..Default::default() }],
+            loot_containers: vec![
+                obj("safe", 3.0, 0.0),
+                obj("weapon-box", 0.0, 1.0),
+                obj("drawer", 30.0, 0.0),        // далеко
+                obj("weapon-box", 2.0, 6.0),     // інший поверх
+                obj("dead-scav", 1.0, 0.0),      // не рахується
+            ],
+            ..Default::default()
+        };
+        let rows = score_keys(&map);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].doors, 1);
+        assert_eq!(rows[0].score, 14.0);
+        assert_eq!(rows[0].loot[0].0, "safe", "найцінніше першим");
+    }
+}

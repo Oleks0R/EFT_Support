@@ -2,6 +2,7 @@
 
 mod collect;
 mod crafts;
+mod keys;
 mod livemap;
 mod quest_tree;
 mod raid;
@@ -53,6 +54,7 @@ enum Tab {
     Squad,
     Stats,
     Crafts,
+    Keys,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -224,6 +226,7 @@ pub struct App {
     crafts: Dataset<api::Craft>,
     barters: Dataset<api::Barter>,
     craft_view: crafts::CraftState,
+    key_view: keys::KeyState,
     ammo: ammo::AmmoState,
     boss_view: bosses::BossState,
     /// Історія переходів для кнопок «назад/вперед».
@@ -291,6 +294,7 @@ impl App {
             crafts: Dataset::from_cache(Kind::Crafts, &tag),
             barters: Dataset::from_cache(Kind::Barters, &tag),
             craft_view: Default::default(),
+            key_view: Default::default(),
             ammo: Default::default(),
             boss_view: Default::default(),
             history: Default::default(),
@@ -347,6 +351,7 @@ impl App {
                 "squad" => Tab::Squad,
                 "stats" => Tab::Stats,
                 "crafts" => Tab::Crafts,
+                "keys" => Tab::Keys,
                 _ => Tab::Prices,
             };
         }
@@ -682,6 +687,7 @@ impl App {
                             (Tab::Raid, theme::I_RAID, tr("План рейду")),
                             (Tab::Stats, theme::I_CHART, tr("Статистика")),
                             (Tab::Maps, theme::I_MAPS, tr("Мапи")),
+                            (Tab::Keys, theme::I_KEY, tr("Ключі")),
                             (Tab::Bosses, theme::I_BOSS, tr("Боси")),
                             (Tab::Squad, theme::I_SQUAD, tr("Загін")),
                         ],
@@ -1776,6 +1782,7 @@ impl eframe::App for App {
             Tab::Prices => self.prices_tab(ui),
             Tab::Trade => self.trade_tab(ui),
             Tab::Crafts => self.crafts_tab(ui),
+            Tab::Keys => self.keys_tab(ui),
             Tab::Ammo => self.ammo_tab(ui),
             Tab::Bosses => self.bosses_tab(ui),
             Tab::Settings => self.settings_tab(ui),

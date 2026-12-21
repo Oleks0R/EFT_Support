@@ -787,6 +787,9 @@ pub struct MapObject {
     pub stationary_weapon: Option<Named>,
     #[serde(default)]
     pub loot_container: Option<Named>,
+    /// Тип контейнера незалежно від мови (`weapon-box`, `safe`…); лише з json.tarkov.dev.
+    #[serde(default, deserialize_with = "nn")]
+    pub normalized_name: String,
     #[serde(default)]
     pub position: Option<Pos>,
     #[serde(default)]

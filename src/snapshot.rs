@@ -491,7 +491,7 @@ fn maps(mode: &str, lang: &str) -> Result<Value, String> {
     let weapons = &raw["data"]["stationaryWeapons"];
     let named_obj = |table: &Value, id: &Value, pos: &Value| {
         let obj = id.as_str().map(|id| &table[id]).unwrap_or(&Value::Null);
-        json!({ "name": obj_name(&mtr, obj), "position": pos })
+        json!({ "name": obj_name(&mtr, obj), "normalizedName": obj["normalizedName"], "position": pos })
     };
     let out: Vec<Value> = raw["data"]["maps"]
         .as_object()
