@@ -108,6 +108,8 @@ pub struct Progress {
     pub overlay_size: Option<[f32; 2]>,
     /// Останні запити у вікні цін.
     pub overlay_recent: Vec<String>,
+    /// Квести, вибрані для спільного плану рейду.
+    pub raid_picked: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -151,6 +153,7 @@ impl Default for Progress {
             overlay_pos: None,
             overlay_size: None,
             overlay_recent: Vec::new(),
+            raid_picked: Vec::new(),
             faction: String::new(),
             nav_compact: false,
             close_to_tray: true,

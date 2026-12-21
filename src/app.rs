@@ -390,6 +390,9 @@ impl App {
         if args.iter().any(|a| a == "--raid-available") {
             app.raid.source = raid::Source::Available;
         }
+        if args.iter().any(|a| a == "--raid-picked") {
+            app.raid.source = raid::Source::Picked;
+        }
         if app.tab == Tab::Trade {
             app.trade.selected = app.selected_item.take();
         }
@@ -1441,6 +1444,7 @@ impl App {
                             quests::state(task, &self.progress, self.progress.level()),
                             &squad,
                             &|id| self.progress.has_key(id),
+                            self.progress.raid_picked.contains(&task.id),
                         );
                     }
                     None => theme::empty(
@@ -1470,6 +1474,14 @@ impl App {
                 self.progress.set_done(&id, done);
                 self.progress.save();
                 self.tracker_write(ui.ctx(), &id, done);
+            }
+            Some(QuestAction::TogglePlan(id)) => {
+                if self.progress.raid_picked.contains(&id) {
+                    self.progress.raid_picked.retain(|t| *t != id);
+                } else {
+                    self.progress.raid_picked.push(id);
+                }
+                self.progress.save();
             }
             Some(QuestAction::ShowOnMap(id, map)) => {
                 self.live.view.highlight_task = Some(id.clone());
@@ -1791,6 +1803,8 @@ enum QuestAction {
     SetDone(String, bool),
     /// Відкрити мапу з точками квесту: (квест, мапа).
     ShowOnMap(String, String),
+    /// Додати квест у план рейду або прибрати з нього.
+    TogglePlan(String),
 }
 
 /// Що треба для квесту: предмети, ключі й мапи, зібрані з усіх цілей.
@@ -2079,6 +2093,7 @@ fn task_details(
     state: State,
     squad: &[(String, crate::tracker::TaskStatus)],
     has_key: &dyn Fn(&str) -> bool,
+    in_plan: bool,
 ) -> Option<QuestAction> {
     let done = state == State::Done;
     let mut action = None;
@@ -2112,6 +2127,22 @@ fn task_details(
                     let hint = if done { tr("Натисніть, щоб зняти позначку") } else { tr("Квест виконано") };
                     if ui.add(btn).on_hover_text(hint).clicked() {
                         action = Some(QuestAction::SetDone(task.id.clone(), !done));
+                    }
+                    if !done {
+                        let (label, fill, fg) = if in_plan {
+                            (theme::with_icon(theme::I_DONE, tr("У плані рейду")), theme::ACCENT_BG, GOLD)
+                        } else {
+                            (theme::with_icon(theme::I_RAID, tr("В план рейду")), theme::CARD_HI, theme::TEXT)
+                        };
+                        let b = egui::Button::new(RichText::new(label).color(fg)).fill(fill).min_size(egui::vec2(0.0, 32.0));
+                        let hint = if in_plan {
+                            tr("Квест у спільному плані рейду («План рейду» → «Вибрані»). Натисніть, щоб прибрати.")
+                        } else {
+                            tr("Додати квест у спільний план рейду: ключі й предмети для кількох квестів одним списком.")
+                        };
+                        if ui.add(b).on_hover_text(hint).clicked() {
+                            action = Some(QuestAction::TogglePlan(task.id.clone()));
+                        }
                     }
                 });
             });

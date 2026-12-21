@@ -9,10 +9,11 @@ use eframe::egui::{self, RichText};
 
 use super::collect::{counter, icon};
 use super::livemap::{fmt_ago, latest_goons};
-use super::{theme, App, GOLD, GREEN, Msg, Payload, RED, Tab};
-use crate::api::{ItemRef, MapInfo, Task};
+use super::{theme, App, GOLD, GREEN, Msg, Payload, RED, Tab, name_matches};
+use crate::api::{ItemRef, MapInfo, Objective, Task};
 use crate::gamelog::{self, LogUpdate, QuestEvent};
-use crate::i18n::tr;
+use crate::i18n::{fold, tr};
+use crate::quests::{self, State};
 
 #[derive(Default)]
 pub struct LogState {
@@ -31,6 +32,8 @@ pub struct LogState {
 pub(super) enum Source {
     Active,
     Available,
+    /// Квести, які користувач сам вибрав для рейду.
+    Picked,
 }
 
 pub struct RaidState {
@@ -41,6 +44,8 @@ pub struct RaidState {
     manual: bool,
     /// Мапа з логів, яку ми бачили востаннє: новий рейд знову вмикає слідування.
     last_current: Option<String>,
+    /// Пошук квесту, щоб додати його в план.
+    pick_query: String,
 }
 
 impl Default for RaidState {
@@ -51,6 +56,7 @@ impl Default for RaidState {
             selected_map: None,
             manual: false,
             last_current: None,
+            pick_query: String::new(),
         }
     }
 }
@@ -165,8 +171,9 @@ impl App {
             .data
             .iter()
             .filter(|t| !self.progress.is_done(&t.id))
-            .filter(|t| !self.raid.kappa_only || t.kappa_required)
+            .filter(|t| self.raid.source == Source::Picked || !self.raid.kappa_only || t.kappa_required)
             .filter(|t| match self.raid.source {
+                Source::Picked => self.progress.raid_picked.contains(&t.id),
                 Source::Active => self.progress.is_active(&t.id),
                 Source::Available => t
                     .task_requirements
@@ -201,11 +208,16 @@ impl App {
                 self.log_panel(ui, &mut actions);
                 ui.separator();
 
+                let picked = tf!("Вибрані ({})", self.progress.raid_picked.len());
                 theme::segmented(
                     ui,
                     &mut self.raid.source,
-                    &[(Source::Active, tr("Прийняті квести")), (Source::Available, tr("Доступні"))],
+                    &[(Source::Active, tr("Прийняті")), (Source::Available, tr("Доступні")), (Source::Picked, &picked)],
                 );
+                if self.raid.source == Source::Picked {
+                    self.raid_picker(ui, &mut actions);
+                    return;
+                }
                 ui.checkbox(&mut self.raid.kappa_only, tr("Лише для Kappa"));
                 if let Some((gmap, ago)) = latest_goons(self) {
                     ui.horizontal_wrapped(|ui| {
@@ -223,7 +235,7 @@ impl App {
                 if plan.is_empty() {
                     ui.weak(match self.raid.source {
                         Source::Active => tr("Прийнятих квестів не знайдено. Увімкніть читання логів гри, візьміть прогрес з TarkovTracker (вкладка «Загін») або перемкніться на «Доступні»."),
-                        Source::Available => tr("Усі доступні квести виконано."),
+                        Source::Available | Source::Picked => tr("Усі доступні квести виконано."),
                     });
                     return;
                 }
@@ -305,6 +317,20 @@ impl App {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(14)))
             .show(ui, |ui| {
+            if self.raid.source == Source::Picked {
+                let tasks: Vec<Task> = self.plan_tasks().into_iter().cloned().collect();
+                if tasks.is_empty() {
+                    theme::empty(
+                        ui,
+                        theme::I_RAID,
+                        tr("Виберіть квести ліворуч"),
+                        tr("Знайдіть квести в пошуку ліворуч або натисніть «В план рейду» в описі квесту. Тут буде спільний список: що взяти, які ключі й що здати."),
+                    );
+                    return;
+                }
+                self.raid_plan(ui, None, tasks, &mut actions);
+                return;
+            }
             let Some(map) = self
                 .raid
                 .selected_map
@@ -315,7 +341,8 @@ impl App {
                 theme::empty(ui, theme::I_RAID, tr("Оберіть мапу ліворуч"), tr("Тут з'явиться план рейду: що взяти, які ключі й квести."));
                 return;
             };
-            self.raid_plan(ui, &map, &mut actions);
+            let tasks: Vec<Task> = self.plan_tasks().into_iter().filter(|t| touches(t, &map.id)).cloned().collect();
+            self.raid_plan(ui, Some(&map), tasks, &mut actions);
         });
 
         for a in actions {
@@ -325,6 +352,20 @@ impl App {
                     self.tab = Tab::Quests;
                 }
                 RaidAction::OpenMap(id) => self.open_live_map(&id),
+                RaidAction::Pick(id) => {
+                    if !self.progress.raid_picked.contains(&id) {
+                        self.progress.raid_picked.push(id);
+                        self.progress.save();
+                    }
+                }
+                RaidAction::Unpick(id) => {
+                    self.progress.raid_picked.retain(|t| *t != id);
+                    self.progress.save();
+                }
+                RaidAction::ClearPicked => {
+                    self.progress.raid_picked.clear();
+                    self.progress.save();
+                }
                 RaidAction::SetKey(id, on) => {
                     self.progress.set_key(&id, on);
                     self.progress.save();
@@ -347,6 +388,95 @@ impl App {
                 }
             }
         }
+    }
+
+    /// Ліва панель режиму «Вибрані»: пошук квестів і список вибраних.
+    fn raid_picker(&mut self, ui: &mut egui::Ui, actions: &mut Vec<RaidAction>) {
+        ui.add_space(4.0);
+        ui.label(theme::small(tr("Виберіть квести, які хочете зробити за рейд, і отримайте один список: що взяти, які ключі потрібні й що здати.")));
+        ui.add_space(4.0);
+        let w = ui.available_width();
+        theme::search(ui, &mut self.raid.pick_query, tr("Додати квест…"), w);
+        let q = fold(self.raid.pick_query.trim());
+        let level = self.progress.level();
+        if !q.is_empty() {
+            let mut found: Vec<&Task> = self
+                .tasks
+                .data
+                .iter()
+                .filter(|t| quests::for_faction(t, &self.progress) && !self.progress.is_done(&t.id))
+                .filter(|t| !self.progress.raid_picked.contains(&t.id))
+                .filter(|t| name_matches(&q, &t.id, &t.name, "", &self.alt_tasks))
+                .collect();
+            // Спершу прийняті, потім доступні, потім решта.
+            found.sort_by_key(|t| match quests::state(t, &self.progress, level) {
+                State::Active => 0,
+                State::Available => 1,
+                _ => 2,
+            });
+            if found.is_empty() {
+                ui.label(theme::muted(tr("Нічого не знайдено")));
+            }
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for t in found.into_iter().take(10) {
+                let st = quests::state(t, &self.progress, level);
+                let resp = theme::row(ui, false, 36.0, |ui| {
+                    ui.label(RichText::new(theme::I_PLUS).color(GREEN));
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        ui.add(egui::Label::new(&t.name).truncate());
+                        let s = match st {
+                            State::Active => tr("прийнято"),
+                            State::Available => tr("доступний"),
+                            _ => tr("ще недоступний"),
+                        };
+                        ui.label(theme::small(format!("{} · {}", t.trader.name, s)));
+                    });
+                });
+                if resp.on_hover_text(tr("Додати в план")).clicked() {
+                    actions.push(RaidAction::Pick(t.id.clone()));
+                }
+            }
+            ui.separator();
+        }
+
+        let picked: Vec<&Task> = self
+            .progress
+            .raid_picked
+            .iter()
+            .filter_map(|id| self.tasks.data.iter().find(|t| &t.id == id))
+            .collect();
+        ui.label(theme::subtitle(tf!("У плані: {}", picked.len())));
+        if picked.is_empty() {
+            ui.label(theme::muted(tr("Поки порожньо. Знайдіть квест вище або натисніть «В план рейду» в описі квесту.")));
+            return;
+        }
+        egui::ScrollArea::vertical().id_salt("raid_picked").auto_shrink([false, false]).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for t in picked {
+                let done = self.progress.is_done(&t.id);
+                theme::row(ui, false, 36.0, |ui| {
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        ui.set_max_width(ui.available_width() - 30.0);
+                        let mut name = RichText::new(&t.name);
+                        if done {
+                            name = name.color(theme::MUTED).strikethrough();
+                        }
+                        if ui.add(egui::Link::new(name)).on_hover_text(tr("Відкрити квест")).clicked() {
+                            actions.push(RaidAction::OpenTask(t.id.clone()));
+                        }
+                        let map = t.map.as_ref().map_or_else(|| tr("будь-яка мапа").to_string(), |m| m.name.clone());
+                        ui.label(theme::small(if done { tf!("{} · виконано", map) } else { map }));
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if theme::icon_button(ui, theme::I_CLOSE, tr("Прибрати з плану")).clicked() {
+                            actions.push(RaidAction::Unpick(t.id.clone()));
+                        }
+                    });
+                });
+            }
+        });
     }
 
     fn log_panel(&mut self, ui: &mut egui::Ui, actions: &mut Vec<RaidAction>) {
@@ -405,30 +535,85 @@ impl App {
         }
     }
 
-    fn raid_plan(&mut self, ui: &mut egui::Ui, map: &MapInfo, actions: &mut Vec<RaidAction>) {
-        let tasks: Vec<Task> = self
-            .plan_tasks()
-            .into_iter()
-            .filter(|t| touches(t, &map.id))
-            .cloned()
-            .collect();
+    /// План рейду: для однієї мапи або (`map` = `None`) для вибраних квестів на всіх мапах.
+    fn raid_plan(&mut self, ui: &mut egui::Ui, map: Option<&MapInfo>, tasks: Vec<Task>, actions: &mut Vec<RaidAction>) {
+        let on = |o: &Objective| map.is_none_or(|m| o.on_map(&m.id));
+        let picked = map.is_none();
 
-        ui.horizontal(|ui| {
-            ui.label(theme::title(tf!("План рейду: {}", map.name)));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(theme::with_icon(theme::I_MAPS, tr("Відкрити на мапі"))).clicked() {
-                    actions.push(RaidAction::OpenMap(map.id.clone()));
+        match map {
+            Some(map) => {
+                ui.horizontal(|ui| {
+                    ui.label(theme::title(tf!("План рейду: {}", map.name)));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button(theme::with_icon(theme::I_MAPS, tr("Відкрити на мапі"))).clicked() {
+                            actions.push(RaidAction::OpenMap(map.id.clone()));
+                        }
+                    });
+                });
+            }
+            None => {
+                ui.horizontal(|ui| {
+                    ui.label(theme::title(tr("План на вибрані квести")));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button(tr("Очистити план")).clicked() {
+                            actions.push(RaidAction::ClearPicked);
+                        }
+                    });
+                });
+                // Мапи вибраних квестів: скільки квестів на кожній.
+                let mut maps: Vec<(String, String, usize)> = Vec::new();
+                for t in &tasks {
+                    let mut ids: BTreeSet<(String, String)> = BTreeSet::new();
+                    if let Some(m) = &t.map {
+                        ids.insert((m.id.clone(), m.name.clone()));
+                    }
+                    for o in t.objectives.iter().filter(|o| !o.optional) {
+                        for m in &o.maps {
+                            ids.insert((m.id.clone(), m.name.clone()));
+                        }
+                    }
+                    for (id, name) in ids {
+                        match maps.iter_mut().find(|m| m.0 == id) {
+                            Some(m) => m.2 += 1,
+                            None => maps.push((id, name, 1)),
+                        }
+                    }
                 }
-            });
-        });
+                maps.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.1.cmp(&b.1)));
+                if !maps.is_empty() {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(theme::small(tr("Мапи:")));
+                        for (id, name, n) in &maps {
+                            let txt = format!("{}  {} · {}", theme::I_MAPS, name, n);
+                            if ui.button(txt).on_hover_text(tr("Відкрити на мапі")).clicked() {
+                                actions.push(RaidAction::OpenMap(id.clone()));
+                            }
+                        }
+                    });
+                    if maps.len() > 1 {
+                        ui.label(theme::small(tr("Квести на різних мапах: за один рейд усе не виконати.")));
+                    }
+                }
+            }
+        }
         ui.add_space(6.0);
 
-        // Ключі та предмети з цілей на цій мапі.
+        // Ключі та предмети з цілей.
         let mut keys: BTreeMap<Vec<String>, (Vec<ItemRef>, BTreeSet<String>)> = BTreeMap::new();
         let mut bring: BTreeMap<String, Bring> = BTreeMap::new();
         let mut find: BTreeMap<String, (ItemRef, BTreeSet<String>)> = BTreeMap::new();
+        // Що здати торговцю: (предмет, скільки, FIR, для чого).
+        let mut give: BTreeMap<String, (ItemRef, i64, bool, BTreeSet<String>)> = BTreeMap::new();
         for t in &tasks {
-            for o in t.objectives.iter().filter(|o| o.on_map(&map.id) || o.maps.is_empty()) {
+            for o in t.objectives.iter().filter(|o| picked && o.r#type == "giveItem" && !o.optional) {
+                if let Some(i) = o.items().next() {
+                    let e = give.entry(i.id.clone()).or_insert_with(|| (i.clone(), 0, false, BTreeSet::new()));
+                    e.1 += o.count.max(1);
+                    e.2 |= o.found_in_raid;
+                    e.3.insert(t.name.clone());
+                }
+            }
+            for o in t.objectives.iter().filter(|o| on(o) || o.maps.is_empty()) {
                 for opt in o.key_options() {
                     let mut ids: Vec<String> = opt.iter().map(|k| k.id.clone()).collect();
                     ids.sort();
@@ -437,7 +622,7 @@ impl App {
                         .or_insert_with(|| (opt.iter().map(|k| (*k).clone()).collect(), BTreeSet::new()));
                     e.1.insert(t.name.clone());
                 }
-                if !o.on_map(&map.id) {
+                if !on(o) {
                     continue;
                 }
                 let mut add = |item: &ItemRef, n: i64| {
@@ -566,9 +751,35 @@ impl App {
                 });
             }
 
+            // --- здати торговцям
+            if !give.is_empty() {
+                ui.add_space(8.0);
+                theme::section(ui, theme::I_TRADE, tr("Здати торговцям"), |ui| {
+                    ui.label(theme::small(tr("Не обов’язково брати в рейд: здаються після нього. FIR — треба знайти в рейді.")));
+                    for (item, count, fir, why) in give.values() {
+                        let have = self.progress.collected(&item.id);
+                        ui.horizontal(|ui| {
+                            icon(&mut self.images, ui, item.icon_link.as_deref(), 28.0);
+                            ui.label(&item.name);
+                            ui.label(RichText::new(format!("×{count}")).color(GOLD));
+                            if *fir {
+                                theme::chip(ui, "FIR", GOLD, theme::ACCENT_BG);
+                            }
+                            if have >= *count {
+                                ui.label(RichText::new(theme::with_icon(theme::I_CHECK, &tf!("є {}", count))).color(GREEN));
+                            } else if have > 0 {
+                                ui.label(theme::small(tf!("є {} з {}", have, count)));
+                            }
+                            ui.label(theme::small(format!("· {}", why.iter().cloned().collect::<Vec<_>>().join(", "))));
+                        });
+                    }
+                });
+            }
+
             // --- квести
             ui.add_space(8.0);
-            theme::section(ui, theme::I_QUESTS, &tf!("Квести на цій мапі ({})", tasks.len()), |ui| {
+            let head = if picked { tf!("Вибрані квести ({})", tasks.len()) } else { tf!("Квести на цій мапі ({})", tasks.len()) };
+            theme::section(ui, theme::I_QUESTS, &head, |ui| {
                 for (i, t) in tasks.iter().enumerate() {
                     if i > 0 {
                         ui.add_space(4.0);
@@ -585,8 +796,16 @@ impl App {
                         if t.kappa_required {
                             theme::chip(ui, "Kappa", GOLD, theme::ACCENT_BG);
                         }
+                        if picked {
+                            if let Some(m) = &t.map {
+                                ui.label(theme::small(format!("{}  {}", theme::I_MAPS, m.name)));
+                            }
+                            if theme::icon_button(ui, theme::I_CLOSE, tr("Прибрати з плану")).clicked() {
+                                actions.push(RaidAction::Unpick(t.id.clone()));
+                            }
+                        }
                     });
-                    for o in t.objectives.iter().filter(|o| o.on_map(&map.id) || (o.maps.is_empty() && !o.optional)) {
+                    for o in t.objectives.iter().filter(|o| on(o) || (o.maps.is_empty() && !o.optional)) {
                         ui.horizontal_wrapped(|ui| {
                             ui.add_space(12.0);
                             ui.label(theme::muted(theme::I_CHEVRON).size(10.0));
@@ -604,6 +823,9 @@ impl App {
 enum RaidAction {
     OpenTask(String),
     OpenMap(String),
+    Pick(String),
+    Unpick(String),
+    ClearPicked,
     SetKey(String, bool),
     SetHave(String, i64),
     ToggleLogs(bool),
