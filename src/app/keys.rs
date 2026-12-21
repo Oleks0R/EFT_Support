@@ -17,9 +17,57 @@ const FLOOR: f64 = 2.5;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub(super) enum KeySort {
+    /// Ключі, які гравці беруть на фарм.
     #[default]
+    Farm,
     Loot,
     Price,
+}
+
+/// Ключі, які гравці беруть заради заробітку, у порядку вигідності на кожній мапі.
+/// Сума — середній лут за одне відкриття з raidsignal.com/best-keys (PvP, грудень 2026);
+/// `None` — ключ радять гайди (timesaver.gg, eft-ammo.com), але заміру немає.
+const FARM: &[(&str, Option<i64>)] = &[
+    // Customs
+    ("5780cf7f2459777de4559322", Some(1_451_643)), // Dorm room 314 marked key
+    ("6761a6f90575f25e020816a4", Some(629_246)),   // Company director's room key
+    ("664d4b0103ef2c61246afb56", Some(456_086)),   // Dorm overseer key
+    // Streets of Tarkov
+    ("63a3a93f8a56922e82001f5d", Some(2_207_972)), // Abandoned factory marked key
+    ("64ccc25f95763a1ae376e447", Some(919_002)),   // Mysterious room marked key
+    ("6582dbf0b8d7830efc45016f", Some(776_789)),   // Relaxation room key
+    // Reserve
+    ("5d80c62a86f7744036212b3f", Some(1_375_922)), // RB-VO marked key
+    ("5ede7a8229445733cb4c18e2", Some(829_558)),   // RB-PKPM marked key
+    ("5d80c60f86f77440373c4ece", Some(797_488)),   // RB-BK marked key
+    ("5d80cb3886f77440556dbf09", None),            // RB-PSP1 key
+    ("5d80ca9086f774403a401e40", None),            // RB-MP21 key
+    ("5d95d6fa86f77424484aa5e9", None),            // RB-PSP2 key
+    // Shoreline
+    ("664d3ddfdda2e85aca370d75", Some(988_282)),   // Voron's hideout key
+    ("5a13ef7e86f7741290491063", Some(471_315)),   // Health Resort west wing room 301 key
+    ("5a13f24186f77410e57c5626", Some(464_184)),   // Health Resort east wing room 222 key
+    ("5a13f35286f77413ef1436b0", Some(464_184)),   // Health Resort east wing room 226 key
+    // Interchange
+    ("5e42c71586f7747f245e1343", Some(687_465)),   // ULTRA medical storage key
+    ("5e42c83786f7742a021fdf3c", Some(469_303)),   // Object #21WS keycard
+    ("5ad5d64486f774079b080af8", Some(423_053)),   // NecrusPharm pharmacy key
+    ("5e42c81886f7742a01529f57", None),            // Object #11SR keycard
+    // Lighthouse
+    ("664d3de85f2355673b09aed5", Some(596_174)),   // Leon's hideout key
+    ("61aa5b518f5e7a39b41416e2", Some(113_533)),   // Merin car trunk key
+    // Woods
+    ("664d3db6db5dea2bad286955", Some(621_574)),   // Shatun's hideout key
+    ("6761a6ccd9bbb27ad703c48a", Some(403_881)),   // Old house room key
+    // The Lab
+    ("5c1d0efb86f7744baf2e7b7b", None),            // TerraGroup Labs keycard (Red)
+    ("5c1e495a86f7743109743dfb", None),            // TerraGroup Labs keycard (Violet)
+    ("5c1d0f4986f7744bb01837fa", None),            // TerraGroup Labs keycard (Black)
+];
+
+/// Місце ключа у списку фарму і середній лут за відкриття.
+fn farm(id: &str) -> Option<(usize, Option<i64>)> {
+    FARM.iter().position(|(k, _)| *k == id).map(|i| (i, FARM[i].1))
 }
 
 /// Ключ на вибраній мапі.
@@ -36,6 +84,8 @@ struct KeyRow {
     price: Option<i64>,
     /// Скільки невиконаних квестів потребують ключ.
     quests: usize,
+    /// Ключ для фарму: місце в списку й середній лут за відкриття.
+    farm: Option<(usize, Option<i64>)>,
 }
 
 #[derive(Default)]
@@ -116,7 +166,6 @@ fn score_keys(map: &MapInfo) -> Vec<KeyRow> {
             let mut loot: Vec<_> = kinds.into_iter().map(|(name, (n, w))| (name, n, w)).collect();
             loot.sort_by(|a, b| b.2.total_cmp(&a.2).then(b.1.cmp(&a.1)));
             KeyRow {
-                id: k.id,
                 name: k.name,
                 short: k.short_name,
                 icon: k.icon_link,
@@ -125,6 +174,8 @@ fn score_keys(map: &MapInfo) -> Vec<KeyRow> {
                 loot,
                 price: None,
                 quests: 0,
+                farm: farm(&k.id),
+                id: k.id,
             }
         })
         .collect()
@@ -132,7 +183,7 @@ fn score_keys(map: &MapInfo) -> Vec<KeyRow> {
 
 impl App {
     /// Мапи, де є замки з ключами; дублікати (нічна Фабрика тощо) — окремо, як у грі.
-    fn key_maps(&self) -> Vec<(String, String, usize)> {
+    fn key_maps(&self) -> Vec<(String, String, usize, usize)> {
         self.maps
             .data
             .iter()
@@ -140,7 +191,8 @@ impl App {
                 let mut ids: Vec<&str> = m.locks.iter().filter_map(|l| l.key.as_ref().map(|k| k.id.as_str())).collect();
                 ids.sort_unstable();
                 ids.dedup();
-                (!ids.is_empty()).then(|| (m.id.clone(), m.name.clone(), ids.len()))
+                let farms = ids.iter().filter(|id| farm(id).is_some()).count();
+                (!ids.is_empty()).then(|| (m.id.clone(), m.name.clone(), ids.len(), farms))
             })
             .collect()
     }
@@ -185,7 +237,7 @@ impl App {
     pub(super) fn keys_tab(&mut self, ui: &mut egui::Ui) {
         let maps = self.key_maps();
         if self.key_view.map.as_ref().is_none_or(|id| !maps.iter().any(|m| &m.0 == id)) {
-            self.key_view.map = maps.iter().max_by_key(|m| m.2).map(|m| m.0.clone());
+            self.key_view.map = maps.iter().max_by_key(|m| (m.3, m.2)).map(|m| m.0.clone());
         }
         // Кеш мап без типів контейнерів (до v0.4.13) оцінює лише англійські назви — оновити.
         let old = self.maps.data.iter().any(|m| !m.loot_containers.is_empty())
@@ -207,12 +259,13 @@ impl App {
                 ui.label(theme::title(tr("Локація")));
                 ui.add_space(6.0);
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                    for (id, name, n) in &maps {
+                    let farm_mode = self.key_view.sort == KeySort::Farm;
+                    for (id, name, n, farms) in &maps {
                         let sel = self.key_view.map.as_deref() == Some(id.as_str());
                         if theme::row(ui, sel, 34.0, |ui| {
                             ui.label(RichText::new(name).color(if sel { theme::TEXT } else { theme::MUTED }));
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                ui.label(theme::small(n.to_string()));
+                                ui.label(theme::small(if farm_mode { farms.to_string() } else { n.to_string() }));
                             });
                         })
                         .clicked()
@@ -245,12 +298,19 @@ impl App {
             ui.add_space(8.0);
             ui.label(theme::muted(tr("Сортувати:")));
             let mut sort = st.sort;
-            theme::segmented(ui, &mut sort, &[(KeySort::Loot, tr("лут")), (KeySort::Price, tr("ціна ключа"))]);
+            theme::segmented(
+                ui,
+                &mut sort,
+                &[(KeySort::Farm, tr("для фарму")), (KeySort::Loot, tr("лут поруч")), (KeySort::Price, tr("ціна ключа"))],
+            );
             st.sort = sort;
         });
-        ui.label(theme::small(tr(
-            "Оцінка луту — за контейнерами в радіусі 8 м від дверей на тому ж поверсі: сейф і збройовий ящик важать більше, шухляда — менше. Розсипаний лут tarkov.dev не знає, тож це орієнтир, а не гарантія.",
-        )));
+        let farm_mode = st.sort == KeySort::Farm;
+        ui.label(theme::small(if farm_mode {
+            tr("Ключі, які гравці зазвичай беруть заради заробітку. Сума — середній лут за одне відкриття за замірами raidsignal.com (PvP); «радять гайди» — ключ є в гайдах, але заміру немає. Мічені кімнати мають обмежену кількість використань.")
+        } else {
+            tr("Оцінка луту — за контейнерами в радіусі 8 м від дверей на тому ж поверсі: сейф і збройовий ящик важать більше, шухляда — менше. Розсипаний лут tarkov.dev не знає, тож це орієнтир, а не гарантія.")
+        }));
         ui.add_space(6.0);
 
         let q = fold(st.query.trim());
@@ -261,8 +321,10 @@ impl App {
             .iter()
             .filter(|r| q.is_empty() || name_matches(&q, &r.id, &r.name, &r.short, alt))
             .filter(|r| !st.mine_only || progress.has_key(&r.id))
+            .filter(|r| !farm_mode || r.farm.is_some())
             .collect();
         match st.sort {
+            KeySort::Farm => rows.sort_by_key(|r| r.farm.map_or((true, 0, usize::MAX), |(i, v)| (v.is_none(), -v.unwrap_or(0), i))),
             KeySort::Loot => rows.sort_by(|a, b| b.score.total_cmp(&a.score)),
             KeySort::Price => rows.sort_by_key(|r| std::cmp::Reverse(r.price.unwrap_or(0))),
         }
@@ -270,7 +332,16 @@ impl App {
 
         ui.label(theme::small(tf!("Ключів: {}", rows.len())));
         if rows.is_empty() {
-            theme::empty(ui, theme::I_SEARCH, tr("Нічого не знайдено"), tr("Спробуйте іншу назву або зніміть фільтри."));
+            if farm_mode && q.is_empty() && !st.mine_only {
+                theme::empty(
+                    ui,
+                    theme::I_KEY,
+                    tr("Ключів для фарму тут немає"),
+                    tr("На цю локацію зазвичай не беруть ключі заради заробітку. Перемкніть на «лут поруч», щоб побачити всі ключі."),
+                );
+            } else {
+                theme::empty(ui, theme::I_SEARCH, tr("Нічого не знайдено"), tr("Спробуйте іншу назву або зніміть фільтри."));
+            }
             return;
         }
 
@@ -297,6 +368,10 @@ impl App {
                                 if has {
                                     ui.label(RichText::new(theme::with_icon(theme::I_DONE, tr("є"))).size(12.0).color(GREEN));
                                 }
+                                if !farm_mode && r.farm.is_some() {
+                                    ui.label(RichText::new(theme::with_icon(theme::I_STAR, tr("для фарму"))).size(12.0).color(theme::ACCENT))
+                                        .on_hover_text(tr("Гравці зазвичай беруть цей ключ заради заробітку"));
+                                }
                             });
                             let mut sub = tf!("дверей: {}", r.doors);
                             if r.quests > 0 {
@@ -304,6 +379,10 @@ impl App {
                                 sub.push_str(&tf!("потрібен для квестів: {}", r.quests));
                             }
                             ui.label(theme::small(sub));
+                            // Цінність кімнат для фарму — у розсипаному луті, а не в контейнерах біля дверей.
+                            if farm_mode {
+                                return;
+                            }
                             let loot = if r.loot.is_empty() {
                                 tr("Цінних контейнерів поруч не видно").to_string()
                             } else {
@@ -314,10 +393,23 @@ impl App {
                     });
                     ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
                         ui.spacing_mut().item_spacing.y = 2.0;
-                        let frac = (r.score / best).clamp(0.0, 1.0);
-                        let col = if frac >= 0.6 { GREEN } else if frac >= 0.3 { theme::ACCENT } else { theme::MUTED };
-                        ui.label(RichText::new(tf!("лут {}", r.score.round() as i64)).size(16.0).family(theme::semibold()).color(col))
-                            .on_hover_text(tr("Сума ваг контейнерів поруч з дверима"));
+                        if farm_mode {
+                            match r.farm.and_then(|f| f.1) {
+                                Some(v) => {
+                                    ui.label(RichText::new(format!("≈ {}", fmt_rub(v))).size(16.0).family(theme::semibold()).color(GREEN))
+                                        .on_hover_text(tr("Середній лут за одне відкриття (raidsignal.com, PvP)"));
+                                }
+                                None => {
+                                    ui.label(RichText::new(tr("радять гайди")).size(14.0).family(theme::semibold()).color(theme::ACCENT))
+                                        .on_hover_text(tr("Ключ є в гайдах для заробітку, але заміру луту немає"));
+                                }
+                            }
+                        } else {
+                            let frac = (r.score / best).clamp(0.0, 1.0);
+                            let col = if frac >= 0.6 { GREEN } else if frac >= 0.3 { theme::ACCENT } else { theme::MUTED };
+                            ui.label(RichText::new(tf!("лут {}", r.score.round() as i64)).size(16.0).family(theme::semibold()).color(col))
+                                .on_hover_text(tr("Сума ваг контейнерів поруч з дверима"));
+                        }
                         ui.label(theme::small(match r.price {
                             Some(p) => tf!("ключ {}", fmt_rub(p)),
                             None => tr("ключ без ціни").to_string(),
