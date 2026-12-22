@@ -110,6 +110,8 @@ pub struct Progress {
     pub overlay_recent: Vec<String>,
     /// Квести, вибрані для спільного плану рейду.
     pub raid_picked: Vec<String>,
+    /// Квести, про які гравець підтвердив: вони справді ще не виконані.
+    pub seen_quests: BTreeMap<String, BTreeSet<String>>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -154,6 +156,7 @@ impl Default for Progress {
             overlay_size: None,
             overlay_recent: Vec::new(),
             raid_picked: Vec::new(),
+            seen_quests: BTreeMap::new(),
             faction: String::new(),
             nav_compact: false,
             close_to_tray: true,
@@ -185,6 +188,15 @@ impl Progress {
 
     pub fn set_done_in(&mut self, mode: &str, task_id: &str, on: bool) {
         set_flag(&mut self.completed_tasks, mode, task_id, on);
+    }
+
+    pub fn is_seen(&self, task_id: &str) -> bool {
+        self.seen_quests.get(&self.game_mode).is_some_and(|s| s.contains(task_id))
+    }
+
+    pub fn set_seen(&mut self, task_id: &str, on: bool) {
+        let mode = self.game_mode.clone();
+        set_flag(&mut self.seen_quests, &mode, task_id, on);
     }
 
     pub fn replace_active(&mut self, ids: BTreeSet<String>) {

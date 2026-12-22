@@ -1,5 +1,6 @@
 //! Інтерфейс помічника: вкладки «Ціни», «Квести», «Схованка», «Мапи», «Загін».
 
+mod check;
 mod collect;
 mod crafts;
 mod kappa;
@@ -63,6 +64,8 @@ enum QuestView {
     Details,
     Tree,
     Kappa,
+    /// Звірка зданих раніше квестів з грою.
+    Check,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -229,6 +232,8 @@ pub struct App {
     barters: Dataset<api::Barter>,
     craft_view: crafts::CraftState,
     key_view: keys::KeyState,
+    check: check::CheckState,
+    check_auto: bool,
     ammo: ammo::AmmoState,
     boss_view: bosses::BossState,
     /// Історія переходів для кнопок «назад/вперед».
@@ -297,6 +302,8 @@ impl App {
             barters: Dataset::from_cache(Kind::Barters, &tag),
             craft_view: Default::default(),
             key_view: Default::default(),
+            check: Default::default(),
+            check_auto: false,
             ammo: Default::default(),
             boss_view: Default::default(),
             history: Default::default(),
@@ -410,6 +417,10 @@ impl App {
             app.quest_view = QuestView::Tree;
             app.tree.focus = app.selected_task.clone();
         }
+        if std::env::args().any(|a| a.starts_with("--verify")) {
+            app.quest_view = QuestView::Check;
+            app.check_auto = std::env::args().any(|a| a == "--verify-confirm");
+        }
         if std::env::args().any(|a| a == "--kappa") {
             app.quest_view = QuestView::Kappa;
         }
@@ -478,6 +489,8 @@ impl App {
         let tag = self.tag();
         self.items = Dataset::from_cache(Kind::Items, &tag);
         self.tasks = Dataset::from_cache(Kind::Tasks, &tag);
+        // Незавершена звірка й скасування стосуються попереднього режиму гри.
+        self.check = Default::default();
         self.stations = Dataset::from_cache(Kind::Hideout, &tag);
         self.maps = Dataset::from_cache(Kind::Maps, &tag);
         self.goons = Dataset::from_cache(Kind::Goons, &tag);
@@ -1315,6 +1328,18 @@ impl App {
                     }
                 });
 
+                let unsure = self.check_count();
+                if unsure > 0 || self.quest_view == QuestView::Check {
+                    let label = theme::with_icon(theme::I_CHECK, &tf!("Звірити з грою ({})", unsure));
+                    if ui
+                        .button(label)
+                        .on_hover_text(tr("Програма не бачить квести, здані раніше за логи гри. Звірте список — це кілька хвилин."))
+                        .clicked()
+                    {
+                        self.quest_view = QuestView::Check;
+                    }
+                }
+
                 let mine = |t: &&Task| quests::for_faction(t, &self.progress);
                 let kappa_total = self.tasks.data.iter().filter(mine).filter(|t| t.kappa_required).count();
                 let kappa_done = self
@@ -1445,6 +1470,10 @@ impl App {
                     action = self.kappa_view(ui);
                     return;
                 }
+                if self.quest_view == QuestView::Check {
+                    self.check_view(ui);
+                    return;
+                }
                 let task = self
                     .selected_task
                     .as_ref()
@@ -1474,8 +1503,8 @@ impl App {
 
         if clicked.is_some() {
             self.selected_task = clicked;
-            // На екрані Каппи вибраний квест не видно — показуємо його опис.
-            if self.quest_view == QuestView::Kappa {
+            // На екранах Каппи й звірки вибраний квест не видно — показуємо його опис.
+            if matches!(self.quest_view, QuestView::Kappa | QuestView::Check) {
                 self.quest_view = QuestView::Details;
             }
         }

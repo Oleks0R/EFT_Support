@@ -147,6 +147,24 @@ impl App {
         self.tracker_push(ctx, task_id, if done { "completed" } else { "uncompleted" });
     }
 
+    /// Відправити той самий стан для багатьох квестів: по черзі, щоб не впертися в ліміт запитів.
+    pub(super) fn tracker_push_many(&mut self, ctx: &egui::Context, ids: Vec<String>, state: &'static str) {
+        let can_write = self.tt.info.as_ref().is_some_and(|i| i.can("WP"));
+        if !self.progress.tracker_sync || !can_write || ids.is_empty() {
+            return;
+        }
+        let Some(token) = self.progress.token().map(str::to_string) else {
+            return;
+        };
+        self.spawn_tracker(ctx, move || {
+            let send = |id: &String| {
+                std::thread::sleep(std::time::Duration::from_millis(300));
+                tracker::set_task(&token, id, state)
+            };
+            TrackerMsg::Written(ids.iter().try_for_each(send))
+        });
+    }
+
     /// Відправити стан квесту (`completed`/`uncompleted`/`active`/`failed`).
     pub(super) fn tracker_push(&mut self, ctx: &egui::Context, task_id: &str, state: &'static str) {
         let can_write = self.tt.info.as_ref().is_some_and(|i| i.can("WP"));

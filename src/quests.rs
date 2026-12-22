@@ -79,6 +79,17 @@ pub fn implied_done(tasks: &[Task], p: &Progress) -> Vec<String> {
     found
 }
 
+/// Невиконані квести, про які варто спитати гравця: логи могли початися вже після їх здачі.
+/// Перші мають бути видимі в грі, якщо їх не здано; другі може ховати рівень довіри чи сюжет.
+pub fn unsure<'a>(tasks: &'a [Task], p: &Progress, level: i64) -> (Vec<&'a Task>, Vec<&'a Task>) {
+    tasks
+        .iter()
+        .filter(|t| for_faction(t, p) && !p.is_done(&t.id) && !p.is_active(&t.id) && !p.is_seen(&t.id))
+        .filter(|t| level <= 0 || t.min_player_level <= level)
+        .filter(|t| t.task_requirements.iter().all(|r| requirement_met(r, p)))
+        .partition(|t| !t.story_gated && t.trader_requirements.is_empty())
+}
+
 /// Усі квести на шляху до Каппи (позначені нею й усе, що їм передує) від перших до останніх:
 /// (індекс у `tasks`, скільки невиконаних квестів шляху чекають на цей).
 pub fn kappa_path(tasks: &[Task], p: &Progress) -> Vec<(usize, usize)> {
@@ -328,6 +339,27 @@ mod tests {
         assert_eq!(ids(kappa_path(&tasks, &p)), want(&[("a", 2), ("x", 1), ("b", 1), ("end", 0)]));
         p.set_done("b", true);
         assert_eq!(ids(kappa_path(&tasks, &p))[0], ("a".to_string(), 1), "виконані не рахуються");
+    }
+
+    #[test]
+    fn unsure_asks_only_about_open_quests() {
+        let mut gated = task("gated", 1, &[]);
+        gated.story_gated = true;
+        let mut ll = task("ll", 1, &[]);
+        ll.trader_requirements = vec![Default::default()];
+        let tasks = vec![task("a", 1, &[]), task("b", 1, &[("a", &["complete"])]), task("high", 30, &[]), task("act", 1, &[]), gated, ll];
+        let mut p = Progress::default();
+        p.set_active_in("regular", "act", true);
+        let ids = |v: Vec<&Task>| v.iter().map(|t| t.id.clone()).collect::<Vec<_>>();
+        let (ask, maybe) = unsure(&tasks, &p, 10);
+        assert_eq!(ids(ask), ["a"]);
+        assert_eq!(ids(maybe), ["gated", "ll"]);
+        // Позначили виконаним — далі питаємо про наступний у ланцюжку.
+        p.set_done("a", true);
+        assert_eq!(ids(unsure(&tasks, &p, 10).0), ["b"]);
+        // Підтвердили, що він справді ще в грі, — більше не питаємо.
+        p.set_seen("b", true);
+        assert!(unsure(&tasks, &p, 10).0.is_empty());
     }
 
     #[test]
