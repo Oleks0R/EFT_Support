@@ -28,7 +28,7 @@ pub struct LogState {
     dir_input: String,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) enum Source {
     Active,
     Available,
@@ -38,7 +38,7 @@ pub(super) enum Source {
 
 pub struct RaidState {
     pub(super) source: Source,
-    kappa_only: bool,
+    pub(super) kappa_only: bool,
     selected_map: Option<String>,
     /// Користувач сам обрав мапу — тоді не перемикаємо на поточну.
     manual: bool,
@@ -62,7 +62,7 @@ impl Default for RaidState {
 }
 
 /// Чи стосується квест цієї мапи (обов'язкові цілі на ній або мапа квесту).
-fn touches(task: &Task, map_id: &str) -> bool {
+pub(super) fn touches(task: &Task, map_id: &str) -> bool {
     task.map.as_ref().is_some_and(|m| m.id == map_id)
         || task
             .objectives
@@ -71,10 +71,74 @@ fn touches(task: &Task, map_id: &str) -> bool {
 }
 
 /// Предмет, який треба взяти з собою.
-struct Bring {
-    item: ItemRef,
-    count: i64,
-    why: BTreeSet<String>,
+pub(super) struct Bring {
+    pub(super) item: ItemRef,
+    pub(super) count: i64,
+    pub(super) why: BTreeSet<String>,
+}
+
+/// Що потрібно квестам: ключі, предмети з собою і предмети, які треба знайти.
+#[derive(Default)]
+pub(super) struct Needs {
+    pub(super) keys: BTreeMap<Vec<String>, (Vec<ItemRef>, BTreeSet<String>)>,
+    pub(super) bring: BTreeMap<String, Bring>,
+    pub(super) find: BTreeMap<String, (ItemRef, BTreeSet<String>)>,
+}
+
+/// `on` — чи виконується ціль на потрібній мапі.
+pub(super) fn needs(tasks: &[Task], on: &dyn Fn(&Objective) -> bool) -> Needs {
+    let Needs { mut keys, mut bring, mut find } = Needs::default();
+    for t in tasks {
+        for o in t.objectives.iter().filter(|o| on(o) || o.maps.is_empty()) {
+            for opt in o.key_options() {
+                let mut ids: Vec<String> = opt.iter().map(|k| k.id.clone()).collect();
+                ids.sort();
+                let e = keys
+                    .entry(ids)
+                    .or_insert_with(|| (opt.iter().map(|k| (*k).clone()).collect(), BTreeSet::new()));
+                e.1.insert(t.name.clone());
+            }
+            if !on(o) {
+                continue;
+            }
+            let mut add = |item: &ItemRef, n: i64| {
+                let b = bring.entry(item.id.clone()).or_insert_with(|| Bring {
+                    item: item.clone(),
+                    count: 0,
+                    why: BTreeSet::new(),
+                });
+                b.count += n.max(1);
+                b.why.insert(t.name.clone());
+            };
+            match o.r#type.as_str() {
+                "plantItem" => {
+                    if let Some(i) = o.items().next() {
+                        add(i, o.count);
+                    }
+                }
+                "mark" => {
+                    if let Some(i) = &o.marker_item {
+                        add(i, 1);
+                    }
+                }
+                "useItem" => {
+                    if let Some(i) = o.use_any.iter().flatten().next() {
+                        add(i, o.count);
+                    }
+                }
+                "findQuestItem" => {
+                    if let Some(i) = &o.quest_item {
+                        find.entry(i.id.clone())
+                            .or_insert_with(|| (i.clone(), BTreeSet::new()))
+                            .1
+                            .insert(t.name.clone());
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    Needs { keys, bring, find }
 }
 
 impl App {
@@ -111,6 +175,17 @@ impl App {
         self.log.error = u.error;
         if u.location.is_some() {
             self.log.location = u.location;
+        }
+        // Почався рейд: на другому моніторі одразу його мапа. Давні події (вікно довго було
+        // в треї) не перемикають вкладку.
+        if u.live
+            && u.raid_started
+            && self.progress.auto_raid_screen
+            && crate::store::now().saturating_sub(u.at) < 1800
+            && let Some(id) = self.current_map().map(|m| m.id.clone())
+        {
+            self.open_live_map(&id);
+            self.live.raid = true;
         }
         if u.session_mode.is_some() {
             self.log.session_mode = u.session_mode;
@@ -520,6 +595,14 @@ impl App {
         if let Some(m) = self.current_map() {
             ui.label(tf!("Останній рейд: {}", m.name));
         }
+        self.mode_warning(ui);
+        for r in self.log.recent.iter().rev().take(3) {
+            ui.colored_label(GREEN, r);
+        }
+    }
+
+    /// Гра запущена в іншому режимі, ніж обрано в програмі.
+    pub(super) fn mode_warning(&self, ui: &mut egui::Ui) {
         if let Some(mode) = &self.log.session_mode
             && *mode != self.progress.game_mode
         {
@@ -529,9 +612,6 @@ impl App {
                 _ => "PvP",
             };
             ui.colored_label(GOLD, tf!("Гра зараз у режимі {} — перемкніть режим угорі, щоб бачити ці квести.", name));
-        }
-        for r in self.log.recent.iter().rev().take(3) {
-            ui.colored_label(GREEN, r);
         }
     }
 
@@ -647,9 +727,7 @@ impl App {
         ui.add_space(6.0);
 
         // Ключі та предмети з цілей.
-        let mut keys: BTreeMap<Vec<String>, (Vec<ItemRef>, BTreeSet<String>)> = BTreeMap::new();
-        let mut bring: BTreeMap<String, Bring> = BTreeMap::new();
-        let mut find: BTreeMap<String, (ItemRef, BTreeSet<String>)> = BTreeMap::new();
+        let Needs { keys, bring, find } = needs(&tasks, &on);
         // Що здати торговцю: (предмет, скільки, FIR, для чого).
         let mut give: BTreeMap<String, (ItemRef, i64, bool, BTreeSet<String>)> = BTreeMap::new();
         for t in &tasks {
@@ -659,54 +737,6 @@ impl App {
                     e.1 += o.count.max(1);
                     e.2 |= o.found_in_raid;
                     e.3.insert(t.name.clone());
-                }
-            }
-            for o in t.objectives.iter().filter(|o| on(o) || o.maps.is_empty()) {
-                for opt in o.key_options() {
-                    let mut ids: Vec<String> = opt.iter().map(|k| k.id.clone()).collect();
-                    ids.sort();
-                    let e = keys
-                        .entry(ids)
-                        .or_insert_with(|| (opt.iter().map(|k| (*k).clone()).collect(), BTreeSet::new()));
-                    e.1.insert(t.name.clone());
-                }
-                if !on(o) {
-                    continue;
-                }
-                let mut add = |item: &ItemRef, n: i64| {
-                    let b = bring.entry(item.id.clone()).or_insert_with(|| Bring {
-                        item: item.clone(),
-                        count: 0,
-                        why: BTreeSet::new(),
-                    });
-                    b.count += n.max(1);
-                    b.why.insert(t.name.clone());
-                };
-                match o.r#type.as_str() {
-                    "plantItem" => {
-                        if let Some(i) = o.items().next() {
-                            add(i, o.count);
-                        }
-                    }
-                    "mark" => {
-                        if let Some(i) = &o.marker_item {
-                            add(i, 1);
-                        }
-                    }
-                    "useItem" => {
-                        if let Some(i) = o.use_any.iter().flatten().next() {
-                            add(i, o.count);
-                        }
-                    }
-                    "findQuestItem" => {
-                        if let Some(i) = &o.quest_item {
-                            find.entry(i.id.clone())
-                                .or_insert_with(|| (i.clone(), BTreeSet::new()))
-                                .1
-                                .insert(t.name.clone());
-                        }
-                    }
-                    _ => {}
                 }
             }
         }

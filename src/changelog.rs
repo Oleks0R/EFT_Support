@@ -1,0 +1,105 @@
+//! Що нового у версіях: показується один раз після оновлення (див. `app/intro.rs`).
+//! Новий випуск — новий запис зверху; тест не дасть забути про поточну версію.
+
+use crate::i18n::{self, Lang};
+use crate::updater::is_newer;
+
+pub struct Release {
+    pub version: &'static str,
+    /// (українською, англійською, російською)
+    changes: &'static [(&'static str, &'static str, &'static str)],
+}
+
+impl Release {
+    pub fn lines(&self) -> impl Iterator<Item = &'static str> {
+        let lang = i18n::current();
+        self.changes.iter().map(move |c| match lang {
+            Lang::Uk => c.0,
+            Lang::En => c.1,
+            Lang::Ru => c.2,
+        })
+    }
+}
+
+/// Від найновішої до найстарішої.
+const RELEASES: &[Release] = &[
+    Release {
+        version: "0.4.17",
+        changes: &[
+            (
+                "Екран рейду: коли починається рейд, програма сама відкриває його мапу з вашими квестами та ключами. Зручно на другому моніторі.",
+                "Raid screen: when a raid starts, the app opens its map with your quests and keys. Handy on a second monitor.",
+                "Экран рейда: когда начинается рейд, программа сама открывает его карту с вашими квестами и ключами. Удобно на втором мониторе.",
+            ),
+            (
+                "Програма пам'ятає розмір і місце вікна, останню вкладку та фільтри.",
+                "The app remembers the window size and position, the last tab and filters.",
+                "Программа помнит размер и место окна, последнюю вкладку и фильтры.",
+            ),
+            (
+                "Масштаб інтерфейсу 80–150% у налаштуваннях або клавішами Ctrl і + / −.",
+                "Interface scale of 80–150% in the settings or with Ctrl and + / −.",
+                "Масштаб интерфейса 80–150% в настройках или клавишами Ctrl и + / −.",
+            ),
+            (
+                "Підказки для першого запуску та це вікно зі змінами після оновлення.",
+                "First-run steps, and this window with changes after an update.",
+                "Подсказки для первого запуска и это окно с изменениями после обновления.",
+            ),
+        ],
+    },
+    Release {
+        version: "0.4.16",
+        changes: &[(
+            "Перевірка оновлень: значок біля версії внизу праворуч і кнопка в налаштуваннях.",
+            "Update check: an icon next to the version at the bottom right and a button in the settings.",
+            "Проверка обновлений: значок возле версии внизу справа и кнопка в настройках.",
+        )],
+    },
+    Release {
+        version: "0.4.15",
+        changes: &[
+            (
+                "«Звірити з грою» у вкладці «Квести»: позначає квести, які ви здали раніше і яких немає в логах гри.",
+                "“Check against the game” in the Quests tab: marks quests you completed earlier that are not in the game logs.",
+                "«Сверить с игрой» во вкладке «Квесты»: отмечает квесты, которые вы сдали раньше и которых нет в логах игры.",
+            ),
+            (
+                "Дерево квестів: клік по квесту відкриває збоку його опис.",
+                "Quest tree: clicking a quest opens its details on the side.",
+                "Дерево квестов: клик по квесту открывает сбоку его описание.",
+            ),
+        ],
+    },
+];
+
+/// Зміни, яких користувач ще не бачив: новіші за `seen` і не новіші за `current`.
+/// Порожній `seen` (версії до появи цього вікна) — лише поточна версія.
+pub fn since(seen: &str, current: &str) -> Vec<&'static Release> {
+    RELEASES
+        .iter()
+        .filter(|r| !is_newer(r.version, current))
+        .filter(|r| if seen.is_empty() { r.version == current } else { is_newer(r.version, seen) })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn current_version_is_described() {
+        let v = crate::updater::CURRENT;
+        assert!(RELEASES.iter().any(|r| r.version == v), "додайте зміни версії {v} у changelog.rs");
+        assert!(RELEASES.windows(2).all(|w| is_newer(w[0].version, w[1].version)), "нові версії — зверху");
+    }
+
+    #[test]
+    fn shows_only_unseen_releases() {
+        let v = |seen, cur| since(seen, cur).iter().map(|r| r.version).collect::<Vec<_>>();
+        assert_eq!(v("0.4.15", "0.4.17"), ["0.4.17", "0.4.16"]);
+        assert_eq!(v("", "0.4.17"), ["0.4.17"]);
+        assert_eq!(v("0.4.15", "0.4.16"), ["0.4.16"], "майбутню версію не показуємо");
+        assert!(v("0.4.17", "0.4.17").is_empty());
+    }
+}

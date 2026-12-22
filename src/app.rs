@@ -14,11 +14,13 @@ pub(crate) mod theme;
 mod ammo;
 mod bosses;
 mod history;
+mod intro;
 mod settings;
 mod storyline;
 mod armor;
 mod overlay;
 mod search;
+pub(crate) mod session;
 mod trade;
 mod traders;
 mod update;
@@ -39,7 +41,7 @@ const GREEN: Color32 = theme::GREEN;
 const RED: Color32 = theme::RED;
 const GOLD: Color32 = theme::ACCENT;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Tab {
     Prices,
     Trade,
@@ -59,7 +61,7 @@ enum Tab {
     Keys,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum QuestView {
     Details,
     Tree,
@@ -68,7 +70,7 @@ enum QuestView {
     Check,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum ItemSort {
     Name,
     Flea,
@@ -251,6 +253,8 @@ pub struct App {
     /// Значок у треї (поки він живе, його видно).
     tray: Option<crate::tray::Tray>,
     start_hidden: bool,
+    session: session::SessionState,
+    intro: intro::Intro,
     settings: settings::SettingsState,
     images: crate::images::ImageCache,
     live: livemap::LiveMapState,
@@ -317,6 +321,8 @@ impl App {
             implied_sig: Default::default(),
             tray: crate::tray::init(cc),
             start_hidden: false,
+            session: Default::default(),
+            intro: Default::default(),
             settings: Default::default(),
             images: Default::default(),
             live: Default::default(),
@@ -330,6 +336,8 @@ impl App {
             alt_tasks: HashMap::new(),
         };
         i18n::set(Lang::from_code(&app.progress.ui_lang));
+        cc.egui_ctx.set_zoom_factor(app.progress.ui_zoom);
+        app.session_restore();
         app.load_alt_names(&cc.egui_ctx);
         app.load_map_meta(&cc.egui_ctx, false);
         app.start_log_watcher(&cc.egui_ctx);
@@ -364,7 +372,10 @@ impl App {
                 _ => Tab::Prices,
             };
         }
-        app.selected_map = arg("--map");
+        if let Some(m) = arg("--map") {
+            app.selected_map = Some(m);
+        }
+        app.live.raid = args.iter().any(|a| a == "--raid-screen");
         app.stats.day = arg("--stats-day");
         app.live.view.open_popup = arg("--quest-popup");
         // Для перевірки: мова інтерфейсу на цей запуск і текст у пошуку цін.
@@ -427,6 +438,7 @@ impl App {
         if let Some(q) = arg("--station") {
             app.selected_station = find(&q, app.stations.data.iter().map(|s| (s.id.as_str(), s.name.as_str())));
         }
+        app.intro_start();
         app
     }
 
@@ -607,6 +619,9 @@ impl App {
             } else {
                 ctx.request_repaint();
             }
+        }
+        if ctx.input(|i| i.viewport().close_requested()) {
+            self.session_flush();
         }
         let quit = crate::tray::QUIT.load(std::sync::atomic::Ordering::Relaxed);
         if ctx.input(|i| i.viewport().close_requested()) && !quit && self.progress.close_to_tray && self.tray.is_some() {
@@ -1743,6 +1758,20 @@ impl App {
             .as_ref()
             .and_then(|id| all_maps.iter().find(|m| &m.id == id))
             .cloned();
+        if self.live.raid
+            && let Some(m) = &map
+        {
+            egui::Panel::right("raid_screen")
+                .resizable(true)
+                .default_size(400.0)
+                .min_size(280.0)
+                .frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin::same(12)))
+                .show(ui, |ui| self.raid_screen_panel(ui, m));
+            egui::CentralPanel::default()
+                .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(8)))
+                .show(ui, |ui| self.live_map_central(ui, m));
+            return;
+        }
         egui::Panel::left("maps_list")
             .resizable(true)
             .default_size(240.0)
@@ -1820,7 +1849,9 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         self.images.pump(&ctx);
         self.take_screenshot(&ctx);
+        self.session_tick(&ctx);
         self.handle_close(&ctx);
+        self.intro_ui(&ctx);
         self.sync_implied_progress();
         self.stats_tick(&ctx);
         self.navigation(&ctx);

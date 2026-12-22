@@ -199,7 +199,7 @@ pub fn meta_for<'a>(metas: &'a [MapMeta], map: &MapInfo) -> Option<&'a MapMeta> 
     })
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum QuestPoints {
     /// Лише прийняті квести.
     Mine,
@@ -208,7 +208,7 @@ pub enum QuestPoints {
 }
 
 /// Шари мапи, які можна вмикати.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, serde::Serialize, serde::Deserialize)]
 pub enum LayerKind {
     ExitPmc,
     ExitScav,

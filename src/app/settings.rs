@@ -2,7 +2,7 @@
 
 use eframe::egui::{self, RichText};
 
-use super::{App, GOLD, GREEN, RED, overlay, theme};
+use super::{App, GOLD, GREEN, RED, overlay, session, theme};
 use crate::i18n::{self, Lang, tr};
 use crate::{market, store, tray};
 
@@ -12,6 +12,8 @@ pub(super) struct SettingsState {
     status: Option<(String, bool)>,
     /// Стан автозапуску читаємо з реєстру один раз.
     autostart: Option<bool>,
+    /// Масштаб, поки повзунок тягнуть: застосовуємо, коли відпустять.
+    zoom: Option<f32>,
 }
 
 impl App {
@@ -26,6 +28,8 @@ impl App {
                     ui.add_space(8.0);
                     self.settings_language(ui, &ctx);
                     ui.add_space(8.0);
+                    self.settings_zoom(ui, &ctx);
+                    ui.add_space(8.0);
                     self.settings_background(ui);
                     ui.add_space(8.0);
                     self.settings_overlay(ui, &ctx);
@@ -36,6 +40,9 @@ impl App {
                     ui.add_space(8.0);
                     theme::section(ui, theme::I_INFO, tr("Про програму"), |ui| {
                         self.update_settings(ui);
+                        if ui.button(tr("Що нового")).clicked() {
+                            self.intro_news();
+                        }
                         ui.label(theme::small(tr("Дані: tarkov.dev. Програма не пов’язана з Battlestate Games.")));
                     });
                     if let Some((text, ok)) = &self.settings.status {
@@ -73,6 +80,34 @@ impl App {
                 self.progress.game_mode = mode;
                 self.data_settings_changed(ctx);
             }
+        });
+    }
+
+    fn settings_zoom(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        theme::section(ui, theme::I_SEARCH, tr("Масштаб інтерфейсу"), |ui| {
+            let current = self.progress.ui_zoom;
+            ui.horizontal(|ui| {
+                let mut z = self.settings.zoom.unwrap_or(current);
+                let r = ui.add(
+                    egui::Slider::new(&mut z, session::ZOOM_MIN..=session::ZOOM_MAX)
+                        .step_by(0.05)
+                        .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                        .custom_parser(|s| s.trim().trim_end_matches('%').parse::<f64>().ok().map(|v| v / 100.0)),
+                );
+                if r.changed() {
+                    self.settings.zoom = Some(z);
+                }
+                // Під час перетягування масштаб не міняємо: повзунок тікав би з-під миші.
+                if !r.is_pointer_button_down_on()
+                    && let Some(z) = self.settings.zoom.take()
+                {
+                    ctx.set_zoom_factor(z);
+                }
+                if (current - 1.0).abs() > 0.001 && ui.button("100%").clicked() {
+                    ctx.set_zoom_factor(1.0);
+                }
+            });
+            ui.label(theme::small(tr("Також Ctrl і + / −, а Ctrl і 0 повертає 100%.")));
         });
     }
 
@@ -207,6 +242,11 @@ impl App {
                 self.progress.log_sync = on;
                 self.progress.save();
                 self.start_log_watcher(ctx);
+            }
+            let mut auto = self.progress.auto_raid_screen;
+            if ui.add_enabled(on, egui::Checkbox::new(&mut auto, tr("Відкривати екран рейду, коли починається рейд"))).changed() {
+                self.progress.auto_raid_screen = auto;
+                self.progress.save();
             }
             ui.label(theme::small(tr("Читає лише логи гри на цьому комп’ютері, нічого нікуди не надсилає.")));
         });

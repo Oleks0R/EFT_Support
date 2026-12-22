@@ -42,6 +42,10 @@ pub struct LogUpdate {
     pub account_id: Option<String>,
     /// `false` для першого проходу (історія), `true` — для нових подій під час роботи.
     pub live: bool,
+    /// З'явився запис про новий рейд (мапа — у `location`).
+    pub raid_started: bool,
+    /// Коли прочитано (unix-час).
+    pub at: u64,
     pub error: Option<String>,
 }
 
@@ -184,12 +188,15 @@ impl Watcher {
     }
 
     /// Остання локація з application-логу найновішої сесії (читаємо лише нове).
-    fn update_location(&mut self, dir: &Path) {
+    /// Повертає `true`, якщо з'явився новий рейд.
+    fn update_location(&mut self, dir: &Path) -> bool {
+        let mut started = false;
         for f in files_with(dir, "application") {
             let off = self.app_offsets.get(&f).copied().unwrap_or(0);
             if let Some((text, new_off)) = read_new(&f, off) {
                 if let Some(c) = self.re_loc.captures_iter(&text).last() {
                     self.location = Some(c[1].to_string());
+                    started = true;
                 }
                 if let Some(c) = self.re_account.captures_iter(&text).last() {
                     self.account_id = Some(c[1].to_string());
@@ -197,6 +204,7 @@ impl Watcher {
                 self.app_offsets.insert(f, new_off);
             }
         }
+        started
     }
 
     fn scan(&mut self, game_dir: &Path, offsets: &mut BTreeMap<String, u64>) -> LogUpdate {
@@ -254,7 +262,7 @@ impl Watcher {
             }
         }
         if let Some(dir) = &newest {
-            self.update_location(dir);
+            up.raid_started = self.update_location(dir);
             up.session_mode = self.folder_mode(dir);
         }
         if self.account_id.is_none() {
@@ -292,7 +300,9 @@ pub fn spawn_watcher(
                 Some(dir) => {
                     let mut up = w.scan(&dir, &mut offsets);
                     up.live = !first;
+                    up.at = crate::store::now();
                     let changed = first
+                        || up.raid_started
                         || !up.events.is_empty()
                         || up.error.is_some()
                         || !up.offsets.is_empty();
@@ -328,6 +338,23 @@ pub fn spawn_watcher(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notices_a_new_raid_once() {
+        let dir = std::env::temp_dir().join(format!("eft_helper_raid_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("application_000.log");
+        let raid = |map: &str| format!("x|TRACE-NetworkGameCreate profileStatus: 'Profileid:a, Location: {map}, Sid: s'\n");
+        std::fs::write(&file, raid("bigmap")).unwrap();
+        let mut w = Watcher::new();
+        assert!(w.update_location(&dir));
+        assert!(!w.update_location(&dir), "той самий рейд удруге не рахуємо");
+        std::fs::write(&file, raid("bigmap") + &raid("bigmap")).unwrap();
+        assert!(w.update_location(&dir), "новий рейд на тій самій мапі");
+        assert_eq!(w.location.as_deref(), Some("bigmap"));
+        let _ = std::fs::remove_file(&file);
+        let _ = std::fs::remove_dir(&dir);
+    }
 
     #[test]
     fn parses_account_id() {

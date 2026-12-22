@@ -4,6 +4,7 @@
 mod i18n;
 mod api;
 mod app;
+mod changelog;
 mod store;
 mod story;
 mod story_tr;
@@ -265,14 +266,15 @@ fn main() -> eframe::Result<()> {
         .position(|a| a == "--window-size")
         .and_then(|i| args.get(i + 1))
         .and_then(|s| s.split_once('x'))
-        .and_then(|(w, h)| Some([w.parse::<f32>().ok()?, h.parse::<f32>().ok()?]))
-        .unwrap_or([1280.0, 820.0]);
+        .and_then(|(w, h)| Some([w.parse::<f32>().ok()?, h.parse::<f32>().ok()?]));
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title(i18n::tr("EFT Помічник"))
-            .with_inner_size(size)
-            .with_icon(std::sync::Arc::new(tray::window_icon()))
-            .with_min_inner_size([900.0, 560.0]),
+        viewport: app::session::restore_window(
+            egui::ViewportBuilder::default()
+                .with_title(i18n::tr("EFT Помічник"))
+                .with_icon(std::sync::Arc::new(tray::window_icon()))
+                .with_min_inner_size([900.0, 560.0]),
+            size,
+        ),
         ..Default::default()
     };
     eframe::run_native(

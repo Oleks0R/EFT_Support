@@ -2,7 +2,7 @@
 
 use eframe::egui::{self, RichText};
 
-use super::{App, GOLD, Msg, Payload, RED, State, Tab, map_details, quests, theme};
+use super::{App, GOLD, GREEN, Msg, Payload, RED, State, Tab, collect, map_details, quests, raid, theme};
 use crate::api::{MapInfo, Task};
 use crate::i18n::tr;
 use crate::mapview::{self, MapMeta, MapView, QuestMark, QuestPoints};
@@ -14,6 +14,8 @@ pub struct LiveMapState {
     error: Option<String>,
     pub view: MapView,
     pub(super) show_info: bool,
+    /// Екран рейду: мапа на все вікно, а поруч квести й ключі саме для неї.
+    pub(super) raid: bool,
 }
 
 impl Default for LiveMapState {
@@ -24,6 +26,7 @@ impl Default for LiveMapState {
             error: None,
             view: MapView::default(),
             show_info: false,
+            raid: false,
         }
     }
 }
@@ -123,6 +126,8 @@ impl App {
             ui.separator();
             ui.selectable_value(&mut self.live.show_info, false, tr("Мапа"));
             ui.selectable_value(&mut self.live.show_info, true, tr("Інформація"));
+            ui.toggle_value(&mut self.live.raid, theme::with_icon(theme::I_RAID, tr("Екран рейду")))
+                .on_hover_text(tr("Лише мапа, ваші прийняті квести та ключі для неї. Відкривається сам, коли починається рейд."));
             if let Some((gmap, ago)) = latest_goons(self) {
                 ui.separator();
                 let here = gmap == map.name;
@@ -200,7 +205,7 @@ impl App {
     /// Невиконані квести цієї мапи, які зараз варто показувати (з кількістю точок).
     fn map_quests(&self, map: &MapInfo) -> Vec<(&Task, usize)> {
         let level = self.progress.level();
-        let mine_only = self.live.view.quest_points == QuestPoints::Mine;
+        let mine_only = self.live.raid || self.live.view.quest_points == QuestPoints::Mine;
         let mut out: Vec<(&Task, usize)> = self
             .tasks
             .data
@@ -243,6 +248,11 @@ impl App {
             tr("Прийняті й доступні квести на цій мапі")
         }));
         ui.add_space(6.0);
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| self.map_quest_rows(ui, map, false));
+    }
+
+    /// Рядки квестів мапи; `goals` — ще й що саме тут зробити.
+    fn map_quest_rows(&mut self, ui: &mut egui::Ui, map: &MapInfo, goals: bool) {
         let meta = mapview::meta_for(&self.live.metas, map).cloned();
         let list: Vec<(Task, usize, bool)> = self
             .map_quests(map)
@@ -255,7 +265,7 @@ impl App {
         }
         let mut done: Option<String> = None;
         let mut open: Option<String> = None;
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             for (i, (t, n, active)) in list.iter().enumerate() {
                 let selected = self.live.view.highlight_task.as_deref() == Some(t.id.as_str());
@@ -287,6 +297,16 @@ impl App {
                     }
                 }
                 resp.on_hover_text(tr("Клік — показати на мапі, подвійний клік — відкрити квест"));
+                if goals {
+                    for o in t.objectives.iter().filter(|o| o.on_map(&map.id) || (o.maps.is_empty() && !o.optional)) {
+                        ui.horizontal_top(|ui| {
+                            ui.add_space(34.0);
+                            let text = RichText::new(&o.description).size(13.0);
+                            ui.add(egui::Label::new(if o.optional { text.color(theme::MUTED) } else { text }).wrap());
+                        });
+                    }
+                    ui.add_space(6.0);
+                }
             }
         });
         if let Some(id) = done {
@@ -303,6 +323,85 @@ impl App {
             self.tab = Tab::Quests;
         }
     }
+
+    /// Права панель екрана рейду: квести з цілями, ключі та предмети для цієї мапи.
+    pub(super) fn raid_screen_panel(&mut self, ui: &mut egui::Ui, map: &MapInfo) {
+        let tasks: Vec<Task> = self
+            .tasks
+            .data
+            .iter()
+            .filter(|t| self.progress.is_active(&t.id) && !self.progress.is_done(&t.id) && raid::touches(t, &map.id))
+            .cloned()
+            .collect();
+        let need = raid::needs(&tasks, &|o| o.on_map(&map.id));
+        let farm: Vec<_> = super::keys::farm_keys(map).into_iter().filter(|(k, _)| self.progress.has_key(&k.id)).collect();
+        let why = |w: &std::collections::BTreeSet<String>| w.iter().cloned().collect::<Vec<_>>().join(", ");
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            self.mode_warning(ui);
+            theme::section(ui, theme::I_QUESTS, tr("Ваші квести тут"), |ui| self.map_quest_rows(ui, map, true));
+            if !need.keys.is_empty() || !farm.is_empty() {
+                ui.add_space(8.0);
+                theme::section(ui, theme::I_KEY, tr("Ключі"), |ui| {
+                    for (opts, w) in need.keys.values() {
+                        let has = opts.iter().any(|k| self.progress.has_key(&k.id));
+                        for (i, k) in opts.iter().enumerate() {
+                            ui.horizontal(|ui| {
+                                collect::icon(&mut self.images, ui, k.icon_link.as_deref(), 28.0);
+                                if i > 0 {
+                                    ui.label(theme::small(tr("або")));
+                                }
+                                if self.progress.has_key(&k.id) {
+                                    theme::chip(ui, tr("є"), GREEN, theme::GREEN_BG);
+                                } else if !has && i == 0 {
+                                    theme::chip(ui, tr("немає"), RED, theme::RED_BG);
+                                }
+                                ui.add(egui::Label::new(&k.name).truncate());
+                            });
+                        }
+                        ui.label(theme::small(why(w)));
+                    }
+                    if !farm.is_empty() {
+                        ui.add_space(4.0);
+                        ui.label(theme::small(tr("Ваші ключі для фарму")));
+                        for (k, _) in &farm {
+                            ui.horizontal(|ui| {
+                                collect::icon(&mut self.images, ui, k.icon_link.as_deref(), 28.0);
+                                ui.add(egui::Label::new(&k.name).truncate());
+                            });
+                        }
+                    }
+                });
+            }
+            if !need.bring.is_empty() {
+                ui.add_space(8.0);
+                theme::section(ui, theme::I_COLLECT, tr("Взяти з собою"), |ui| {
+                    for b in need.bring.values() {
+                        ui.horizontal(|ui| {
+                            collect::icon(&mut self.images, ui, b.item.icon_link.as_deref(), 28.0);
+                            ui.label(RichText::new(format!("×{}", b.count)).color(GOLD));
+                            ui.add(egui::Label::new(&b.item.name).truncate());
+                        })
+                        .response
+                        .on_hover_text(why(&b.why));
+                    }
+                });
+            }
+            if !need.find.is_empty() {
+                ui.add_space(8.0);
+                theme::section(ui, theme::I_SEARCH, tr("Знайти на локації"), |ui| {
+                    for (item, w) in need.find.values() {
+                        ui.horizontal(|ui| {
+                            collect::icon(&mut self.images, ui, item.icon_link.as_deref(), 28.0);
+                            ui.add(egui::Label::new(&item.name).truncate());
+                        })
+                        .response
+                        .on_hover_text(why(w));
+                    }
+                });
+            }
+        });
+    }
+
     /// Відкрити мапу у вкладці «Мапи» з точками квестів.
     pub(super) fn open_live_map(&mut self, map_id: &str) {
         self.selected_map = Some(map_id.to_string());

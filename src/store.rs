@@ -112,6 +112,14 @@ pub struct Progress {
     pub raid_picked: Vec<String>,
     /// Квести, про які гравець підтвердив: вони справді ще не виконані.
     pub seen_quests: BTreeMap<String, BTreeSet<String>>,
+    /// Масштаб інтерфейсу (0.8–1.5).
+    pub ui_zoom: f32,
+    /// Коли починається рейд, відкривати екран рейду.
+    pub auto_raid_screen: bool,
+    /// Кроки першого запуску пройдено або пропущено.
+    pub onboarded: bool,
+    /// Версія, зміни якої користувач уже бачив.
+    pub last_version: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -157,6 +165,10 @@ impl Default for Progress {
             overlay_recent: Vec::new(),
             raid_picked: Vec::new(),
             seen_quests: BTreeMap::new(),
+            ui_zoom: 1.0,
+            auto_raid_screen: true,
+            onboarded: false,
+            last_version: String::new(),
             faction: String::new(),
             nav_compact: false,
             close_to_tray: true,
