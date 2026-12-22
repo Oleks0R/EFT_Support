@@ -35,7 +35,7 @@ impl App {
                     self.settings_data(ui, &ctx);
                     ui.add_space(8.0);
                     theme::section(ui, theme::I_INFO, tr("Про програму"), |ui| {
-                        ui.horizontal(|ui| self.version_widget(ui));
+                        self.update_settings(ui);
                         ui.label(theme::small(tr("Дані: tarkov.dev. Програма не пов’язана з Battlestate Games.")));
                     });
                     if let Some((text, ok)) = &self.settings.status {

@@ -1,6 +1,6 @@
-//! Кнопка «Оновити» у верхній панелі.
+//! Оновлення програми: кнопка «Оновити» і перевірка нової версії.
 
-use super::{App, Msg, Payload, RED, theme};
+use super::{App, GOLD, GREEN, Msg, Payload, RED, theme};
 use crate::i18n::tr;
 use crate::updater::{self, Update};
 use eframe::egui::{self, RichText};
@@ -29,6 +29,7 @@ impl App {
             return;
         }
         self.upd.checking = true;
+        self.upd.status = None;
         let (tx, ctx) = (self.tx.clone(), ctx.clone());
         std::thread::spawn(move || {
             let result = updater::check();
@@ -67,7 +68,7 @@ impl App {
                     Ok(None) => {
                         self.upd.available = None;
                         if manual {
-                            self.upd.status = Some((tr("✓ це остання версія").into(), false));
+                            self.upd.status = Some((theme::with_icon(theme::I_DONE, tr("Це остання версія")), false));
                         }
                     }
                     // Тиха перевірка під час запуску не лякає помилками без мережі.
@@ -133,25 +134,50 @@ impl App {
         });
     }
 
-    /// Версія в рядку стану: клік перевіряє оновлення.
-    pub(crate) fn version_widget(&mut self, ui: &mut egui::Ui) {
-        let ctx = ui.ctx().clone();
-        let version = ui.add(
-            egui::Button::new(theme::small(format!("v{}", updater::CURRENT)))
-                .frame(false),
-        );
-        let version = match updater::repo() {
-            Some(repo) => version.on_hover_text(tf!("Натисніть, щоб перевірити оновлення ({})", repo)),
-            None => version.on_hover_text(tr("Ця збірка не прив'язана до GitHub — оновлення вимкнені.")),
-        };
-        if version.clicked() {
-            self.update_check(&ctx, true);
+    fn check_hint() -> String {
+        match updater::repo() {
+            Some(repo) => tf!("Натисніть, щоб перевірити оновлення ({})", repo),
+            None => tr("Ця збірка не прив'язана до GitHub — оновлення вимкнені.").to_string(),
         }
+    }
+
+    /// Хід і результат перевірки: крутилка, «є нова версія» або помилка.
+    fn check_result(&self, ui: &mut egui::Ui) {
         if self.upd.checking {
             ui.add(egui::Spinner::new().size(12.0));
+        } else if let Some((text, err)) = &self.upd.status {
+            ui.label(RichText::new(text).size(12.5).color(if *err { RED } else { GREEN }));
+        } else if let Some(u) = &self.upd.available {
+            ui.label(RichText::new(tf!("Доступна {}", u.version)).size(12.5).color(GOLD));
         }
-        if let Some((text, err)) = &self.upd.status {
-            ui.label(RichText::new(text).size(12.5).color(if *err { RED } else { theme::MUTED }));
+    }
+
+    /// Рядок стану, справа наліво: версія, значок перевірки, результат.
+    pub(crate) fn version_widget(&mut self, ui: &mut egui::Ui) {
+        ui.label(theme::small(format!("v{}", updater::CURRENT)));
+        let icon = egui::Button::new(RichText::new(theme::I_REFRESH).size(12.0).color(theme::MUTED)).frame(false);
+        let ready = updater::repo().is_some() && !self.upd.checking && self.upd.installing.is_none();
+        let hint = Self::check_hint();
+        if ui.add_enabled(ready, icon).on_hover_text(&hint).on_disabled_hover_text(&hint).clicked() {
+            self.update_check(&ui.ctx().clone(), true);
         }
+        self.check_result(ui);
+    }
+
+    /// «Налаштування» → «Про програму»: версія, перевірка й саме оновлення.
+    pub(crate) fn update_settings(&mut self, ui: &mut egui::Ui) {
+        ui.label(tf!("Версія {}", updater::CURRENT));
+        ui.horizontal(|ui| {
+            let ready = updater::repo().is_some() && !self.upd.checking && self.upd.installing.is_none();
+            let text = theme::with_icon(theme::I_REFRESH, tr("Перевірити оновлення"));
+            let hint = Self::check_hint();
+            if ui.add_enabled(ready, egui::Button::new(text)).on_disabled_hover_text(&hint).clicked() {
+                self.update_check(&ui.ctx().clone(), true);
+            }
+            self.update_button(ui);
+            if self.upd.available.is_none() || self.upd.checking || self.upd.status.is_some() {
+                self.check_result(ui);
+            }
+        });
     }
 }
