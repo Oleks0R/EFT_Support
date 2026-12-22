@@ -442,6 +442,17 @@ pub struct Rewards {
     pub items: Vec<CountedItem>,
 }
 
+/// Умова торговця для квесту: рівень довіри (`level`) або репутація (`reputation`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct TaskTraderReq {
+    #[serde(default, deserialize_with = "nn")]
+    pub trader: Named,
+    #[serde(default, deserialize_with = "nn")]
+    pub kind: String,
+    #[serde(default, deserialize_with = "nn")]
+    pub value: f64,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
@@ -471,6 +482,9 @@ pub struct Task {
     pub map: Option<Named>,
     #[serde(default, deserialize_with = "nn")]
     pub task_requirements: Vec<TaskRequirement>,
+    /// Лише з json.tarkov.dev.
+    #[serde(default, deserialize_with = "nn")]
+    pub trader_requirements: Vec<TaskTraderReq>,
     #[serde(default, deserialize_with = "nn")]
     pub objectives: Vec<Objective>,
     #[serde(default, deserialize_with = "nn")]

@@ -66,7 +66,7 @@ const FARM: &[(&str, Option<i64>)] = &[
 ];
 
 /// Місце ключа у списку фарму і середній лут за відкриття.
-fn farm(id: &str) -> Option<(usize, Option<i64>)> {
+pub(super) fn farm(id: &str) -> Option<(usize, Option<i64>)> {
     FARM.iter().position(|(k, _)| *k == id).map(|i| (i, FARM[i].1))
 }
 
@@ -179,6 +179,20 @@ fn score_keys(map: &MapInfo) -> Vec<KeyRow> {
             }
         })
         .collect()
+}
+
+/// Ключі для фарму, які відкривають двері на мапі, найприбутковіші першими.
+pub(super) fn farm_keys(map: &MapInfo) -> Vec<(crate::api::ItemRef, Option<i64>)> {
+    let mut out: Vec<(usize, crate::api::ItemRef, Option<i64>)> = Vec::new();
+    for k in map.locks.iter().filter_map(|l| l.key.as_ref()) {
+        if let Some((rank, avg)) = farm(&k.id)
+            && !out.iter().any(|(r, ..)| *r == rank)
+        {
+            out.push((rank, k.clone(), avg));
+        }
+    }
+    out.sort_by_key(|(rank, _, avg)| (std::cmp::Reverse(avg.unwrap_or(0)), *rank));
+    out.into_iter().map(|(_, k, avg)| (k, avg)).collect()
 }
 
 impl App {

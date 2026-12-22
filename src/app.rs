@@ -2,6 +2,7 @@
 
 mod collect;
 mod crafts;
+mod kappa;
 mod keys;
 mod livemap;
 mod quest_tree;
@@ -61,6 +62,7 @@ enum Tab {
 enum QuestView {
     Details,
     Tree,
+    Kappa,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -407,6 +409,9 @@ impl App {
         if args.iter().any(|a| a == "--quest-tree") {
             app.quest_view = QuestView::Tree;
             app.tree.focus = app.selected_task.clone();
+        }
+        if std::env::args().any(|a| a == "--kappa") {
+            app.quest_view = QuestView::Kappa;
         }
         if let Some(q) = arg("--station") {
             app.selected_station = find(&q, app.stations.data.iter().map(|s| (s.id.as_str(), s.name.as_str())));
@@ -1425,14 +1430,19 @@ impl App {
             .show(ui, |ui| {
                 let details = theme::with_icon(theme::I_INFO, tr("Опис квесту"));
                 let tree = theme::with_icon(theme::I_TREE, tr("Дерево квестів"));
+                let kappa = theme::with_icon(theme::I_TROPHY, tr("Шлях до Каппи"));
                 theme::segmented(
                     ui,
                     &mut self.quest_view,
-                    &[(QuestView::Details, details.as_str()), (QuestView::Tree, tree.as_str())],
+                    &[(QuestView::Details, details.as_str()), (QuestView::Tree, tree.as_str()), (QuestView::Kappa, kappa.as_str())],
                 );
                 ui.add_space(8.0);
                 if self.quest_view == QuestView::Tree {
                     action = self.quest_tree(ui);
+                    return;
+                }
+                if self.quest_view == QuestView::Kappa {
+                    action = self.kappa_view(ui);
                     return;
                 }
                 let task = self
@@ -1464,6 +1474,10 @@ impl App {
 
         if clicked.is_some() {
             self.selected_task = clicked;
+            // На екрані Каппи вибраний квест не видно — показуємо його опис.
+            if self.quest_view == QuestView::Kappa {
+                self.quest_view = QuestView::Details;
+            }
         }
         match action {
             Some(QuestAction::Select(id)) => self.selected_task = Some(id),

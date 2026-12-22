@@ -535,10 +535,57 @@ impl App {
         }
     }
 
+    /// Ключі для фарму на мапах плану: ваші — списком, решта — згорнуто.
+    fn farm_section(&mut self, ui: &mut egui::Ui, plan_maps: &[String], show_map: bool, actions: &mut Vec<RaidAction>) {
+        let (mut mine, mut rest) = (Vec::new(), Vec::new());
+        for m in plan_maps.iter().filter_map(|id| self.maps.data.iter().find(|m| &m.id == id)) {
+            for (key, avg) in super::keys::farm_keys(m) {
+                let has = self.progress.has_key(&key.id);
+                if has { &mut mine } else { &mut rest }.push((key, avg, m.name.clone()));
+            }
+        }
+        if mine.is_empty() && rest.is_empty() {
+            return;
+        }
+        ui.add_space(8.0);
+        theme::section(ui, theme::I_STAR, tr("Ключі для фарму"), |ui| {
+            let mut line = |ui: &mut egui::Ui, (key, avg, map): &(ItemRef, Option<i64>, String), mut has: bool| {
+                ui.horizontal(|ui| {
+                    icon(&mut self.images, ui, key.icon_link.as_deref(), 28.0);
+                    if ui.checkbox(&mut has, &key.name).changed() {
+                        actions.push(RaidAction::SetKey(key.id.clone(), has));
+                    }
+                    if let Some(v) = avg {
+                        ui.label(RichText::new(format!("≈ {}", super::fmt_rub(*v))).color(GREEN))
+                            .on_hover_text(tr("Середній лут за одне відкриття (raidsignal.com, PvP)"));
+                    }
+                    if show_map {
+                        ui.label(theme::small(format!("{}  {map}", theme::I_MAPS)));
+                    }
+                });
+            };
+            if mine.is_empty() {
+                ui.label(theme::muted(tr("З ваших ключів для фарму тут нічого немає. Позначте ті, що маєте.")));
+            }
+            for k in &mine {
+                line(ui, k, true);
+            }
+            if !rest.is_empty() {
+                egui::CollapsingHeader::new(tf!("Ще немає у вас: {}", rest.len())).id_salt("farm_rest").show(ui, |ui| {
+                    for k in &rest {
+                        line(ui, k, false);
+                    }
+                });
+            }
+        });
+    }
+
     /// План рейду: для однієї мапи або (`map` = `None`) для вибраних квестів на всіх мапах.
     fn raid_plan(&mut self, ui: &mut egui::Ui, map: Option<&MapInfo>, tasks: Vec<Task>, actions: &mut Vec<RaidAction>) {
         let on = |o: &Objective| map.is_none_or(|m| o.on_map(&m.id));
         let picked = map.is_none();
+        // Мапи плану: на них шукаємо ключі для фарму.
+        let mut plan_maps: Vec<String> = map.iter().map(|m| m.id.clone()).collect();
 
         match map {
             Some(map) => {
@@ -580,6 +627,7 @@ impl App {
                     }
                 }
                 maps.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.1.cmp(&b.1)));
+                plan_maps = maps.iter().map(|m| m.0.clone()).collect();
                 if !maps.is_empty() {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(theme::small(tr("Мапи:")));
@@ -705,7 +753,7 @@ impl App {
 
             // --- ключі
             ui.add_space(8.0);
-            theme::section(ui, theme::I_KEY, tr("Ключі"), |ui| {
+            theme::section(ui, theme::I_KEY, tr("Ключі для квестів"), |ui| {
                 if keys.is_empty() {
                     ui.label(theme::muted(tr("Ключі для цих квестів не потрібні.")));
                     return;
@@ -736,6 +784,8 @@ impl App {
                     });
                 }
             });
+
+            self.farm_section(ui, &plan_maps, picked, actions);
 
             // --- знайти
             if !find.is_empty() {

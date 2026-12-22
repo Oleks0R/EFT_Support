@@ -79,6 +79,46 @@ pub fn implied_done(tasks: &[Task], p: &Progress) -> Vec<String> {
     found
 }
 
+/// Усі квести на шляху до Каппи (позначені нею й усе, що їм передує) від перших до останніх:
+/// (індекс у `tasks`, скільки невиконаних квестів шляху чекають на цей).
+pub fn kappa_path(tasks: &[Task], p: &Progress) -> Vec<(usize, usize)> {
+    let index: HashMap<&str, usize> = tasks.iter().enumerate().map(|(i, t)| (t.id.as_str(), i)).collect();
+    // Попередні квести, які треба виконати або хоч прийняти (гілки «провалити» не ведуть до мети).
+    let before = |i: usize| {
+        tasks[i]
+            .task_requirements
+            .iter()
+            .filter(|r| r.status.is_empty() || r.status.iter().any(|s| s != "failed"))
+            .filter_map(|r| index.get(r.task.id.as_str()).copied())
+            .collect::<Vec<_>>()
+    };
+    // Кожен квест разом з усіма попередніми.
+    let chain = |start: usize| {
+        let mut seen = std::collections::BTreeSet::from([start]);
+        let mut stack = vec![start];
+        while let Some(i) = stack.pop() {
+            stack.extend(before(i).into_iter().filter(|b| seen.insert(*b)));
+        }
+        seen
+    };
+    let mut path = std::collections::BTreeSet::new();
+    for (i, t) in tasks.iter().enumerate() {
+        if t.kappa_required && for_faction(t, p) {
+            path.extend(chain(i));
+        }
+    }
+    let chains: Vec<(usize, std::collections::BTreeSet<usize>)> = path.into_iter().map(|i| (i, chain(i))).collect();
+    let mut out: Vec<(usize, usize, usize)> = chains
+        .iter()
+        .map(|(i, own)| {
+            let blocks = chains.iter().filter(|(j, c)| j != i && !p.is_done(&tasks[*j].id) && c.contains(i)).count();
+            (own.len(), *i, blocks)
+        })
+        .collect();
+    out.sort_unstable();
+    out.into_iter().map(|(_, i, blocks)| (i, blocks)).collect()
+}
+
 /// Найменший можливий рівень гравця: найвища вимога до рівня серед зданих квестів.
 /// Взяті не враховуються: «прийнятим» квест буває й до потрібного рівня (напр., «Путь охотника»).
 pub fn level_floor(tasks: &[Task], p: &Progress) -> i64 {
@@ -274,6 +314,20 @@ mod tests {
         assert_eq!(level_floor(&tasks, &p), 0, "активні квести рівень не підказують");
         p.set_done("b", true);
         assert_eq!(level_floor(&tasks, &p), 10);
+    }
+
+    #[test]
+    fn kappa_path_orders_and_counts_blocks() {
+        let mut end = task("end", 1, &[("b", &["complete"]), ("x", &["complete"])]);
+        end.kappa_required = true;
+        let b = task("b", 1, &[("a", &["complete"]), ("bad", &["failed"])]);
+        let tasks = vec![end, b, task("a", 1, &[]), task("x", 1, &[]), task("bad", 1, &[]), task("other", 1, &[])];
+        let mut p = Progress::default();
+        let ids = |v: Vec<(usize, usize)>| v.into_iter().map(|(i, n)| (tasks[i].id.clone(), n)).collect::<Vec<_>>();
+        let want = |v: &[(&str, usize)]| v.iter().map(|(s, n)| (s.to_string(), *n)).collect::<Vec<_>>();
+        assert_eq!(ids(kappa_path(&tasks, &p)), want(&[("a", 2), ("x", 1), ("b", 1), ("end", 0)]));
+        p.set_done("b", true);
+        assert_eq!(ids(kappa_path(&tasks, &p))[0], ("a".to_string(), 1), "виконані не рахуються");
     }
 
     #[test]

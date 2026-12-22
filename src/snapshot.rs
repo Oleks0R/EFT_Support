@@ -398,6 +398,11 @@ fn tasks(mode: &str, lang: &str) -> Result<Value, String> {
                     let id = r["task"].as_str().unwrap_or_default();
                     json!({ "task": { "id": id, "name": ttr.tv(&all[id]["name"]) }, "status": r["status"] })
                 }).collect::<Vec<_>>(),
+                "traderRequirements": arr(&t["traderRequirements"]).iter().map(|r| json!({
+                    "trader": r["trader"].as_str().map(|id| c.trader(id)),
+                    "kind": r["requirementType"],
+                    "value": r["value"],
+                })).collect::<Vec<_>>(),
                 "objectives": arr(&t["objectives"]).iter().map(objective).collect::<Vec<_>>(),
                 "finishRewards": {
                     "items": arr(&t["finishRewards"]["items"]).iter().map(|r| json!({
