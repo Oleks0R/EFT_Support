@@ -24,6 +24,14 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.18",
+        changes: &[(
+            "Виправлено помилку «GitHub тимчасово обмежив запити» під час перевірки оновлень.",
+            "Fixed the “GitHub has temporarily limited requests” error when checking for updates.",
+            "Исправлена ошибка «GitHub временно ограничил запросы» при проверке обновлений.",
+        )],
+    },
+    Release {
         version: "0.4.17",
         changes: &[
             (
