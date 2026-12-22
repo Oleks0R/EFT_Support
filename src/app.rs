@@ -1490,6 +1490,7 @@ impl App {
                             &squad,
                             &|id| self.progress.has_key(id),
                             self.progress.raid_picked.contains(&task.id),
+                            false,
                         );
                     }
                     None => theme::empty(
@@ -1502,6 +1503,11 @@ impl App {
             });
 
         if clicked.is_some() {
+            // У дереві вибраний у списку квест ще й показуємо на полотні.
+            if self.quest_view == QuestView::Tree {
+                self.tree.focus = clicked.clone();
+                self.tree.hidden = false;
+            }
             self.selected_task = clicked;
             // На екранах Каппи й звірки вибраний квест не видно — показуємо його опис.
             if matches!(self.quest_view, QuestView::Kappa | QuestView::Check) {
@@ -1517,6 +1523,7 @@ impl App {
             Some(QuestAction::ShowTree(id)) => {
                 self.selected_task = Some(id.clone());
                 self.quest_view = QuestView::Tree;
+                self.tree.hidden = false;
                 self.tree.focus = Some(id);
             }
             Some(QuestAction::SetDone(id, done)) => {
@@ -2135,6 +2142,38 @@ fn price_list(ui: &mut egui::Ui, prices: &[&api::ItemPrice]) {
     }
 }
 
+/// Кнопки квесту: виконано і план рейду.
+fn task_buttons(ui: &mut egui::Ui, task: &Task, done: bool, in_plan: bool, action: &mut Option<QuestAction>) {
+    let (label, fill, fg) = if done {
+        (theme::with_icon(theme::I_DONE, tr("Виконано")), theme::GREEN_BG, GREEN)
+    } else {
+        (theme::with_icon(theme::I_CHECK, tr("Позначити виконаним")), theme::CARD_HI, theme::TEXT)
+    };
+    let btn = egui::Button::new(RichText::new(label).color(fg))
+        .fill(fill)
+        .min_size(egui::vec2(0.0, 32.0));
+    let hint = if done { tr("Натисніть, щоб зняти позначку") } else { tr("Квест виконано") };
+    if ui.add(btn).on_hover_text(hint).clicked() {
+        *action = Some(QuestAction::SetDone(task.id.clone(), !done));
+    }
+    if !done {
+        let (label, fill, fg) = if in_plan {
+            (theme::with_icon(theme::I_DONE, tr("У плані рейду")), theme::ACCENT_BG, GOLD)
+        } else {
+            (theme::with_icon(theme::I_RAID, tr("В план рейду")), theme::CARD_HI, theme::TEXT)
+        };
+        let b = egui::Button::new(RichText::new(label).color(fg)).fill(fill).min_size(egui::vec2(0.0, 32.0));
+        let hint = if in_plan {
+            tr("Квест у спільному плані рейду («План рейду» → «Вибрані»). Натисніть, щоб прибрати.")
+        } else {
+            tr("Додати квест у спільний план рейду: ключі й предмети для кількох квестів одним списком.")
+        };
+        if ui.add(b).on_hover_text(hint).clicked() {
+            *action = Some(QuestAction::TogglePlan(task.id.clone()));
+        }
+    }
+}
+
 fn task_details(
     ui: &mut egui::Ui,
     images: &mut crate::images::ImageCache,
@@ -2144,6 +2183,8 @@ fn task_details(
     squad: &[(String, crate::tracker::TaskStatus)],
     has_key: &dyn Fn(&str) -> bool,
     in_plan: bool,
+    // Вузька панель у дереві: кнопки під назвою, ланцюжок видно на самому дереві.
+    compact: bool,
 ) -> Option<QuestAction> {
     let done = state == State::Done;
     let mut action = None;
@@ -2165,37 +2206,16 @@ fn task_details(
                         }
                     });
                 });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let (label, fill, fg) = if done {
-                        (theme::with_icon(theme::I_DONE, tr("Виконано")), theme::GREEN_BG, GREEN)
-                    } else {
-                        (theme::with_icon(theme::I_CHECK, tr("Позначити виконаним")), theme::CARD_HI, theme::TEXT)
-                    };
-                    let btn = egui::Button::new(RichText::new(label).color(fg))
-                        .fill(fill)
-                        .min_size(egui::vec2(0.0, 32.0));
-                    let hint = if done { tr("Натисніть, щоб зняти позначку") } else { tr("Квест виконано") };
-                    if ui.add(btn).on_hover_text(hint).clicked() {
-                        action = Some(QuestAction::SetDone(task.id.clone(), !done));
-                    }
-                    if !done {
-                        let (label, fill, fg) = if in_plan {
-                            (theme::with_icon(theme::I_DONE, tr("У плані рейду")), theme::ACCENT_BG, GOLD)
-                        } else {
-                            (theme::with_icon(theme::I_RAID, tr("В план рейду")), theme::CARD_HI, theme::TEXT)
-                        };
-                        let b = egui::Button::new(RichText::new(label).color(fg)).fill(fill).min_size(egui::vec2(0.0, 32.0));
-                        let hint = if in_plan {
-                            tr("Квест у спільному плані рейду («План рейду» → «Вибрані»). Натисніть, щоб прибрати.")
-                        } else {
-                            tr("Додати квест у спільний план рейду: ключі й предмети для кількох квестів одним списком.")
-                        };
-                        if ui.add(b).on_hover_text(hint).clicked() {
-                            action = Some(QuestAction::TogglePlan(task.id.clone()));
-                        }
-                    }
-                });
+                if !compact {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        task_buttons(ui, task, done, in_plan, &mut action);
+                    });
+                }
             });
+            if compact {
+                ui.add_space(4.0);
+                ui.horizontal_wrapped(|ui| task_buttons(ui, task, done, in_plan, &mut action));
+            }
             if !done || task.kappa_required || task.lightkeeper_required {
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
@@ -2355,44 +2375,46 @@ fn task_details(
             });
         }
 
-        ui.add_space(8.0);
-        let next: Vec<&Task> = all
-            .iter()
-            .filter(|t| t.task_requirements.iter().any(|r| r.task.id == task.id))
-            .collect();
-        theme::section(ui, theme::I_LINK, tr("Ланцюжок"), |ui| {
-            if ui.button(theme::with_icon(theme::I_TREE, tr("Показати в дереві квестів"))).clicked() {
-                action = Some(QuestAction::ShowTree(task.id.clone()));
-            }
-            ui.add_space(4.0);
-            ui.columns(2, |cols| {
-                cols[0].label(theme::small(tr("Щоб відкрити")));
-                if task.min_player_level > 1 {
-                    cols[0].label(tf!("рівень {}", task.min_player_level));
+        if !compact {
+            ui.add_space(8.0);
+            let next: Vec<&Task> = all
+                .iter()
+                .filter(|t| t.task_requirements.iter().any(|r| r.task.id == task.id))
+                .collect();
+            theme::section(ui, theme::I_LINK, tr("Ланцюжок"), |ui| {
+                if ui.button(theme::with_icon(theme::I_TREE, tr("Показати в дереві квестів"))).clicked() {
+                    action = Some(QuestAction::ShowTree(task.id.clone()));
                 }
-                if task.story_gated {
-                    cols[0].label(RichText::new(theme::with_icon(theme::I_BOOK, tr("сюжетний прогрес у грі"))).color(theme::BLUE))
-                        .on_hover_text(tr("Квест видає гра під час проходження сюжету, а не після іншого квесту."));
-                }
-                if task.task_requirements.is_empty() && task.min_player_level <= 1 && !task.story_gated {
-                    cols[0].label(theme::muted(tr("нічого, доступний одразу")));
-                }
-                for r in &task.task_requirements {
-                    if cols[0].link(&r.task.name).clicked() {
-                        action = Some(QuestAction::Select(r.task.id.clone()));
+                ui.add_space(4.0);
+                ui.columns(2, |cols| {
+                    cols[0].label(theme::small(tr("Щоб відкрити")));
+                    if task.min_player_level > 1 {
+                        cols[0].label(tf!("рівень {}", task.min_player_level));
                     }
-                }
-                cols[1].label(theme::small(tr("Відкриває")));
-                if next.is_empty() {
-                    cols[1].label(theme::muted(tr("нічого")));
-                }
-                for t in &next {
-                    if cols[1].link(format!("{} · {}", t.name, t.trader.name)).clicked() {
-                        action = Some(QuestAction::Select(t.id.clone()));
+                    if task.story_gated {
+                        cols[0].label(RichText::new(theme::with_icon(theme::I_BOOK, tr("сюжетний прогрес у грі"))).color(theme::BLUE))
+                            .on_hover_text(tr("Квест видає гра під час проходження сюжету, а не після іншого квесту."));
                     }
-                }
+                    if task.task_requirements.is_empty() && task.min_player_level <= 1 && !task.story_gated {
+                        cols[0].label(theme::muted(tr("нічого, доступний одразу")));
+                    }
+                    for r in &task.task_requirements {
+                        if cols[0].link(&r.task.name).clicked() {
+                            action = Some(QuestAction::Select(r.task.id.clone()));
+                        }
+                    }
+                    cols[1].label(theme::small(tr("Відкриває")));
+                    if next.is_empty() {
+                        cols[1].label(theme::muted(tr("нічого")));
+                    }
+                    for t in &next {
+                        if cols[1].link(format!("{} · {}", t.name, t.trader.name)).clicked() {
+                            action = Some(QuestAction::Select(t.id.clone()));
+                        }
+                    }
+                });
             });
-        });
+        }
 
         if let Some(w) = &task.wiki_link {
             ui.add_space(8.0);

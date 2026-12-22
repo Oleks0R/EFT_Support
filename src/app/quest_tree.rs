@@ -1,5 +1,5 @@
 //! Дерево квестів: ланцюжки «попередній → наступний» зі стрілками, окремо — квести без ланцюжка.
-//! На кожній картці видно, що її відкриває: рівень або сюжет; над деревом — умови вибраного квесту.
+//! На кожній картці видно, що її відкриває: рівень або сюжет; праворуч — опис вибраного квесту.
 
 use eframe::egui::{
     self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, StrokeKind, Vec2,
@@ -28,11 +28,15 @@ pub(super) struct TreeState {
     fit: bool,
     /// Квест, на якому центрувати вид.
     pub focus: Option<String>,
+    /// Панель з описом закрито: вибір лише виділяє ланцюжок.
+    pub hidden: bool,
+    /// Розмір полотна на минулому кадрі.
+    size: Vec2,
 }
 
 impl Default for TreeState {
     fn default() -> Self {
-        Self { rect: Rect::ZERO, key: String::new(), fit: false, focus: None }
+        Self { rect: Rect::ZERO, key: String::new(), fit: false, focus: None, hidden: false, size: Vec2::ZERO }
     }
 }
 
@@ -79,6 +83,50 @@ fn conditions(t: &Task, p: &Progress, level: i64) -> Vec<(String, bool, Option<S
     out
 }
 
+/// Що відкриває квест і що він відкриває далі. Повертає квест, на який натиснули.
+fn links(ui: &mut egui::Ui, t: &Task, all: &[Task], p: &Progress, level: i64) -> Option<String> {
+    let conds = conditions(t, p, level);
+    let next: Vec<&Task> = all.iter().filter(|x| x.task_requirements.iter().any(|r| r.task.id == t.id)).collect();
+    let mut picked = None;
+    theme::card(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 3.0;
+        ui.label(theme::small(tr("Щоб відкрити:")));
+        if conds.is_empty() {
+            ui.label(RichText::new(tr("нічого, доступний одразу")).color(GREEN).size(12.5));
+        }
+        for (text, ok, id) in &conds {
+            let (ic, col) = if *ok { (theme::I_CHECK, GREEN) } else { (theme::I_CLOSE, RED) };
+            let label = RichText::new(theme::with_icon(ic, text)).color(col).size(12.5);
+            match id {
+                Some(id) => {
+                    if ui.add(egui::Button::new(label).frame(false).wrap()).clicked() {
+                        picked = Some(id.clone());
+                    }
+                }
+                None => {
+                    ui.label(label);
+                }
+            }
+        }
+        ui.add_space(4.0);
+        ui.label(theme::small(tr("Відкриває далі:")));
+        if next.is_empty() {
+            ui.label(theme::muted(tr("нічого")));
+        }
+        for x in next.iter().take(6) {
+            let text = RichText::new(format!("{} · {}", x.name, x.trader.name)).size(12.5).color(theme::BLUE);
+            if ui.add(egui::Button::new(text).frame(false).wrap()).clicked() {
+                picked = Some(x.id.clone());
+            }
+        }
+        if next.len() > 6 {
+            ui.label(theme::small(tf!("і ще {}", next.len() - 6)));
+        }
+    });
+    picked
+}
+
 impl App {
     pub(super) fn quest_tree(&mut self, ui: &mut egui::Ui) -> Option<QuestAction> {
         if self.tasks.data.is_empty() {
@@ -104,6 +152,7 @@ impl App {
             .filter(|t| crate::quests::for_faction(t, &self.progress))
             .collect();
         let level = self.progress.level();
+        let squad = self.selected_task.as_ref().map(|id| self.squad_statuses(id)).unwrap_or_default();
 
         let mut action = None;
         ui.horizontal_wrapped(|ui| {
@@ -123,7 +172,7 @@ impl App {
             });
         });
         ui.label(theme::small(tr(
-            "Стрілка веде до квесту, який відкривається далі. У кутку — потрібний рівень (червоний — ще не досягнуто) або сюжет. Подвійний клік — опис, Ctrl + коліщатко — масштаб.",
+            "Стрілка веде до квесту, який відкривається далі. У кутку — потрібний рівень (червоний — ще не досягнуто) або сюжет. Клік — опис збоку, Ctrl + коліщатко — масштаб.",
         )));
         ui.add_space(4.0);
 
@@ -194,64 +243,68 @@ impl App {
             }
         }
 
-        // Умови вибраного квесту — над деревом.
-        if let Some(s) = sel {
+        // Панель з описом праворуч: дерево займає місце, що лишилось.
+        if let Some(s) = sel.filter(|_| !self.tree.hidden) {
             let t = tasks[s];
-            let conds = conditions(t, &self.progress, level);
-            let next: Vec<&Task> = self
-                .tasks
-                .data
-                .iter()
-                .filter(|x| x.task_requirements.iter().any(|r| r.task.id == t.id))
-                .collect();
-            egui::Frame::new()
-                .fill(theme::CARD)
-                .corner_radius(theme::R)
-                .inner_margin(egui::Margin::symmetric(10, 6))
+            let width = ui.available_width();
+            egui::Panel::right("tree_details")
+                .resizable(true)
+                .default_size((width * 0.42).clamp(280.0, 420.0))
+                .size_range(260.0..=(width - 180.0).max(280.0))
+                .frame(egui::Frame::new().inner_margin(egui::Margin { left: 10, ..Default::default() }))
                 .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.spacing_mut().item_spacing.y = 4.0;
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(RichText::new(&t.name).family(theme::semibold()));
-                        ui.label(theme::small(tr("— щоб відкрити:")));
-                        if conds.is_empty() {
-                            ui.label(RichText::new(tr("нічого, доступний одразу")).color(GREEN).size(12.5));
-                        }
-                        for (text, ok, id) in &conds {
-                            let (ic, col) = if *ok { (theme::I_CHECK, GREEN) } else { (theme::I_CLOSE, RED) };
-                            let label = RichText::new(theme::with_icon(ic, text)).color(col).size(12.5);
-                            let resp = match id {
-                                Some(_) => ui.add(egui::Button::new(label).frame(false)),
-                                None => ui.label(label),
-                            };
-                            if let Some(id) = id
-                                && resp.clicked()
-                            {
-                                action = Some(QuestAction::Select(id.clone()));
+                    ui.horizontal(|ui| {
+                        ui.label(theme::subtitle(tr("Опис квесту")));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if theme::icon_button(ui, theme::I_CLOSE, tr("Закрити")).clicked() {
+                                self.tree.hidden = true;
                             }
-                        }
-                    });
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(theme::small(tr("Відкриває далі:")));
-                        if next.is_empty() {
-                            ui.label(theme::muted(tr("нічого")));
-                        }
-                        for x in next.iter().take(8) {
-                            let text = RichText::new(format!("{} · {}", x.name, x.trader.name)).size(12.5).color(theme::BLUE);
-                            if ui.add(egui::Button::new(text).frame(false)).clicked() {
-                                action = Some(QuestAction::Select(x.id.clone()));
+                            if theme::icon_button(ui, theme::I_FIT, tr("Відкрити на всю ширину")).clicked() {
+                                action = Some(QuestAction::Open(t.id.clone()));
                             }
-                        }
-                        if next.len() > 8 {
-                            ui.label(theme::small(tf!("і ще {}", next.len() - 8)));
-                        }
+                        });
                     });
+                    let picked = links(ui, t, &self.tasks.data, &self.progress, level);
+                    ui.add_space(6.0);
+                    let details = ui
+                        .push_id(&t.id, |ui| {
+                            super::task_details(
+                                ui,
+                                &mut self.images,
+                                t,
+                                &self.tasks.data,
+                                quests::state(t, &self.progress, level),
+                                &squad,
+                                &|id| self.progress.has_key(id),
+                                self.progress.raid_picked.contains(&t.id),
+                                true,
+                            )
+                        })
+                        .inner;
+                    // Перехід до сусіднього квесту ще й показує його на дереві.
+                    if let Some(id) = picked {
+                        action = Some(QuestAction::ShowTree(id));
+                    } else if details.is_some() {
+                        action = details;
+                    }
                 });
-            ui.add_space(4.0);
         }
 
         // Початковий вид: усе дерево, якщо воно читається; інакше — лівий верхній кут.
         let avail = ui.available_size();
+        // Панель відкрилась, закрилась або змінила ширину: масштаб і лівий край лишаємо на місці.
+        let old = std::mem::replace(&mut self.tree.size, avail);
+        if old.x > 1.0 && (old - avail).length() > 0.5 && self.tree.rect.width() > 1.0 {
+            let k = self.tree.rect.width() / old.x;
+            self.tree.rect = Rect::from_min_size(self.tree.rect.min, avail * k);
+            // Вибраний квест не має сховатися під панеллю.
+            if let Some(s) = sel {
+                let hide = rects[s].right() + 16.0 - self.tree.rect.right();
+                if hide > 0.0 && old.x > avail.x {
+                    self.tree.rect = self.tree.rect.translate(Vec2::new(hide, 0.0));
+                }
+            }
+        }
         // Поки вікно ще не розкладене, вид не задаємо — інакше він скинеться на «усе дерево».
         let ready = avail.x > 200.0 && avail.y > 150.0;
         let key = format!("{}|{}|{}", self.task_trader, self.kappa_only, self.progress.game_mode);
@@ -437,6 +490,7 @@ impl App {
                     if resp.double_clicked() {
                         action = Some(QuestAction::Open(t.id.clone()));
                     } else if resp.clicked() {
+                        self.tree.hidden = false;
                         action = Some(QuestAction::Select(t.id.clone()));
                     }
                 }
