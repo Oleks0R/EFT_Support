@@ -6,7 +6,7 @@ edition = "2024"
 [dependencies]
 eframe = "0.35.0"
 global-hotkey = "0.11.0"
-image = { version = "0.25.10", default-features = false, features = ["png", "webp"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "webp", "jpeg"] }
 open = "5.4.5"
 qrcode = "0.15.0"
 regex = "1.13.2"
@@ -24,8 +24,6 @@ strip = true
 tray-icon = "0.28.0"
 tauri-winrt-notification = "0.8.1"
 raw-window-handle = "0.6.2"
-tao = "0.38.0"
-wry = "0.58.2"
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
 mslnk = "0.1.8"
 rfd = "0.18.0"

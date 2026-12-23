@@ -21,6 +21,7 @@ mod armor;
 mod overlay;
 mod search;
 pub(crate) mod session;
+mod photo_view;
 mod steps;
 mod trade;
 mod traders;
@@ -69,6 +70,8 @@ enum QuestView {
     Kappa,
     /// Звірка зданих раніше квестів з грою.
     Check,
+    /// Збирач фото місць.
+    Photos,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -261,7 +264,9 @@ pub struct App {
     settings: settings::SettingsState,
     images: crate::images::ImageCache,
     photos: crate::photos::Index,
-    viewer: crate::photos::Viewer,
+    photo_view: Option<photo_view::PhotoView>,
+    gather: photo_view::Gather,
+    photo_args_done: bool,
     live: livemap::LiveMapState,
     log: raid::LogState,
     raid: raid::RaidState,
@@ -331,7 +336,9 @@ impl App {
             settings: Default::default(),
             images: Default::default(),
             photos: Default::default(),
-            viewer: Default::default(),
+            photo_view: None,
+            gather: Default::default(),
+            photo_args_done: false,
             live: Default::default(),
             log: Default::default(),
             raid: Default::default(),
@@ -441,6 +448,9 @@ impl App {
         if std::env::args().any(|a| a.starts_with("--verify")) {
             app.quest_view = QuestView::Check;
             app.check_auto = std::env::args().any(|a| a == "--verify-confirm");
+        }
+        if std::env::args().any(|a| a == "--collect-photos") {
+            app.quest_view = QuestView::Photos;
         }
         if std::env::args().any(|a| a == "--kappa") {
             app.quest_view = QuestView::Kappa;
@@ -1366,6 +1376,14 @@ impl App {
                     }
                 }
 
+                if ui
+                    .button(theme::with_icon(theme::I_PHOTO, tr("Зібрати фото місць")))
+                    .on_hover_text(tr("Додати до квестів фото з вікі: зберігаєте їх у браузері, а програма розкладає за квестами."))
+                    .clicked()
+                {
+                    self.quest_view = QuestView::Photos;
+                }
+
                 let mine = |t: &&Task| quests::for_faction(t, &self.progress);
                 let kappa_total = self.tasks.data.iter().filter(mine).filter(|t| t.kappa_required).count();
                 let kappa_done = self
@@ -1500,6 +1518,10 @@ impl App {
                     self.check_view(ui);
                     return;
                 }
+                if self.quest_view == QuestView::Photos {
+                    self.gather_view(ui);
+                    return;
+                }
                 let task = self
                     .selected_task
                     .as_ref()
@@ -1514,7 +1536,7 @@ impl App {
                             &self.tasks.data,
                             quests::state(task, &self.progress, self.progress.level()),
                             &squad,
-                            &steps::StepCtx { photos: &self.photos, maps: &self.maps.data, has_key: &|id| self.progress.has_key(id) },
+                            &steps::StepCtx { photos: &self.photos, maps: &self.maps.data, metas: &self.live.metas, has_key: &|id| self.progress.has_key(id) },
                             self.progress.raid_picked.contains(&task.id),
                             false,
                         );
@@ -1536,7 +1558,7 @@ impl App {
             }
             self.selected_task = clicked;
             // На екранах Каппи й звірки вибраний квест не видно — показуємо його опис.
-            if matches!(self.quest_view, QuestView::Kappa | QuestView::Check) {
+            if matches!(self.quest_view, QuestView::Kappa | QuestView::Check | QuestView::Photos) {
                 self.quest_view = QuestView::Details;
             }
         }
@@ -1848,6 +1870,7 @@ impl App {
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.overlay_logic(ctx);
+        self.gather_tick();
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -1864,6 +1887,7 @@ impl eframe::App for App {
         self.session_tick(&ctx);
         self.handle_close(&ctx);
         self.intro_ui(&ctx);
+        self.photo_ui(&ctx);
         self.sync_implied_progress();
         self.stats_tick(&ctx);
         self.navigation(&ctx);

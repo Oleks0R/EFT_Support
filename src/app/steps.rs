@@ -7,21 +7,24 @@ use super::{App, GOLD, GREEN, RED, collect, fmt_count, theme};
 use crate::api::{ItemRef, MapInfo, Named, Objective, Task};
 use crate::i18n::tr;
 use crate::images::ImageCache;
-use crate::photos::{Index, Request};
+use crate::mapview::MapMeta;
+use crate::photos::Index;
+use super::photo_view::PhotoView;
 
-/// Місце для двох кнопок праворуч від кроку.
+/// Місце для кнопки мапи й фото праворуч від кроку.
 const BUTTONS_W: f32 = 230.0;
 
 pub(super) struct StepCtx<'a> {
     pub photos: &'a Index,
     pub maps: &'a [MapInfo],
+    pub metas: &'a [MapMeta],
     pub has_key: &'a dyn Fn(&str) -> bool,
 }
 
 pub(super) enum StepAction {
     /// Показати точки квесту на мапі з цим id.
     Map(String),
-    Photos(Request),
+    Photos(PhotoView),
 }
 
 /// Предмет кроку: (предмет, скільки, що з ним зробити, скільки ще варіантів).
@@ -46,23 +49,26 @@ pub(super) fn has_place(o: &Objective, maps: &[&Named]) -> bool {
         || maps.iter().any(|m| !o.points_on(&m.id).is_empty())
 }
 
-fn step_buttons(
+fn step_side(
     ui: &mut egui::Ui,
+    images: &mut ImageCache,
     task: &Task,
     o: &Objective,
     maps: &[&Named],
     ctx: &StepCtx,
     action: &mut Option<StepAction>,
 ) {
-    for m in maps {
-        let n = o.points_on(&m.id).len();
-        // Кілька мап — на кнопці назва кожної.
-        let text = if maps.len() > 1 { m.name.as_str() } else { tr("На мапі") };
-        let hint = if n > 0 { tf!("точок: {}", n) } else { tr("без точок на мапі").into() };
-        if ui.button(theme::with_icon(theme::I_MAPS, text)).on_hover_text(hint).clicked() {
-            *action = Some(StepAction::Map(m.id.clone()));
+    ui.horizontal_wrapped(|ui| {
+        for m in maps {
+            let n = o.points_on(&m.id).len();
+            // Кілька мап — на кнопці назва кожної.
+            let text = if maps.len() > 1 { m.name.as_str() } else { tr("На мапі") };
+            let hint = if n > 0 { tf!("точок: {}", n) } else { tr("без точок на мапі").into() };
+            if ui.button(theme::with_icon(theme::I_MAPS, text)).on_hover_text(hint).clicked() {
+                *action = Some(StepAction::Map(m.id.clone()));
+            }
         }
-    }
+    });
     if !has_place(o, maps) {
         return;
     }
@@ -70,14 +76,13 @@ fn step_buttons(
         [m] => ctx.maps.iter().find(|i| i.id == m.id),
         _ => None,
     };
-    if let Some(r) = ctx.photos.request(task, map, &o.description) {
-        let text = theme::with_icon(theme::I_PHOTO, &tf!("Фото ({})", r.items.len()));
-        if ui.button(text).on_hover_text(tr("Фото місця з Escape from Tarkov Wiki в окремому вікні")).clicked() {
-            *action = Some(StepAction::Photos(r));
-        }
+    let ids: Vec<&str> = maps.iter().map(|m| m.id.as_str()).collect();
+    if let Some(v) = PhotoView::new(task, o, ctx.photos.find(task, map, &o.description), &ids)
+        && v.thumb(ui, images, ctx.maps, ctx.metas)
+    {
+        *action = Some(StepAction::Photos(v));
     }
 }
-
 /// Список кроків. `only` — лише те, що робиться на цій мапі.
 pub(super) fn steps(
     ui: &mut egui::Ui,
@@ -160,11 +165,11 @@ pub(super) fn steps(
                     });
                 }
                 if !wide {
-                    ui.horizontal_wrapped(|ui| step_buttons(ui, task, o, &maps, ctx, &mut action));
+                    step_side(ui, images, task, o, &maps, ctx, &mut action);
                 }
             });
             if wide {
-                step_buttons(ui, task, o, &maps, ctx, &mut action);
+                ui.vertical(|ui| step_side(ui, images, task, o, &maps, ctx, &mut action));
             }
         });
     }
@@ -182,7 +187,7 @@ impl App {
     pub(super) fn step_action(&mut self, task: &str, a: StepAction) {
         match a {
             StepAction::Map(map) => self.show_task_on_map(task, &map),
-            StepAction::Photos(r) => self.viewer.open(&r),
+            StepAction::Photos(v) => self.photo_view = Some(v),
         }
     }
 }

@@ -7,9 +7,10 @@ use crate::api::{MapInfo, Task};
 use crate::i18n::tr;
 use crate::mapview::{self, MapMeta, MapView, QuestMark, QuestPoints};
 use crate::store;
+use super::photo_view::PhotoView;
 
 pub struct LiveMapState {
-    metas: Vec<MapMeta>,
+    pub(super) metas: Vec<MapMeta>,
     loading: bool,
     error: Option<String>,
     pub view: MapView,
@@ -306,11 +307,12 @@ impl App {
                             ui.add(egui::Label::new(if o.optional { text.color(theme::MUTED) } else { text }).wrap());
                         });
                         if super::steps::has_place(o, &o.maps.iter().collect::<Vec<_>>())
-                            && let Some(r) = self.photos.request(t, Some(map), &o.description)
+                            && let Some(r) = PhotoView::new(t, o, self.photos.find(t, Some(map), &o.description), &[&map.id])
+                            && r.count() > 0
                         {
                             ui.horizontal(|ui| {
                                 ui.add_space(34.0);
-                                if ui.link(theme::with_icon(theme::I_PHOTO, &tf!("Фото ({})", r.items.len()))).clicked() {
+                                if ui.link(theme::with_icon(theme::I_PHOTO, &tf!("Фото ({})", r.count()))).clicked() {
                                     photos = Some(r);
                                 }
                             });
@@ -320,8 +322,8 @@ impl App {
                 }
             }
         });
-        if let Some(r) = photos {
-            self.viewer.open(&r);
+        if photos.is_some() {
+            self.photo_view = photos;
         }
         if let Some(id) = done {
             self.progress.set_done(&id, true);

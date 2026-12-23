@@ -892,9 +892,9 @@ impl App {
 
     /// Квести плану з кроками: що зробити, де саме, на мапі й на фото.
     fn plan_steps(&mut self, ui: &mut egui::Ui, map: Option<&MapInfo>, tasks: &[Task], actions: &mut Vec<RaidAction>) {
-        let App { images, photos, maps, progress, .. } = self;
+        let App { images, photos, maps, live, progress, .. } = self;
         let has_key = |id: &str| progress.has_key(id);
-        let ctx = StepCtx { photos, maps: &maps.data, has_key: &has_key };
+        let ctx = StepCtx { photos, maps: &maps.data, metas: &live.metas, has_key: &has_key };
         egui::ScrollArea::vertical().id_salt("plan_todo").auto_shrink([false, false]).show(ui, |ui| {
             if tasks.is_empty() {
                 ui.label(theme::muted(tr("Тут немає квестів, які можна виконати зараз.")));

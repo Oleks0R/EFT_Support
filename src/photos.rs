@@ -1,18 +1,16 @@
 //! Фото місць для квестів з Escape from Tarkov Wiki.
 //!
 //! Через відкрите API вікі беремо лише список: які фото є на сторінці квесту і як вони підписані
-//! (тексти вікі — CC BY-NC-SA). Самі файли сайт віддає тільки браузеру, тому фото показує окреме
-//! вікно з WebView2 (`photo_window.rs`): там відкривається звичайна сторінка вікі.
+//! (CC BY-NC-SA). Самі файли сайт віддає тільки браузеру, тому програма їх не качає: людина
+//! зберігає фото у своєму браузері в папку `photos_new`, а програма впізнає його й кладе в `photos`.
 
-use std::collections::HashMap;
-use std::io::Write;
-use std::process::{Child, Command, Stdio};
-use std::time::Duration;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
 use crate::api::{MapInfo, Task};
-use crate::i18n::tr;
 use crate::store::{self, Cached};
 
 const API: &str = "https://escapefromtarkov.fandom.com/api.php";
@@ -40,27 +38,141 @@ pub type Pages = HashMap<String, Vec<Group>>;
 #[derive(Default)]
 pub struct Index {
     pub pages: Pages,
+    /// Збережені фото: ключ (назва файлу на вікі) → файл на диску.
+    pub have: HashMap<String, PathBuf>,
     asked: bool,
 }
 
-/// Що показати у вікні фото.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Request {
-    pub title: String,
-    pub page: String,
-    pub items: Vec<Shown>,
-    pub index: usize,
-    pub all_page: String,
-    pub in_browser: String,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// Збережене фото кроку.
+#[derive(Clone, Debug)]
 pub struct Shown {
-    pub url: String,
+    pub path: PathBuf,
     pub caption: String,
     pub group: String,
 }
 
+/// Фото кроку квесту: що вже збережено і скільки їх усього на вікі.
+#[derive(Clone, Debug)]
+pub struct Found {
+    pub photos: Vec<Shown>,
+    /// Яке показати першим.
+    pub index: usize,
+    pub total: usize,
+    /// Сторінка вікі з найдоречнішим фото.
+    pub url: String,
+}
+
+/// Фото зі списку вікі, яке можна зберегти.
+#[derive(Clone, Debug)]
+pub struct Wanted {
+    pub task: String,
+    pub group: String,
+    pub caption: String,
+    pub key: String,
+    pub url: String,
+}
+
+/// Найбільша ширина збереженого фото.
+const MAX_WIDTH: u32 = 1600;
+/// Менше — це іконка чи мініатюра, а не фото місця.
+const MIN_WIDTH: u32 = 400;
+
+/// Готові фото.
+fn dir() -> PathBuf {
+    store::data_dir().join("photos")
+}
+
+/// Папка, куди людина зберігає фото з браузера.
+pub fn inbox() -> PathBuf {
+    let d = store::data_dir().join("photos_new");
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+
+/// Назва файлу на вікі → ключ, придатний для назви файлу у Windows.
+fn key_of(file: &str) -> String {
+    let mut out = String::new();
+    for (i, c) in file.chars().enumerate() {
+        match c {
+            ' ' => out.push('_'),
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => out.push('_'),
+            _ if i == 0 => out.extend(c.to_uppercase()),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// Назва без розширення, регістру й розділових знаків — для впізнавання збережених файлів.
+fn plain_name(name: &str) -> String {
+    let stem = name.rsplit_once('.').map_or(name, |x| x.0);
+    // Браузер дописує « (1)», якщо така назва вже є.
+    let stem = match stem.rsplit_once(" (") {
+        Some((a, n)) if n.trim_end_matches(')').parse::<u32>().is_ok() => a,
+        _ => stem,
+    };
+    stem.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
+/// Яке це фото: за назвою файлу, а якщо браузер дав технічну ("1000.webp") — те, що щойно відкрили.
+pub fn recognize<'a>(list: &'a [Wanted], file: &str, opened: Option<&str>) -> Option<&'a Wanted> {
+    let name = plain_name(file);
+    list.iter().find(|w| plain_name(&w.key) == name).or_else(|| list.iter().find(|w| Some(w.key.as_str()) == opened))
+}
+
+/// Перевірити картинку і покласти в папку фото; завелику — зменшити.
+pub fn save(key: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    let img = image::load_from_memory(bytes).map_err(|e| e.to_string())?;
+    if img.width() < MIN_WIDTH {
+        return Err(tf!("картинка замала: {}×{}", img.width(), img.height()));
+    }
+    let raw = image::guess_format(bytes).ok().and_then(|f| f.extensions_str().first().copied());
+    let (data, ext) = match raw {
+        Some(ext) if img.width() <= MAX_WIDTH && bytes.len() <= 500_000 => (bytes.to_vec(), ext),
+        _ => {
+            let img = if img.width() > MAX_WIDTH { img.resize(MAX_WIDTH, u32::MAX, image::imageops::FilterType::Triangle) } else { img };
+            let mut out = Vec::new();
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 85)
+                .encode_image(&img.to_rgb8())
+                .map_err(|e| e.to_string())?;
+            (out, "jpg")
+        }
+    };
+    std::fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
+    let path = dir().join(format!("{key}.{ext}"));
+    std::fs::write(&path, data).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
+/// Стежити за папкою нових фото: `found` отримує файл, коли браузер його дописав.
+pub fn watch(found: impl Fn(PathBuf) -> bool + Send + 'static) {
+    let dir = inbox();
+    std::thread::spawn(move || {
+        let mut sizes: HashMap<PathBuf, u64> = HashMap::new();
+        let mut sent: HashSet<(PathBuf, SystemTime)> = HashSet::new();
+        loop {
+            let mut now = HashMap::new();
+            for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+                let (path, Ok(meta)) = (e.path(), e.metadata()) else { continue };
+                if !is_image(&path) || meta.len() == 0 {
+                    continue;
+                }
+                let id = (path.clone(), meta.modified().unwrap_or(SystemTime::UNIX_EPOCH));
+                if sizes.get(&path) == Some(&meta.len()) && sent.insert(id) && !found(path.clone()) {
+                    return;
+                }
+                now.insert(path, meta.len());
+            }
+            sizes = now;
+            std::thread::sleep(Duration::from_millis(600));
+        }
+    });
+}
+
+fn is_image(p: &Path) -> bool {
+    let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    ["png", "jpg", "jpeg", "webp"].contains(&ext.as_str())
+}
 /// Назва сторінки з посилання: `…/wiki/The_Courier` → `The Courier`.
 fn page_title(link: &str) -> Option<String> {
     let raw = link.split_once("/wiki/")?.1.split(['#', '?']).next()?;
@@ -98,6 +210,11 @@ fn encode(s: &str) -> String {
 
 fn page_url(title: &str) -> String {
     format!("{WIKI}{}", encode(&title.replace(' ', "_")).replace("%2F", "/"))
+}
+
+/// Сторінка квесту, відкрита одразу на цьому фото.
+fn photo_url(title: &str, file: &str) -> String {
+    format!("{}?file={}", page_url(title), encode(&file.replace(' ', "_")))
 }
 
 /// Прибрати розмітку: `[[Factory|завод]] journal` → `завод journal`.
@@ -255,6 +372,14 @@ impl Index {
             return;
         }
         self.asked = true;
+        for e in std::fs::read_dir(dir()).into_iter().flatten().flatten() {
+            let path = e.path();
+            if is_image(&path)
+                && let Some(key) = path.file_stem().and_then(|s| s.to_str())
+            {
+                self.have.insert(key.to_string(), path.clone());
+            }
+        }
         let cached: Option<Cached<Pages>> = store::load_json(FILE);
         let fresh = cached.as_ref().is_some_and(|c| store::now().saturating_sub(c.fetched_at) < FRESH);
         self.pages = cached.map(|c| c.data).unwrap_or_default();
@@ -274,8 +399,32 @@ impl Index {
         });
     }
 
+    /// Усі фото з вікі за порядком квестів, без повторів.
+    pub fn wanted(&self, tasks: &[Task]) -> Vec<Wanted> {
+        let mut seen = HashSet::new();
+        let mut out = Vec::new();
+        for t in tasks {
+            let Some(title) = t.wiki_link.as_deref().and_then(page_title) else { continue };
+            for g in self.pages.get(&title).into_iter().flatten() {
+                for p in &g.photos {
+                    let key = key_of(&p.file);
+                    if seen.insert(key.clone()) {
+                        out.push(Wanted {
+                            task: t.name.clone(),
+                            group: g.title.clone(),
+                            caption: p.caption.clone(),
+                            url: photo_url(&title, &p.file),
+                            key,
+                        });
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// Фото для кроку квесту: спершу за мапою в заголовку, а перше — найближче до опису.
-    pub fn request(&self, task: &Task, map: Option<&MapInfo>, goal: &str) -> Option<Request> {
+    pub fn find(&self, task: &Task, map: Option<&MapInfo>, goal: &str) -> Option<Found> {
         let title = page_title(task.wiki_link.as_deref()?)?;
         let all = self.pages.get(&title)?;
         let here: Vec<&Group> = match map.map(map_words).filter(|m| !m.is_empty()) {
@@ -295,59 +444,27 @@ impl Index {
                 best = i;
             }
         }
-        let page = page_url(&title);
-        let index = groups[..best].iter().map(|g| g.photos.len()).sum();
-        let items: Vec<Shown> = groups
-            .iter()
-            .flat_map(|g| g.photos.iter().map(move |p| (g, p)))
-            .map(|(g, p)| Shown {
-                url: format!("{page}?file={}", encode(&p.file.replace(' ', "_"))),
-                caption: p.caption.clone(),
-                group: g.title.clone(),
-            })
-            .collect();
-        (!items.is_empty()).then(|| Request {
-            title: task.name.clone(),
-            page,
-            items,
-            index,
-            all_page: tr("Уся сторінка").into(),
-            in_browser: tr("Відкрити у браузері").into(),
-        })
+        let first = groups.get(best)?.photos.first()?;
+        let mut found = Found {
+            photos: Vec::new(),
+            index: 0,
+            total: groups.iter().map(|g| g.photos.len()).sum(),
+            url: photo_url(&title, &first.file),
+        };
+        for (i, g) in groups.iter().enumerate() {
+            if i == best {
+                found.index = found.photos.len();
+            }
+            found.photos.extend(g.photos.iter().filter_map(|p| {
+                Some(Shown { path: self.have.get(&key_of(&p.file))?.clone(), caption: p.caption.clone(), group: g.title.clone() })
+            }));
+        }
+        if found.index >= found.photos.len() {
+            found.index = 0;
+        }
+        Some(found)
     }
 }
-
-/// Вікно фото — окремий процес цієї ж програми; нові запити йому йдуть через stdin.
-/// Коли програма закривається, канал рветься, і вікно закривається теж.
-#[derive(Default)]
-pub struct Viewer {
-    child: Option<Child>,
-}
-
-impl Viewer {
-    pub fn open(&mut self, req: &Request) {
-        let Ok(mut line) = serde_json::to_string(req) else { return };
-        line.push('\n');
-        if self.send(&line) {
-            return;
-        }
-        self.child = std::env::current_exe()
-            .and_then(|exe| Command::new(exe).arg("--photos").stdin(Stdio::piped()).spawn())
-            .ok();
-        if !self.send(&line) {
-            let _ = open::that(req.items.get(req.index).map_or(&req.page, |i| &i.url));
-        }
-    }
-
-    fn send(&mut self, line: &str) -> bool {
-        let Some(c) = &mut self.child else { return false };
-        if !matches!(c.try_wait(), Ok(None)) {
-            return false;
-        }
-        c.stdin.as_mut().is_some_and(|i| i.write_all(line.as_bytes()).and_then(|_| i.flush()).is_ok())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -374,13 +491,33 @@ mod tests {
         let mut ix = Index::default();
         ix.pages.insert("It's a Test".into(), parse(TEXT));
         let task = Task { wiki_link: Some("https://escapefromtarkov.fandom.com/wiki/It%27s_a_Test".into()), ..Default::default() };
-        let r = ix.request(&task, Some(&map("woods")), "Stash it at the old sawmill").unwrap();
-        assert_eq!(r.items.len(), 2);
-        assert_eq!(r.items[1].url, "https://escapefromtarkov.fandom.com/wiki/It%27s_a_Test?file=B_Spot.png");
-        assert_eq!(ix.request(&task, Some(&map("night-factory")), "").unwrap().items.len(), 2);
+        let r = ix.find(&task, Some(&map("woods")), "Stash it at the old sawmill").unwrap();
+        assert_eq!((r.photos.len(), r.total), (0, 2));
+        assert_eq!(r.url, "https://escapefromtarkov.fandom.com/wiki/It%27s_a_Test?file=B_House.jpg");
+        assert_eq!(ix.find(&task, Some(&map("night-factory")), "").unwrap().total, 2);
+        for key in ["A_1.png", "B_Spot.png"] {
+            ix.have.insert(key.into(), key.into());
+        }
+        let r = ix.find(&task, Some(&map("woods")), "").unwrap();
+        assert_eq!(r.photos[0].caption, "Stashing spot at the old sawmill");
         // Мапи немає в заголовках — усі фото, а перше підбираємо за описом.
-        let r = ix.request(&task, Some(&map("reserve")), "Stash it at the old sawmill").unwrap();
-        assert_eq!((r.items.len(), r.index), (4, 2));
-        assert!(ix.request(&Task::default(), None, "").is_none());
+        let r = ix.find(&task, Some(&map("reserve")), "Stash it at the old sawmill").unwrap();
+        assert_eq!((r.photos.len(), r.index, r.total), (2, 1, 4));
+        assert!(ix.find(&Task::default(), None, "").is_none());
+    }
+
+    #[test]
+    fn saved_files_are_recognized_by_name() {
+        let mut ix = Index::default();
+        ix.pages.insert("T".into(), parse(TEXT));
+        let task = Task { wiki_link: Some("https://escapefromtarkov.fandom.com/wiki/T".into()), ..Default::default() };
+        // Та сама сторінка у двох квестів — фото у списку один раз.
+        let list = ix.wanted(&[task.clone(), task]);
+        assert_eq!(list.len(), 4);
+        assert_eq!(recognize(&list, "B_Spot (1).webp", Some("A_1.png")).unwrap().key, "B_Spot.png");
+        assert_eq!(recognize(&list, "b spot.png", None).unwrap().key, "B_Spot.png");
+        assert_eq!(recognize(&list, "1000 (2).webp", Some("A_1.png")).unwrap().key, "A_1.png");
+        assert!(recognize(&list, "1000.webp", None).is_none());
+        assert_eq!(key_of("what? \"x\".png"), "What___x_.png");
     }
 }

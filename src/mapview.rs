@@ -918,6 +918,29 @@ impl MapView {
         }
         Some(pts.iter().fold(Vec2::ZERO, |a, p| a + *p) / pts.len() as f32)
     }
+
+    /// Шматок мапи навколо точок — коли фото місця немає.
+    pub fn snippet(ui: &egui::Ui, rect: Rect, images: &mut ImageCache, meta: &MapMeta, points: &[Pos]) {
+        let pts: Vec<Pos2> = points.iter().map(|p| meta.project(*p).to_pos2()).collect();
+        let bb = Rect::from_points(&pts);
+        // Щонайменше 120 м за висотою, щоб було видно, що довкола.
+        let unit = meta.transform.first().map_or(1.0, |a| a.abs().max(1e-6)) as f32;
+        let need = (bb.size() * 1.4).max(Vec2::splat(120.0 * unit));
+        let zoom = (rect.width() / need.x).min(rect.height() / need.y);
+        let view = MapView { center: bb.center().to_vec2(), zoom, ..Default::default() };
+        let painter = ui.painter_at(rect);
+        painter.rect_filled(rect, 0.0, Color32::from_rgb(18, 21, 20));
+        if meta.tile_path.is_some() {
+            view.draw_tiles(&painter, rect, images, meta);
+        } else if let Some(r) = meta.image_rect() {
+            view.draw_svg(&painter, rect, images, meta, r);
+        }
+        for p in pts {
+            let p = view.to_screen(rect, p.to_vec2());
+            painter.circle(p, 7.0, Color32::from_rgb(255, 196, 46), Stroke::new(2.0, Color32::BLACK));
+        }
+    }
+
     fn to_screen(&self, rect: Rect, w: Vec2) -> Pos2 {
         rect.center() + (w - self.center) * self.zoom
     }

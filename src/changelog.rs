@@ -27,9 +27,9 @@ const RELEASES: &[Release] = &[
         version: "0.4.19",
         changes: &[
             (
-                "Фото місць для квестів: кнопка «Фото» біля кроку відкриває знімок з Escape from Tarkov Wiki в окремому вікні.",
-                "Photos of quest places: the Photos button next to a step opens a picture from Escape from Tarkov Wiki in a separate window.",
-                "Фото мест для квестов: кнопка «Фото» возле шага открывает снимок из Escape from Tarkov Wiki в отдельном окне.",
+                "Біля кроків квесту видно місце: ваше збережене фото або шматок мапи з точкою. Клік збільшує.",
+                "Quest steps show the place: your saved photo or a piece of the map with the point. Click to enlarge.",
+                "Возле шагов квеста видно место: ваше сохранённое фото или кусок карты с точкой. Клик увеличивает.",
             ),
             (
                 "Квести й план рейду показано кроками: що зробити, на якій мапі, які предмет і ключ потрібні.",

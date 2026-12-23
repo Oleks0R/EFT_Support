@@ -72,7 +72,7 @@ pub(super) struct SessionState {
 
 /// Чи потрапляє заголовок вікна на якийсь з екранів (монітор могли відключити).
 #[cfg(windows)]
-pub(crate) fn on_screen(pos: [f32; 2]) -> bool {
+fn on_screen(pos: [f32; 2]) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
     };
@@ -87,7 +87,7 @@ pub(crate) fn on_screen(pos: [f32; 2]) -> bool {
     inside(pos, [x as f32, y as f32, w as f32, h as f32])
 }
 #[cfg(not(windows))]
-pub(crate) fn on_screen(_pos: [f32; 2]) -> bool {
+fn on_screen(_pos: [f32; 2]) -> bool {
     true
 }
 

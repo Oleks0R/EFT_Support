@@ -14,8 +14,6 @@ mod gamelog;
 mod images;
 mod installer;
 mod mapview;
-#[cfg(windows)]
-mod photo_window;
 mod photos;
 mod market;
 mod tray;
@@ -176,12 +174,6 @@ fn render_map(key: &str, out: &str) -> Result<(), String> {
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
-    // Вікно «Фото» — окремий процес, його запускає сама програма.
-    #[cfg(windows)]
-    if args.iter().any(|a| a == "--photos") {
-        photo_window::run();
-        return Ok(());
-    }
     if args.iter().any(|a| a == "--check") {
         check();
         return Ok(());

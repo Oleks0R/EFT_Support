@@ -25,12 +25,14 @@ enum State {
 enum Job {
     Raster(String),
     Svg { url: String, hide: Vec<String> },
+    /// Файл на диску, зменшений до max за більшою стороною.
+    File { path: String, max: u32 },
 }
 
 impl Job {
     fn url(&self) -> &str {
         match self {
-            Job::Raster(u) | Job::Svg { url: u, .. } => u,
+            Job::Raster(u) | Job::Svg { url: u, .. } | Job::File { path: u, .. } => u,
         }
     }
 }
@@ -103,8 +105,13 @@ fn fetch_bytes(url: &str) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-fn decode_raster(bytes: &[u8]) -> Option<ColorImage> {
-    let img = image::load_from_memory(bytes).ok()?.to_rgba8();
+fn decode_raster(bytes: &[u8], max: Option<u32>) -> Option<ColorImage> {
+    let img = image::load_from_memory(bytes).ok()?;
+    let img = match max {
+        Some(m) if img.width().max(img.height()) > m => img.thumbnail(m, m),
+        _ => img,
+    };
+    let img = img.to_rgba8();
     let size = [img.width() as usize, img.height() as usize];
     Some(ColorImage::from_rgba_unmultiplied(size, img.as_raw()))
 }
@@ -167,6 +174,18 @@ impl ImageCache {
         )
     }
 
+    /// Картинка з диска, зменшена до `max`.
+    pub fn get_file(&mut self, path: &std::path::Path, max: u32) -> Option<TextureHandle> {
+        let path = path.display().to_string();
+        self.request(format!("{path}#{max}"), Job::File { path, max })
+    }
+
+    /// Забути картинку з диска: файл змінився.
+    pub fn forget_file(&mut self, path: &std::path::Path) {
+        let prefix = format!("{}#", path.display());
+        self.states.retain(|k, _| !k.starts_with(&prefix));
+    }
+
     /// Лише перевірити, чи текстура вже є (без завантаження).
     pub fn peek(&self, url: &str) -> Option<TextureHandle> {
         match self.states.get(url) {
@@ -209,8 +228,13 @@ impl ImageCache {
             let tx = self.tx.clone();
             let ctx = ctx.clone();
             std::thread::spawn(move || {
-                let img = fetch_bytes(job.url()).and_then(|b| match &job {
-                    Job::Raster(_) => decode_raster(&b),
+                let bytes = match &job {
+                    Job::File { path, .. } => std::fs::read(path).ok(),
+                    _ => fetch_bytes(job.url()),
+                };
+                let img = bytes.and_then(|b| match &job {
+                    Job::Raster(_) => decode_raster(&b, None),
+                    Job::File { max, .. } => decode_raster(&b, Some(*max)),
                     Job::Svg { hide, .. } => render_svg(&b, hide),
                 });
                 let _ = tx.send((key, img));
