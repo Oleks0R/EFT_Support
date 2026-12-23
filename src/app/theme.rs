@@ -56,6 +56,7 @@ pub const I_STAR: &str = "\u{E735}";
 pub const I_WARN: &str = "\u{E7BA}";
 pub const I_INFO: &str = "\u{E946}";
 pub const I_CLOUD: &str = "\u{E753}";
+pub const I_PHOTO: &str = "\u{E91B}";
 pub const I_LINK: &str = "\u{E8A7}";
 pub const I_PIN: &str = "\u{E81D}";
 pub const I_CLOCK: &str = "\u{E823}";

@@ -9,6 +9,7 @@ use eframe::egui::{self, RichText};
 
 use super::collect::{counter, icon};
 use super::livemap::{fmt_ago, latest_goons};
+use super::steps::{self, StepAction, StepCtx};
 use super::{theme, App, GOLD, GREEN, Msg, Payload, RED, Tab, name_matches};
 use crate::api::{ItemRef, MapInfo, Objective, Task};
 use crate::gamelog::{self, LogUpdate, QuestEvent};
@@ -36,7 +37,16 @@ pub(super) enum Source {
     Picked,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PlanView {
+    /// Квести з кроками.
+    Todo,
+    /// Предмети й ключі.
+    Bring,
+}
+
 pub struct RaidState {
+    pub plan_view: PlanView,
     pub(super) source: Source,
     pub(super) kappa_only: bool,
     selected_map: Option<String>,
@@ -51,6 +61,7 @@ pub struct RaidState {
 impl Default for RaidState {
     fn default() -> Self {
         Self {
+            plan_view: PlanView::Todo,
             source: Source::Active,
             kappa_only: false,
             selected_map: None,
@@ -427,6 +438,7 @@ impl App {
                     self.tab = Tab::Quests;
                 }
                 RaidAction::OpenMap(id) => self.open_live_map(&id),
+                RaidAction::Step(id, a) => self.step_action(&id, a),
                 RaidAction::Pick(id) => {
                     if !self.progress.raid_picked.contains(&id) {
                         self.progress.raid_picked.push(id);
@@ -741,7 +753,20 @@ impl App {
             }
         }
 
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        // Ключі, які були на початку кадру: позначка не має одразу ховати рядок з-під миші.
+        let have: BTreeSet<String> = keys.values().flat_map(|k| &k.0).filter(|k| self.progress.has_key(&k.id)).map(|k| k.id.clone()).collect();
+        let owned = |k: &(Vec<ItemRef>, BTreeSet<String>)| k.0.iter().any(|k| have.contains(&k.id));
+        let missing = keys.values().filter(|k| !owned(k)).count();
+        let todo = tf!("Що зробити ({})", tasks.len());
+        let take = if missing > 0 { tf!("Що взяти · бракує ключів: {}", missing) } else { tr("Що взяти").to_string() };
+        theme::segmented(ui, &mut self.raid.plan_view, &[(PlanView::Todo, todo.as_str()), (PlanView::Bring, take.as_str())]);
+        ui.add_space(8.0);
+        if self.raid.plan_view == PlanView::Todo {
+            self.plan_steps(ui, map, &tasks, actions);
+            return;
+        }
+
+        egui::ScrollArea::vertical().id_salt("plan_bring").auto_shrink([false, false]).show(ui, |ui| {
             // --- що взяти
             theme::section(ui, theme::I_COLLECT, tr("Взяти з собою"), |ui| {
                 if bring.is_empty() {
@@ -788,17 +813,13 @@ impl App {
                     ui.label(theme::muted(tr("Ключі для цих квестів не потрібні.")));
                     return;
                 }
-                let missing = keys
-                    .values()
-                    .filter(|(opts, _)| !opts.iter().any(|k| self.progress.has_key(&k.id)))
-                    .count();
                 if missing > 0 {
                     ui.label(
                         RichText::new(theme::with_icon(theme::I_WARN, &tf!("Бракує ключів: {}. Позначте ті, що вже є.", missing)))
                             .color(RED),
                     );
                 }
-                for (opts, why) in keys.values() {
+                let mut line = |ui: &mut egui::Ui, (opts, why): &(Vec<ItemRef>, BTreeSet<String>)| {
                     ui.horizontal_wrapped(|ui| {
                         if opts.len() > 1 {
                             ui.label(theme::muted(tr("Одне з:")));
@@ -811,6 +832,16 @@ impl App {
                             }
                         }
                         ui.label(theme::small(format!("· {}", why.iter().cloned().collect::<Vec<_>>().join(", "))));
+                    });
+                };
+                for k in keys.values().filter(|k| !owned(k)) {
+                    line(ui, k);
+                }
+                if missing < keys.len() {
+                    egui::CollapsingHeader::new(tf!("Уже є у вас: {}", keys.len() - missing)).id_salt("keys_owned").show(ui, |ui| {
+                        for k in keys.values().filter(|k| owned(k)) {
+                            line(ui, k);
+                        }
                     });
                 }
             });
@@ -856,19 +887,22 @@ impl App {
                 });
             }
 
-            // --- квести
-            ui.add_space(8.0);
-            let head = if picked { tf!("Вибрані квести ({})", tasks.len()) } else { tf!("Квести на цій мапі ({})", tasks.len()) };
-            theme::section(ui, theme::I_QUESTS, &head, |ui| {
-                for (i, t) in tasks.iter().enumerate() {
-                    if i > 0 {
-                        ui.add_space(4.0);
-                    }
-                    ui.horizontal(|ui| {
-                        let mut name = RichText::new(&t.name).family(theme::semibold());
-                        if t.kappa_required {
-                            name = name.color(GOLD);
-                        }
+        });
+    }
+
+    /// Квести плану з кроками: що зробити, де саме, на мапі й на фото.
+    fn plan_steps(&mut self, ui: &mut egui::Ui, map: Option<&MapInfo>, tasks: &[Task], actions: &mut Vec<RaidAction>) {
+        let App { images, photos, maps, progress, .. } = self;
+        let has_key = |id: &str| progress.has_key(id);
+        let ctx = StepCtx { photos, maps: &maps.data, has_key: &has_key };
+        egui::ScrollArea::vertical().id_salt("plan_todo").auto_shrink([false, false]).show(ui, |ui| {
+            if tasks.is_empty() {
+                ui.label(theme::muted(tr("Тут немає квестів, які можна виконати зараз.")));
+            }
+            for t in tasks {
+                theme::card(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        let name = RichText::new(&t.name).family(theme::semibold()).size(16.0);
                         if ui.link(name).on_hover_text(tr("Відкрити квест")).clicked() {
                             actions.push(RaidAction::OpenTask(t.id.clone()));
                         }
@@ -876,31 +910,24 @@ impl App {
                         if t.kappa_required {
                             theme::chip(ui, "Kappa", GOLD, theme::ACCENT_BG);
                         }
-                        if picked {
-                            if let Some(m) = &t.map {
-                                ui.label(theme::small(format!("{}  {}", theme::I_MAPS, m.name)));
-                            }
-                            if theme::icon_button(ui, theme::I_CLOSE, tr("Прибрати з плану")).clicked() {
-                                actions.push(RaidAction::Unpick(t.id.clone()));
-                            }
+                        if map.is_none() && theme::icon_button(ui, theme::I_CLOSE, tr("Прибрати з плану")).clicked() {
+                            actions.push(RaidAction::Unpick(t.id.clone()));
                         }
                     });
-                    for o in t.objectives.iter().filter(|o| on(o) || (o.maps.is_empty() && !o.optional)) {
-                        ui.horizontal_wrapped(|ui| {
-                            ui.add_space(12.0);
-                            ui.label(theme::muted(theme::I_CHEVRON).size(10.0));
-                            ui.label(&o.description);
-                            if o.optional {
-                                ui.label(theme::small(format!("({})", tr("необов'язково"))));
-                            }
-                        });
+                    ui.add_space(4.0);
+                    let step = ui.push_id(&t.id, |ui| steps::steps(ui, images, t, map.map(|m| m.id.as_str()), &ctx)).inner;
+                    if let Some(a) = step {
+                        actions.push(RaidAction::Step(t.id.clone(), a));
                     }
-                }
-            });
+                });
+                ui.add_space(8.0);
+            }
         });
     }
 }
 enum RaidAction {
+    /// Кнопка кроку квесту: (квест, що зробити).
+    Step(String, StepAction),
     OpenTask(String),
     OpenMap(String),
     Pick(String),

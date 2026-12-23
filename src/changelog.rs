@@ -24,6 +24,21 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.19",
+        changes: &[
+            (
+                "Фото місць для квестів: кнопка «Фото» біля кроку відкриває знімок з Escape from Tarkov Wiki в окремому вікні.",
+                "Photos of quest places: the Photos button next to a step opens a picture from Escape from Tarkov Wiki in a separate window.",
+                "Фото мест для квестов: кнопка «Фото» возле шага открывает снимок из Escape from Tarkov Wiki в отдельном окне.",
+            ),
+            (
+                "Квести й план рейду показано кроками: що зробити, на якій мапі, які предмет і ключ потрібні.",
+                "Quests and the raid plan are shown as steps: what to do, on which map, which item and key you need.",
+                "Квесты и план рейда показаны шагами: что сделать, на какой карте, какие предмет и ключ нужны.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.18",
         changes: &[(
             "Виправлено помилку «GitHub тимчасово обмежив запити» під час перевірки оновлень.",

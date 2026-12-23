@@ -265,6 +265,7 @@ impl App {
         }
         let mut done: Option<String> = None;
         let mut open: Option<String> = None;
+        let mut photos = None;
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             for (i, (t, n, active)) in list.iter().enumerate() {
@@ -304,11 +305,24 @@ impl App {
                             let text = RichText::new(&o.description).size(13.0);
                             ui.add(egui::Label::new(if o.optional { text.color(theme::MUTED) } else { text }).wrap());
                         });
+                        if super::steps::has_place(o, &o.maps.iter().collect::<Vec<_>>())
+                            && let Some(r) = self.photos.request(t, Some(map), &o.description)
+                        {
+                            ui.horizontal(|ui| {
+                                ui.add_space(34.0);
+                                if ui.link(theme::with_icon(theme::I_PHOTO, &tf!("Фото ({})", r.items.len()))).clicked() {
+                                    photos = Some(r);
+                                }
+                            });
+                        }
                     }
                     ui.add_space(6.0);
                 }
             }
         });
+        if let Some(r) = photos {
+            self.viewer.open(&r);
+        }
         if let Some(id) = done {
             self.progress.set_done(&id, true);
             self.progress.save();
