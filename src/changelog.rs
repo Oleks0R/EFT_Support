@@ -24,6 +24,16 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.20",
+        changes: &[
+            (
+                "Місце квесту показано на потрібному поверсі: бункери й підвали більше не виглядають як точка на поверхні.",
+                "Quest places are shown on the right floor: bunkers and basements no longer look like a point on the surface.",
+                "Место квеста показано на нужном этаже: бункеры и подвалы больше не выглядят как точка на поверхности.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.19",
         changes: &[
             (

@@ -22,8 +22,8 @@ pub(super) struct StepCtx<'a> {
 }
 
 pub(super) enum StepAction {
-    /// Показати точки квесту на мапі з цим id.
-    Map(String),
+    /// Показати ціль квесту на мапі: (id мапи, номер цілі).
+    Map(String, usize),
     Photos(PhotoView),
 }
 
@@ -58,6 +58,7 @@ fn step_side(
     ctx: &StepCtx,
     action: &mut Option<StepAction>,
 ) {
+    let number = task.objectives.iter().position(|x| std::ptr::eq(x, o)).unwrap_or(0);
     ui.horizontal_wrapped(|ui| {
         for m in maps {
             let n = o.points_on(&m.id).len();
@@ -65,7 +66,7 @@ fn step_side(
             let text = if maps.len() > 1 { m.name.as_str() } else { tr("На мапі") };
             let hint = if n > 0 { tf!("точок: {}", n) } else { tr("без точок на мапі").into() };
             if ui.button(theme::with_icon(theme::I_MAPS, text)).on_hover_text(hint).clicked() {
-                *action = Some(StepAction::Map(m.id.clone()));
+                *action = Some(StepAction::Map(m.id.clone(), number));
             }
         }
     });
@@ -178,15 +179,16 @@ pub(super) fn steps(
 
 impl App {
     /// Відкрити мапу з виділеними точками квесту.
-    pub(super) fn show_task_on_map(&mut self, task: &str, map: &str) {
+    pub(super) fn show_task_on_map(&mut self, task: &str, map: &str, objective: usize) {
         self.live.view.highlight_task = Some(task.to_string());
         self.live.view.open_popup = Some(task.to_string());
+        self.live.view.open_objective = Some(objective);
         self.open_live_map(map);
     }
 
     pub(super) fn step_action(&mut self, task: &str, a: StepAction) {
         match a {
-            StepAction::Map(map) => self.show_task_on_map(task, &map),
+            StepAction::Map(map, objective) => self.show_task_on_map(task, &map, objective),
             StepAction::Photos(v) => self.photo_view = Some(v),
         }
     }

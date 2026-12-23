@@ -144,6 +144,11 @@ impl MapMeta {
         Some(Rect::from_two_pos(p1.to_pos2(), p2.to_pos2()))
     }
 
+    /// Поверх, на якому лежить точка; `None` — основний рівень.
+    pub fn floor_of(&self, p: Pos) -> Option<usize> {
+        self.layers.iter().position(|l| l.contains(p))
+    }
+
     fn tile_size(&self) -> f32 {
         self.tile_size.unwrap_or(256.0) as f32
     }
@@ -318,6 +323,8 @@ pub struct MapView {
     popup: Option<QuestPopup>,
     /// Відкрити віконце цього квесту, щойно його точки з'являться (для `--quest-popup`).
     pub open_popup: Option<String>,
+    /// Яку саме ціль квесту відкрити (номер у списку цілей).
+    pub open_objective: Option<usize>,
 }
 
 impl Default for MapView {
@@ -348,6 +355,7 @@ impl Default for MapView {
             highlight_task: None,
             popup: None,
             open_popup: None,
+            open_objective: None,
         }
     }
 }
@@ -755,12 +763,16 @@ impl MapView {
             self.popup = None;
         }
         if let Some(id) = &self.open_popup
-            && let Some(m) = markers.iter().find(|m| m.task_id.as_ref() == Some(id) && m.quest.is_some())
+            && let mut of_task = markers.iter().filter(|m| m.task_id.as_ref() == Some(id) && m.quest.is_some())
+            && let Some(first) = of_task.clone().next()
         {
+            let m = of_task.find(|m| m.quest.map(|q| q.2) == self.open_objective).unwrap_or(first);
             let objective = m.quest.map_or(0, |q| q.2);
             self.popup = Some(QuestPopup { task_id: id.clone(), objective, pos: m.pos });
             self.focus = Some(m.pos);
+            self.layer = meta.floor_of(m.game);
             self.open_popup = None;
+            self.open_objective = None;
         }
         let clicked = self.quest_popup(ui, rect, quests);
 
@@ -927,7 +939,8 @@ impl MapView {
         let unit = meta.transform.first().map_or(1.0, |a| a.abs().max(1e-6)) as f32;
         let need = (bb.size() * 1.4).max(Vec2::splat(120.0 * unit));
         let zoom = (rect.width() / need.x).min(rect.height() / need.y);
-        let view = MapView { center: bb.center().to_vec2(), zoom, ..Default::default() };
+        let layer = points.first().and_then(|p| meta.floor_of(*p));
+        let view = MapView { center: bb.center().to_vec2(), zoom, layer, ..Default::default() };
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 0.0, Color32::from_rgb(18, 21, 20));
         if meta.tile_path.is_some() {
@@ -954,11 +967,13 @@ impl MapView {
         let min_z = meta.min_zoom.unwrap_or(0).max(0);
         let max_z = meta.max_zoom.unwrap_or(5).max(min_z);
         let z = (self.zoom.max(0.01).log2().round() as i32).clamp(min_z, max_z);
-        let mut paths = vec![base.clone()];
+        let mut paths = vec![(base.clone(), Color32::WHITE)];
         if let Some(l) = self.layer.and_then(|i| meta.layers.get(i))
             && let Some(tp) = &l.tile_path
         {
-            paths.push(tp.clone());
+            // Поверхню притіняємо, щоб обраний поверх було добре видно.
+            paths[0].1 = DIMMED;
+            paths.push((tp.clone(), Color32::WHITE));
         }
         let ts = meta.tile_size();
         let units = ts / 2f32.powi(z); // скільки одиниць мапи в одному тайлі
@@ -972,7 +987,7 @@ impl MapView {
         if (x1 - x0 + 1) * (y1 - y0 + 1) > 600 {
             return;
         }
-        for path in &paths {
+        for (path, tint) in &paths {
             for ty in y0..=y1 {
                 for tx in x0..=x1 {
                     let wmin = Vec2::new(tx as f32 * units, ty as f32 * units);
@@ -982,10 +997,10 @@ impl MapView {
                     );
                     let url = tile_url(path, z, tx, ty);
                     if let Some(tex) = images.get(&url) {
-                        painter.image(tex.id(), srect, full_uv(), Color32::WHITE);
+                        painter.image(tex.id(), srect, full_uv(), *tint);
                     } else {
                         // Поки тайл вантажиться — показуємо збільшений батьківський.
-                        draw_parent(painter, images, path, z, tx, ty, srect, min_z);
+                        draw_parent(painter, images, path, z, tx, ty, srect, min_z, *tint);
                     }
                 }
             }
@@ -1001,19 +1016,31 @@ impl MapView {
         img_rect: Rect,
     ) {
         let Some(url) = &meta.svg_path else { return };
-        let hide: Vec<String> = meta
-            .layers
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| Some(*i) != self.layer)
-            .filter_map(|(_, l)| l.svg_layer.clone())
-            .filter(|s| !s.is_empty())
-            .collect();
+        let hide = |keep: Option<usize>| -> Vec<String> {
+            meta.layers
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| Some(*i) != keep)
+                .filter_map(|(_, l)| l.svg_layer.clone())
+                .filter(|s| !s.is_empty())
+                .collect()
+        };
         let srect = Rect::from_min_max(
             self.to_screen(rect, img_rect.min.to_vec2()),
             self.to_screen(rect, img_rect.max.to_vec2()),
         );
-        match images.get_svg(url, &hide) {
+        // Притінена поверхня окремо, а зверху — лише поверх.
+        let has_floor = self.layer.and_then(|i| meta.layers.get(i)).is_some_and(|l| l.svg_layer.is_some());
+        let mut hidden = hide(self.layer);
+        if has_floor
+            && let Some(ground) = &meta.svg_layer
+        {
+            if let Some(tex) = images.get_svg(url, &hide(None)) {
+                painter.image(tex.id(), srect, full_uv(), DIMMED);
+            }
+            hidden.push(ground.clone());
+        }
+        match images.get_svg(url, &hidden) {
             Some(tex) => {
                 painter.image(tex.id(), srect, full_uv(), Color32::WHITE);
             }
@@ -1222,6 +1249,9 @@ fn tile_url(path: &str, z: i32, x: i32, y: i32) -> String {
         .replace("{y}", &y.to_string())
 }
 
+/// Відтінок поверхні під обраним поверхом.
+const DIMMED: Color32 = Color32::from_gray(75);
+
 fn full_uv() -> Rect {
     Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0))
 }
@@ -1236,6 +1266,7 @@ fn draw_parent(
     ty: i32,
     srect: Rect,
     min_z: i32,
+    tint: Color32,
 ) {
     let mut level = 1;
     while z - level >= min_z && level <= 4 {
@@ -1245,7 +1276,7 @@ fn draw_parent(
             let (sx, sy) = (tx.rem_euclid(f) as f32 / f as f32, ty.rem_euclid(f) as f32 / f as f32);
             let s = 1.0 / f as f32;
             let uv = Rect::from_min_size(Pos2::new(sx, sy), Vec2::splat(s));
-            painter.image(tex.id(), srect, uv, Color32::WHITE);
+            painter.image(tex.id(), srect, uv, tint);
             return;
         }
         level += 1;
@@ -1255,6 +1286,18 @@ fn draw_parent(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn point_height_picks_the_floor() {
+        let m: MapMeta = serde_json::from_value(serde_json::json!({ "key": "reserve", "layers": [
+            { "name": "2nd Floor", "extents": [{ "height": [22.1, 25.7], "bounds": [[[1, 164], [-17, 199]]] }] },
+            { "name": "Bunkers", "extents": [{ "height": [-10000.0, -7.27], "bounds": [[[-46, -42], [-176, 127]]] }] }
+        ] }))
+        .unwrap();
+        // Вхід у бункер із квесту «Бункер. Часть 1».
+        assert_eq!(m.floor_of(Pos { x: -115.03, y: -11.86, z: 33.88 }), Some(1));
+        assert_eq!(m.floor_of(Pos { x: -115.03, y: -5.0, z: 33.88 }), None);
+    }
 
     #[test]
     fn customs_projection_inside_image() {

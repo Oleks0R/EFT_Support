@@ -61,7 +61,8 @@ impl PhotoView {
                 }
                 None => {
                     self.draw_map(ui, rect, images, maps, metas);
-                    tr("Місце на мапі").to_string()
+                    let floor = self.map.as_ref().and_then(|(id, _)| self.floor(maps.iter().find(|m| m.id == *id)?, metas));
+                    floor.map_or(tr("Місце на мапі").to_string(), |f| format!("{} · {f}", tr("Місце на мапі")))
                 }
             };
             let galley = ui.painter().layout_no_wrap(label, egui::FontId::proportional(12.0), theme::TEXT);
@@ -72,6 +73,13 @@ impl PhotoView {
             ui.painter().rect_stroke(rect, theme::R, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
         }
         resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tr("Клік — збільшити")).clicked()
+    }
+
+    /// Назва поверху, якщо місце не на основному рівні.
+    fn floor<'a>(&self, map: &MapInfo, metas: &'a [MapMeta]) -> Option<&'a str> {
+        let p = self.map.as_ref()?.1.first()?;
+        let meta = mapview::meta_for(metas, map)?;
+        Some(meta.layers[meta.floor_of(*p)?].name.as_str()).filter(|n| !n.is_empty())
     }
 
     fn draw_map(&self, ui: &egui::Ui, rect: Rect, images: &mut ImageCache, maps: &[MapInfo], metas: &[MapMeta]) {
@@ -194,7 +202,11 @@ impl App {
                     }
                     (None, Some((id, _))) => {
                         let name = self.maps.data.iter().find(|m| m.id == *id).map_or("", |m| m.name.as_str());
-                        ui.label(tf!("Місце на мапі: {}", name));
+                        let floor = self.maps.data.iter().find(|m| m.id == *id).and_then(|m| v.floor(m, &self.live.metas));
+                        ui.label(match floor {
+                            Some(f) => tf!("Місце на мапі: {}", format!("{name} · {f}")),
+                            None => tf!("Місце на мапі: {}", name),
+                        });
                     }
                     _ => {}
                 }

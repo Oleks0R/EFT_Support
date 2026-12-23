@@ -316,6 +316,8 @@ impl App {
                         self.live.view.highlight_task = Some(t.id.clone());
                         if let Some(m) = &meta {
                             self.live.view.focus = MapView::task_center(m, map, t);
+                            let first = t.objectives.iter().flat_map(|o| o.points_on(&map.id)).next();
+                            self.live.view.layer = first.and_then(|p| m.floor_of(p));
                         }
                     }
                 }
