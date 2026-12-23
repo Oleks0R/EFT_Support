@@ -1,0 +1,1524 @@
+; Підказки до сюжету: що й де знайти. Формат — у src/story_guide.rs.
+; За фактами Escape from Tarkov Wiki (CC BY-NC-SA) і координатами tarkov.dev; тексти власні.
+; ===== Тур =====
+@ tour-main-1
+u Вихід «Вулиця Климова» — за бізнес-центром Skyside. Підказки навчання виконувати не обов'язково.
+e Leave through Klimov Street, behind the Skyside business centre. The tutorial hints can be ignored.
+r Выход «Улица Климова» — за бизнес-центром Skyside. Подсказки обучения выполнять не обязательно.
+@ tour-main-3
+u Передайте гроші Терапевту в меню торговців — відкриються Вулиці Таркова.
+e Pay Therapist in the traders menu to open Streets of Tarkov.
+r Передайте деньги Терапевту в меню торговцев — откроются Улицы Таркова.
+i give 5449016a4bdc2d6f028b456f 250000 ; Roubles
+@ tour-main-4
+i give 5449016a4bdc2d6f028b456f 250000 ; Roubles
+@ tour-main-6
+u Вийдіть живим («Вижив» або «Прорив») чи просто зайдіть на локацію тричі. Відкриє Лижника й Митницю.
+e Extract (Survived or Run-Through) or just visit the map three times. Opens Skier and Customs.
+r Выйдите живым («Выжил» или «Прорыв») или просто зайдите на локацию трижды. Откроет Лыжника и Таможню.
+p interchange - |||
+@ tour-main-9
+u Вийдіть живим або зайдіть на локацію тричі.
+e Extract alive or visit the map three times.
+r Выйдите живым или зайдите на локацию трижды.
+p customs - |||
+@ tour-main-10
+u Підійдуть будь-які будматеріали чи інструменти; віддати треба всі 5 одразу.
+e Any building materials or tools will do; all 5 have to be handed over at once.
+r Подойдут любые стройматериалы или инструменты; отдать нужно все 5 сразу.
+@ tour-main-12
+u Вийдіть живим або зайдіть на локацію тричі. Після двох переданих стволів відкриються Прапор і Ліс.
+e Extract alive or visit the map three times. Handing over two weapons then opens Prapor and Woods.
+r Выйдите живым или зайдите на локацию трижды. После двух переданных стволов откроются Прапор и Лес.
+p factory - |||
+@ tour-main-15
+u Підійде будь-хто: Дикі, ЧВК, боси. Не обов'язково в тому ж рейді, де виживаєте.
+e Anyone counts: Scavs, PMCs, bosses. It need not be the raid you survive.
+r Подойдёт кто угодно: Дикие, ЧВК, боссы. Не обязательно в том же рейде, где выживаете.
+p woods - |||
+@ tour-main-16
+p woods - |||
+@ tour-main-17
+u Вартова вежа перед Терміналом. До самої стіни не підходьте: охорона стріляє на ураження, відстрілюватися марно.
+e The watchtower in front of the Terminal. Keep away from the wall: the guards shoot to kill and cannot be beaten.
+r Сторожевая вышка перед Терминалом. К самой стене не подходите: охрана стреляет на поражение, отстреливаться бесполезно.
+p shoreline ~-940,-59,374 |південно-східний кут мапи|south-east corner of the map|юго-восточный угол карты
+@ tour-main-18
+u Інтерком висить на вежі перед Терміналом.
+e The intercom is on the watchtower in front of the Terminal.
+r Интерком висит на вышке перед Терминалом.
+p shoreline ~-940,-59,374 |вежа з інтеркомом|watchtower with the intercom|вышка с интеркомом
+@ tour-main-19
+u Не натискайте інтерком знову й знову після відмови — охорона відкриє вогонь.
+e Do not keep pressing the intercom after being told to leave, or the guards open fire.
+r Не нажимайте интерком снова и снова после отказа — охрана откроет огонь.
+p shoreline ~-940,-59,374 |вежа з інтеркомом|watchtower with the intercom|вышка с интеркомом
+@ tour-main-21
+u Заплатіть Механіку в діалозі. Долари можна купити в Миротворця.
+e Pay Mechanic in the dialogue. Dollars can be bought from Peacekeeper.
+r Заплатите Механику в диалоге. Доллары можно купить у Миротворца.
+@ tour-main-22
+u На вікі вказано 8 000 $ — точну суму дивіться в діалозі з Механіком.
+e The wiki says $8,000: check the exact sum in the dialogue with Mechanic.
+r На вики указано 8 000 $ — точную сумму смотрите в диалоге с Механиком.
+@ tour-main-23
+u Вийдіть живим з Берега (або зайдіть туди тричі), потім віддайте Прапору 5 жетонів.
+e Extract from Shoreline (or visit it three times), then give Prapor 5 dogtags.
+r Выйдите живым с Берега (или зайдите туда трижды), затем отдайте Прапору 5 жетонов.
+@ tour-main-24
+u Жетони знімають з будь-яких убитих ЧВК, не обов'язково ваших.
+e Dogtags come from any dead PMC, not only your own kills.
+r Жетоны снимают с любых убитых ЧВК, не обязательно ваших.
+@ tour-main-25
+p shoreline - |||
+@ tour-main-26
+u Потрібна ключ-карта доступу. Зайти можна переходом з Вулиць або із Заводу; переходи працюють через хвилину після старту рейду.
+e You need an access keycard. Enter by the transit from Streets or from Factory; transits work one minute into the raid.
+r Нужна ключ-карта доступа. Войти можно переходом с Улиц или с Завода; переходы работают через минуту после старта рейда.
+i use 5c94bbff86f7747ee735c08f 1 ; TerraGroup Labs access keycard
+p streets-of-tarkov 210,-8,82 |підземний вхід перед будинком Климова 16А|underground entrance in front of Klimova 16A|подземный вход перед домом Климова 16А
+p factory -27,-2,-43 |каналізаційний тунель біля затопленої частини підвалу|sewer tunnel by the flooded underground area|канализационный тоннель у затопленной части подвала
+@ tour-main-27
+i use 5c94bbff86f7747ee735c08f 1 ; TerraGroup Labs access keycard
+p streets-of-tarkov 210,-8,82 |підземний вхід перед будинком Климова 16А|underground entrance in front of Klimova 16A|подземный вход перед домом Климова 16А
+p factory -27,-2,-43 |каналізаційний тунель біля затопленої частини підвалу|sewer tunnel by the flooded underground area|канализационный тоннель у затопленной части подвала
+@ tour-main-28
+u Досить дійти до виходу «Накопичувальний колектор» у підвалі. Вмикати його чи виживати не треба.
+e Just reach the Sewage Conduit exit in the basement. No need to activate it or survive.
+r Достаточно дойти до выхода «Накопительный коллектор» в подвале. Включать его или выживать не нужно.
+p the-lab -123,-4,-258 |підвал|basement|подвал
+@ tour-main-29
+p the-lab ~-127,2,-309 |перший рівень, поруч з ангаром|first level, next to the hangar|первый уровень, рядом с ангаром
+@ tour-main-30
+p the-lab ~-169,5,-342 |другий рівень, кабінет менеджера (O21)|second level, manager's office (O21)|второй уровень, кабинет менеджера (O21)
+@ tour-opt-1
+i find 5449016a4bdc2d6f028b456f 250000 ; Roubles
+@ tour-opt-4
+u На вікі вказано 8 000 $. Купити долари можна в Миротворця.
+e The wiki says $8,000. Peacekeeper sells dollars.
+r На вики указано 8 000 $. Купить доллары можно у Миротворца.
+@ tour-opt-6
+p factory -27,-2,-43 |каналізаційний тунель біля затопленої частини підвалу|sewer tunnel by the flooded underground area|канализационный тоннель у затопленной части подвала
+@ tour-opt-7
+p streets-of-tarkov 210,-8,82 |підземний вхід перед будинком Климова 16А, з малюнком космонавта|underground entrance in front of Klimova 16A, by the cosmonaut mural|подземный вход перед домом Климова 16А, с рисунком космонавта
+@ tour-opt-8
+i find 5c94bbff86f7747ee735c08f 1 ; TerraGroup Labs access keycard
+; ===== Падаючі небеса =====
+@ falling-skies-main-1
+p woods ~-252,0,-37 |східна частина Лісу|eastern part of Woods|восточная часть Леса
+@ falling-skies-main-3
+u Про літак треба спитати Прапора, Терапевта, Лижника, Механіка та Єгеря.
+e Ask Prapor, Therapist, Skier, Mechanic and Jaeger about the plane.
+r О самолёте нужно спросить Прапора, Терапевта, Лыжника, Механика и Егеря.
+@ falling-skies-main-4
+u За 2 000 $ Терапевт підкаже, який саме G-Wagon потрібен. Місце — в наступній цілі, тож платити не обов'язково.
+e For $2,000 Therapist names the right G-Wagon. The place is in the next objective, so paying is optional.
+r За 2 000 $ Терапевт подскажет, какой именно G-Wagon нужен. Место — в следующей цели, так что платить не обязательно.
+@ falling-skies-main-5
+u Флешка лежить на підніжці джипа з боку водія.
+e The flash drive lies on the driver-side running board of the SUV.
+r Флешка лежит на подножке джипа со стороны водителя.
+p shoreline ~376,-56,319 |G-Wagon біля виходу «Тунель»|G-Wagon by the Tunnel exit|G-Wagon у выхода «Тоннель»
+@ falling-skies-main-7
+u Чекати приблизно 30 хвилин.
+e Takes about 30 minutes.
+r Ждать примерно 30 минут.
+@ falling-skies-main-8
+u Самописець — праворуч, у розламі фюзеляжу ближче до хвоста.
+e The recorder is on the right side, in the broken section near the tail.
+r Самописец — справа, в разломе фюзеляжа ближе к хвосту.
+p woods ~-252,0,-37 |літак, що впав|the fallen plane|упавший самолёт
+@ falling-skies-main-9
+u Закладіть самописець у зруйнованій кімнаті будинку.
+e Stash the recorder in the ruined room of the house.
+r Заложите самописец в разрушенной комнате дома.
+p shoreline ~216,-55,424 |будинок на острові|house on the island|дом на острове
+@ falling-skies-main-11
+i give 590c2e1186f77425357b6124 2 ; Toolset
+@ falling-skies-main-12
+i give 590a358486f77429692b2790 3 ; Rechargeable battery
+@ falling-skies-main-13
+i give 590a3b0486f7743954552bdb 5 ; Printed circuit board
+@ falling-skies-main-14
+u Чекати 3–5 годин.
+e Takes 3–5 hours.
+r Ждать 3–5 часов.
+@ falling-skies-main-15
+u Розшифровка — під матрацом перекинутого ліжка.
+e The transcript is under the mattress of the overturned bed.
+r Расшифровка — под матрасом перевёрнутой кровати.
+p shoreline ~406,-52,-44 |будинок голови в покинутому селі|chairman's house in the abandoned village|дом председателя в заброшенной деревне
+@ falling-skies-main-16
+u Флешка Електроніка — на полиці поруч з перекинутим ліжком.
+e Elektronik's flash drive is on top of the shelf next to the overturned bed.
+r Флешка Электроника — на полке рядом с перевёрнутой кроватью.
+p shoreline ~406,-52,-44 |той самий будинок голови|the same chairman's house|тот же дом председателя
+@ falling-skies-main-17
+u Чекати 1–3 години. Якщо відповісти, що прочитали розшифровку, Прапор доплатить.
+e Takes 1–3 hours. Say you read the transcript and Prapor pays extra.
+r Ждать 1–3 часа. Если ответить, что прочитали расшифровку, Прапор доплатит.
+@ falling-skies-main-18
+u Кейс — за кабіною пілотів. На кріслі пілота лежить записка Кермана (необов'язкова).
+e The case is behind the cockpit. An optional note from Kerman lies on the pilot's seat.
+r Кейс — за кабиной пилотов. На кресле пилота лежит записка Кермана (необязательная).
+i find 68fa8e253666e2fd5b00a626 1 ; Armored case
+p woods ~-252,0,-37 |літак, що впав|the fallen plane|упавший самолёт
+@ falling-skies-main-19
+u Точка неповернення: від цього вибору залежить розділ «Квиток». Прапор дасть 1 000 000 ₽.
+e Point of no return: this choice shapes The Ticket. Prapor pays 1,000,000 roubles.
+r Точка невозврата: от этого выбора зависит глава «Билет». Прапор даст 1 000 000 ₽.
+@ falling-skies-main-20
+u Точка неповернення: кейс лишається у вас, але репутація Прапора впаде.
+e Point of no return: you keep the case, but Prapor's standing drops.
+r Точка невозврата: кейс остаётся у вас, но репутация Прапора упадёт.
+@ falling-skies-opt-1
+i give 5696686a4bdc2da3298b456a 2000 ; Dollars
+; ===== Батя =====
+@ batya-main-1
+u Знайдіть нашивку «Богатирі» в одному з місць — вистачить одного. Збережіть її: потім віддати Маячнику.
+e Find the Bogatyrs patch in one of these places; one is enough. Keep it: Lightkeeper wants it later.
+r Найдите нашивку «Богатыри» в одном из мест — хватит одного. Сохраните её: потом отдать Смотрителю.
+p woods 196,12,-596 |на землі біля БРДМ розбитого конвою|on the ground by the convoy's BRDM|на земле у БРДМ разбитого конвоя
+p reserve ~-49,15,15 |верхній дах «білого короля», на пакунку|upper roof of the white king, on a package|верхняя крыша «белого короля», на свёртке
+p customs - |хатина на пагорбі південно-західніше нової заправки, на дивані|cabin on the hill south-west of the new gas station, on the couch|домик на холме юго-западнее новой заправки, на диване
+p lighthouse - |табір BEAR, на спальнику|BEAR camp, on a sleeping bag|лагерь BEAR, на спальнике
+@ batya-main-2
+u Є три застави: «Рябина», «Карусель» і «Гніздо». Подробиці — в цілях нижче.
+e There are three outposts: Ryabina, Carousel and Gnezdo. Details are in the objectives below.
+r Есть три форпоста: «Рябина», «Карусель» и «Гнездо». Подробности — в целях ниже.
+p woods - |«Рябина»|Ryabina|«Рябина»
+p interchange - |«Карусель» і «Гніздо»|Carousel and Gnezdo|«Карусель» и «Гнездо»
+@ batya-main-3
+u Про нашивку треба спитати Єгеря.
+e Ask Jaeger about the patch.
+r О нашивке нужно спросить Егеря.
+@ batya-main-4
+u За вікі — у лісі східніше торгового центру.
+e According to the wiki it is in the forest east of the mall.
+r По данным вики — в лесу восточнее торгового центра.
+p interchange - |застава «Гніздо» за «Ультрою»|Gnezdo outpost behind ULTRA|форпост «Гнездо» за «Ультрой»
+@ batya-main-5
+u Огляньте могилу Моремана: друга частина коду — в одному з чоботів, телефон — на землі біля хреста, жетон — на спальнику.
+e Search Moreman's grave: the second code piece is in a boot, the phone on the ground by the cross, the dogtag on the sleeping bag.
+r Осмотрите могилу Моремана: вторая часть кода — в одном из сапог, телефон — на земле у креста, жетон — на спальнике.
+i find 68d2f6dbf8817df4690db3d3 1 ; Second piece of code note
+p woods ~-389,4,11 |могила біля виходу ЗБ-016|grave near the ZB-016 exit|могила у выхода ЗБ-016
+@ batya-main-6
+u Зберіть особові справи: три в «Каруселі» і одну (Моремана) в «Гнізді».
+e Collect the personnel files: three at Carousel and one (Moreman's) at Gnezdo.
+r Соберите личные дела: три в «Карусели» и одно (Моремана) в «Гнезде».
+i find 68d3054f0c834c20c00a81da 1 ; Moreman's personnel file
+p interchange - |ліжко в наметі «Гнізда»|bed in the tent at Gnezdo|кровать в палатке «Гнезда»
+@ batya-main-7
+u Застава на хребті північніше лісопилки.
+e The outpost is on the ridge north of the sawmill.
+r Форпост на хребте севернее лесопилки.
+p woods - |північніше лісопилки|north of the sawmill|севернее лесопилки
+@ batya-main-8
+u Рапорт — на піддоні біля пляшки. Амулет Стрільця — на зеленому ящику в снайперському гнізді поруч; перенесіть його в сховище квестових речей, він ще знадобиться.
+e The report is on a pallet next to a bottle. Strelets' amulet is on a green crate in the sniper nest nearby; move it to the off-raid quest inventory, you will need it.
+r Рапорт — на поддоне у бутылки. Амулет Стрельца — на зелёном ящике в снайперском гнезде рядом; перенесите его в хранилище квестовых вещей, он ещё понадобится.
+i find 68d3037c91c2fa84e2044a0d 1 ; Hostage evacuation report from Voevoda
+p woods - |застава «Рябина»|Ryabina outpost|форпост «Рябина»
+@ batya-main-9
+p interchange ~25,28,-243 |усередині «Ультри», навпроти кас IDEA|inside ULTRA, opposite the IDEA checkouts|внутри «Ультры», напротив касс IDEA
+@ batya-main-10
+u На столі другого поверху застави.
+e On a desk on the outpost's second floor.
+r На столе второго этажа форпоста.
+i find 68d3059318d70f97e704ad7f 1 ; Voevoda's personnel file
+p interchange ~25,28,-243 |застава «Карусель»|Carousel outpost|форпост «Карусель»
+@ batya-main-11
+u Другий поверх, біля пляшок поруч з кріслом. У записці — код для рації.
+e Second floor, by the bottles next to the armchair. The note holds the radio code.
+r Второй этаж, у бутылок рядом с креслом. В записке — код для рации.
+i find 68d2f85af63f06b7590ce310 1 ; Strelets' note
+p interchange ~25,28,-243 |застава «Карусель»|Carousel outpost|форпост «Карусель»
+@ batya-main-12
+u Між ліжками на першому поверсі застави.
+e Between the beds on the outpost's lower floor.
+r Между кроватями на первом этаже форпоста.
+i find 68d305c35f98276b7503c336 1 ; Taran's personnel file
+p interchange ~25,28,-243 |застава «Карусель»|Carousel outpost|форпост «Карусель»
+@ batya-main-13
+u На кріслі другого поверху.
+e On an armchair on the second floor.
+r На кресле второго этажа.
+i find 68d305fc8c12620073059936 1 ; Strelets' personnel file
+p interchange ~25,28,-243 |застава «Карусель»|Carousel outpost|форпост «Карусель»
+@ batya-main-14
+u Касета — на столі з рацією. Її треба прослухати.
+e The tape is on the table with the radio. Listen to it.
+r Кассета — на столе с рацией. Её нужно прослушать.
+i find 6888965ac122cae7a20765fa 1 ; Voevoda's thoughts audio tape
+p interchange ~25,28,-243 |застава «Карусель»|Carousel outpost|форпост «Карусель»
+@ batya-main-15
+u Звіти — біля гітари під скелею.
+e The report is by the guitar under the rock.
+r Отчёты — у гитары под скалой.
+i find 68d302814aae290cf704e375 1 ; Bogatyr squad operations report
+p interchange - |застава «Гніздо»|Gnezdo outpost|форпост «Гнездо»
+@ batya-main-16
+u У наметі — касета (стіл з рацією) і справа Моремана (ліжко). Під скелею — карта (у спальнику) та звіти (біля гітари). Код — на піддоні із зеленою тканиною, записка бірця — на синьому стільці біля бочки.
+e In the tent: the tape (radio table) and Moreman's file (bed). Under the rock: the map (in the sleeping bag) and the report (by the guitar). The code piece is on the pallet with green cloth, the BEAR note on the blue chair by the fire barrel.
+r В палатке — кассета (стол с рацией) и дело Моремана (кровать). Под скалой — карта (в спальнике) и отчёты (у гитары). Код — на поддоне с зелёной тканью, записка бирца — на синем стуле у бочки.
+i find 6888958794cca0a80b070ae9 1 ; Audio tape with report
+i find 68d3054f0c834c20c00a81da 1 ; Moreman's personnel file
+i find 68d2f77e5f98276b7503c330 1 ; Map with triangulated signal
+i find 68d302814aae290cf704e375 1 ; Bogatyr squad operations report
+i find 68d2f69e91c2fa84e2044a08 1 ; First piece of code note
+i find 68d2f7334aae290cf704e36d 1 ; BEAR note from the outpost behind Ultra
+p interchange - |застава «Гніздо»|Gnezdo outpost|форпост «Гнездо»
+@ batya-main-17
+u Телефон — біля могили Моремана. З нього в Убежищі роблять дві касети — обидві треба прослухати.
+e The phone lies by Moreman's grave. Craft two tapes from it in the Hideout and listen to both.
+r Телефон — у могилы Моремана. Из него в Убежище делают две кассеты — обе нужно прослушать.
+p woods ~-389,4,11 |могила біля виходу ЗБ-016|grave near the ZB-016 exit|могила у выхода ЗБ-016
+@ batya-main-18
+u Верстак 1 рівня: виготовте касети Моремана №1 і №2. Світло не вимикайте, інакше крафт перерветься.
+e Workbench level 1: craft Moreman's tapes #1 and #2. Keep the power on or the craft stops.
+r Верстак 1 уровня: изготовьте кассеты Моремана №1 и №2. Свет не выключайте, иначе крафт прервётся.
+@ batya-main-19
+u Рівень розвідцентру в Убежищі — вимоги дивіться у вкладці «Убежище».
+e Hideout module level: see the Hideout tab for what it takes.
+r Уровень разведцентра в Убежище — требования смотрите во вкладке «Убежище».
+@ batya-main-20
+u Рація в розвідцентрі: частота 35.70, код 27.893.2000.
+e Radio in the Intelligence Center: frequency 35.70, code 27.893.2000.
+r Рация в разведцентре: частота 35.70, код 27.893.2000.
+@ batya-opt-1
+u На столі з рацією. Перенесіть у сховище квестових речей — віддати Маячнику.
+e On the table with the radio. Move it to the off-raid quest inventory; Lightkeeper wants it.
+r На столе с рацией. Перенесите в хранилище квестовых вещей — отдать Смотрителю.
+i find 68d152b9915f131d4e05ee6c 1 ; Voevoda's audio recorder
+p interchange ~25,28,-243 |застава «Карусель»|Carousel outpost|форпост «Карусель»
+@ batya-opt-2
+u Амулет Стрільця — на зеленому ящику в снайперському гнізді біля табору.
+e Strelets' amulet is on a green crate in the sniper nest by the camp.
+r Амулет Стрельца — на зелёном ящике в снайперском гнезде у лагеря.
+p woods - |застава «Рябина», північніше лісопилки|Ryabina outpost, north of the sawmill|форпост «Рябина», севернее лесопилки
+@ batya-opt-3
+u Листівка Тарана — на підлозі біля ліжок.
+e Taran's postcard is on the floor next to the beds.
+r Открытка Тарана — на полу у кроватей.
+p interchange ~25,28,-243 |застава «Карусель»|Carousel outpost|форпост «Карусель»
+@ batya-opt-4
+u Жетон Моремана — на спальнику біля хреста.
+e Moreman's dogtag is on the sleeping bag next to the cross.
+r Жетон Моремана — на спальнике у креста.
+p woods ~-389,4,11 |могила біля виходу ЗБ-016|grave near the ZB-016 exit|могила у выхода ЗБ-016
+@ batya-opt-5
+u Будь-яке з місць першої цілі розділу.
+e Any of the places from the chapter's first objective.
+r Любое из мест первой цели главы.
+p woods 196,12,-596 |біля БРДМ розбитого конвою|by the convoy's BRDM|у БРДМ разбитого конвоя
+@ batya-opt-6
+u На землі біля хреста.
+e On the ground next to the cross.
+r На земле у креста.
+p woods ~-389,4,11 |могила біля виходу ЗБ-016|grave near the ZB-016 exit|могила у выхода ЗБ-016
++ batya-x-1 main batya batya-main-20
+tu Отримати доступ до Маячника
+te Gain access to Lightkeeper
+tr Получить доступ к Смотрителю
+u Маячник — на 3 поверсі маяка. Міст охороняє Зрячий і заміновано, тож потрібен закодований передавач. Його дає ланцюжок квестів, що починається з «До світла — Довіряй, але перевіряй».
+e Lightkeeper is on the lighthouse's 3rd floor. Zryachiy and claymores guard the bridge, so you need an encoded transmitter from the quest line that starts with To the Light - Trust but Verify.
+r Смотритель — на 3 этаже маяка. Мост охраняет Зрячий и он заминирован, поэтому нужен закодированный передатчик. Его даёт цепочка квестов, которая начинается с «К свету — Доверяй, но проверяй».
+i use 62e910aaf957f2915e0a5e36 1 ; Digital secure DSP radio transmitter
+p lighthouse ~382,10,496 |острів маяка|lighthouse island|остров маяка
++ batya-x-2 main batya batya-x-1
+tu Віднести Маячнику всі речі «Богатирів»
+te Bring all the Bogatyrs' items to Lightkeeper
+tr Отнести Смотрителю все вещи «Богатырей»
+u Листівка Тарана, диктофон Воєводи, амулет Стрільця, жетон Моремана й нашивка. Перед рейдом перекладіть їх у квестовий інвентар рейду.
+e Taran's postcard, Voevoda's recorder, Strelets' amulet, Moreman's dogtag and the patch. Move them to the in-raid quest inventory first.
+r Открытка Тарана, диктофон Воеводы, амулет Стрельца, жетон Моремана и нашивка. Перед рейдом переложите их в квестовый инвентарь рейда.
+i give 68d152b9915f131d4e05ee6c 1 ; Voevoda's audio recorder
+p lighthouse ~382,10,496 |острів маяка|lighthouse island|остров маяка
++ batya-x-3 main batya batya-x-2
+tu Дочекатися зв'язку з Воєводою
+te Wait for Voevoda to reach out
+tr Дождаться связи с Воеводой
+u Чекати 6–12 годин, потім рація в розвідцентрі: частота 35.70, код 27.893.2000.
+e Takes 6–12 hours, then use the radio: frequency 35.70, code 27.893.2000.
+r Ждать 6–12 часов, затем рация в разведцентре: частота 35.70, код 27.893.2000.
++ batya-x-4 main batya batya-x-3
+tu Виконати завдання Воєводи
+te Complete Voevoda's tasks
+tr Выполнить задания Воеводы
+u Навички: ручні кулемети 5, штурмові гвинтівки 10, стресостійкість 10, сила 15. А ще 15 будь-яких цілей і 4 ЧВК, не вмираючи. Потім знову вийти на зв'язок.
+e Skills: Light Machine Guns 5, Assault Rifles 10, Stress Resistance 10, Strength 15. Also 15 targets and 4 PMCs without dying. Then use the radio again.
+r Навыки: ручные пулемёты 5, штурмовые винтовки 10, стрессоустойчивость 10, сила 15. А ещё 15 любых целей и 4 ЧВК, не умирая. Затем снова выйти на связь.
++ batya-x-5 main batya batya-x-4
+tu Знайти сліди зрадників
+te Locate the traces of the traitors
+tr Найти следы предателей
+u Записка — на столі з рацією в таборі BEAR.
+e The note is on the radio table in the BEAR camp.
+r Записка — на столе с рацией в лагере BEAR.
+i find 68d2f96e0c834c20c00a81d8 1 ; Note mentioning Prapor
+p lighthouse - |табір BEAR|BEAR camp|лагерь BEAR
++ batya-x-6 main batya batya-x-5
+tu Розпитати Прапора
+te Interrogate Prapor
+tr Допросить Прапора
++ batya-x-7 main batya batya-x-6
+tu З'ясувати, як культисти пов'язані з Генералом
+te Figure out how the cultists are connected to the General
+tr Выяснить, как сектанты связаны с Генералом
+u Потрібні дві знахідки: фото з Берега і записка з Лісу або Митниці. Якщо йти в Ліс, ключ від 314 не потрібен.
+e Two finds are needed: the photo on Shoreline and the note on Woods or Customs. Going to Woods needs no 314 key.
+r Нужны две находки: фото с Берега и записка с Леса или Таможни. Если идти в Лес, ключ от 314 не нужен.
+i find 68d2f9164aae290cf704e36f 1 ; Voevoda's photo with a cultist mark
+i find 68d2f9bd2ca1a737d107b84d 1 ; Note mentioning General
+i key 5780cf7f2459777de4559322 1 ; Dorm room 314 marked key
+p shoreline ~216,-55,424 |фото: підлога в будинку на острові|photo: floor of the house on the island|фото: пол в доме на острове
+p woods ~239,0,-65 |записка: біля свічок у колі, західніше лісопилки, коло блокпоста|note: by the candles of the marked circle west of the sawmill, near the checkpoint|записка: у свечей в круге, западнее лесопилки, у блокпоста
+p customs key:5780cf7f2459777de4559322 |записка: на стіні міченої кімнати 314|note: on the wall of marked room 314|записка: на стене меченой комнаты 314
++ batya-x-8 main batya batya-x-7
+tu Поговорити з Маячником і забрати звіт
+te Talk to Lightkeeper and collect the report
+tr Поговорить со Смотрителем и забрать отчёт
+u Після розмови зайдіть у новий рейд: звіт лежить на червоному дерев'яному ящику в кімнаті Маячника. Ціль закриється через 6 годин. Це один з головних доказів для «Квитка».
+e After talking, start a new raid: the report lies on a red wooden box in Lightkeeper's area. The objective closes after 6 hours. It is one of the major pieces of evidence for The Ticket.
+r После разговора зайдите в новый рейд: отчёт лежит на красном деревянном ящике в комнате Смотрителя. Цель закроется через 6 часов. Это одна из главных улик для «Билета».
+i find 68d3041818d70f97e704ad7b 1 ; Agent network deployment report
+p lighthouse ~382,10,496 |острів маяка|lighthouse island|остров маяка
+; ===== Непочуті =====
+@ the-unheard-main-1
+u Два папери з Лабораторії — перелічені в цілях нижче.
+e Two papers from The Lab, listed in the objectives below.
+r Две бумаги из Лаборатории — перечислены в целях ниже.
+i use 5c94bbff86f7747ee735c08f 1 ; TerraGroup Labs access keycard
+p the-lab - |||
+@ the-unheard-main-2
+u Маршрутний лист — на жовтій бочці біля дірки в підлозі.
+e The transport log is on a yellow barrel next to the hole in the floor.
+r Маршрутный лист — на жёлтой бочке у дыры в полу.
+i find 689b514c886e9848a4085915 1 ; Transport log with notes
+p factory - |||
+@ the-unheard-main-3
+u Жорсткий диск — на центральній консолі в салоні.
+e The hard drive is on the centre console inside the car.
+r Жёсткий диск — на центральной консоли в салоне.
+p streets-of-tarkov ~66,3,305 |машина Ржевського біля автосалону LexOs|Rzhevsky's car near the LexOs dealership|машина Ржевского у автосалона LexOs
+@ the-unheard-main-4
+u Підійде похід за двома паперами з цілей нижче.
+e The trip for the two papers below covers this.
+r Подойдёт поход за двумя бумагами из целей ниже.
+i use 5c94bbff86f7747ee735c08f 1 ; TerraGroup Labs access keycard
+p the-lab - |||
+@ the-unheard-main-5
+u Другий рівень, офіс O23 — на тумбі біля сейфа.
+e Second level, office O23, on the lowboard next to the safe.
+r Второй уровень, офис O23 — на тумбе у сейфа.
+i find 689b5108304455f61a0bc298 1 ; Cargo transport fax
+p the-lab - |офіс O23|office O23|офис O23
+@ the-unheard-main-6
+u Перший рівень, лабораторія поруч з куполом — біля екрана.
+e First level, the laboratory next to the dome, beside the screen.
+r Первый уровень, лаборатория рядом с куполом — у экрана.
+i find 689b50ec127673bbd40706d1 1 ; Document on changes in enterprise interactions
+p the-lab ~-130,1,-356 |лабораторія біля купола|laboratory by the dome|лаборатория у купола
+@ the-unheard-main-7
+u На жовтій бочці біля дірки в підлозі.
+e On a yellow barrel next to the hole in the floor.
+r На жёлтой бочке у дыры в полу.
+i find 689b514c886e9848a4085915 1 ; Transport log with notes
+p factory - |||
++ the-unheard-x-1 main the-unheard the-unheard-main-7
+tu Роздрукувати переписку з диска Ржевського
+te Print the conversation from Rzhevsky's hard drive
+tr Распечатать переписку с диска Ржевского
+u Розвідцентр 1 рівня: виготовте роздруківку й прочитайте її в сховищі квестових речей. Світло не вимикайте.
+e Intelligence Center level 1: craft the printout and read it in the off-raid quest inventory. Keep the power on.
+r Разведцентр 1 уровня: изготовьте распечатку и прочитайте её в хранилище квестовых вещей. Свет не выключайте.
+i craft 689b512b075404ce7e09ec12 1 ; Hard drive printout
++ the-unheard-x-2 main the-unheard the-unheard-x-1
+tu Здобути документи про каталізатор Blue Ice
+te Obtain the Blue Ice catalyst documents
+tr Добыть документы о катализаторе Blue Ice
+u Звіт — на стелажі біля дверей або на сейфі біля столу. Спалений документ — на столі або на правому металевому стелажі. Звіт — один з головних доказів для «Квитка».
+e The test report is on the bookshelf by the door or on the safe by the table. The burnt document is on the table or the right metal shelf. The report is one of the major pieces of evidence for The Ticket.
+r Отчёт — на стеллаже у двери или на сейфе у стола. Сожжённый документ — на столе или на правом металлическом стеллаже. Отчёт — одна из главных улик для «Билета».
+i find 689b5187665c386d9c007a43 1 ; Fuel catalyst test report
+i find 689b51de2c175da5bf083b9f 1 ; Burnt document
+i key 66acd6702b17692df20144c0 1 ; TerraGroup storage room keycard
+p factory key:66acd6702b17692df20144c0 |підземелля, поруч з виходом «Бункерні двері з камерою»|underground, right by the Camera Bunker Door exit|подземелье, рядом с выходом «Бункерная дверь с камерой»
++ the-unheard-x-3 main the-unheard the-unheard-x-2
+tu Дізнатися більше про А.П. у Лабораторії
+te Learn more about A.P. in The Lab
+tr Узнать больше об А.П. в Лаборатории
+u Огляньте одну з дошок (офіс O23 або кабінет R22) і заберіть дві касети в лекційній залі: одна на сходах, друга на парті біля ноутбука.
+e Look at one of the whiteboards (office O23 or admin office R22) and take two tapes in the lecture hall: one on the stairs, one on a desk by a laptop.
+r Осмотрите одну из досок (офис O23 или кабинет R22) и заберите две кассеты в лекционном зале: одна на ступенях, вторая на парте у ноутбука.
+i find 68109c867807b4d2dd0b5df5 1 ; A.P. meeting audio tape Part 1
+i find 68889263ea36baf84d085540 1 ; A.P. meeting audio tape Part 2
+i use 5c94bbff86f7747ee735c08f 1 ; TerraGroup Labs access keycard
+p the-lab ~-207,1,-305 |лекційна зала (R16)|lecture hall (R16)|лекционный зал (R16)
++ the-unheard-x-4 main the-unheard the-unheard-x-3
+tu Обшукати кімнату А.П. у санаторії
+te Search A.P.'s room at the Health Resort
+tr Обыскать комнату А.П. в санатории
+u Східне крило, кімната 305. Флешка стирчить у ноутбуці на столі, ключ від квартири — на правій тумбочці.
+e East wing, room 305. The flash drive is in the laptop on the table, the apartment key on the right nightstand.
+r Восточное крыло, комната 305. Флешка торчит в ноутбуке на столе, ключ от квартиры — на правой тумбочке.
+i find 67ee7680562d5057e60ccc3a 1 ; TerraGroup corporate apartment key
+p shoreline ~-329,6.8,-83 |санаторій, східне крило, 3 поверх|Health Resort, east wing, 3rd floor|санаторий, восточное крыло, 3 этаж
++ the-unheard-x-5 main the-unheard the-unheard-x-4
+tu Розшифрувати флешку А.П.
+te Decrypt A.P.'s flash drive
+tr Расшифровать флешку А.П.
+u Крафт у розвідцентрі 1 рівня. Світло не вимикайте.
+e A craft at the Intelligence Center level 1. Keep the power on.
+r Крафт в разведцентре 1 уровня. Свет не выключайте.
++ the-unheard-x-6 main the-unheard the-unheard-x-5
+tu Віддати Механіку флешку й 5 000 000 ₽
+te Give Mechanic the flash drive and 5,000,000 roubles
+tr Отдать Механику флешку и 5 000 000 ₽
+u Спершу спитайте його про флешку. Відповідь — за 6–12 годин, а якщо ви вже спілкувалися з Керманом, той озветься сам приблизно за півтори години.
+e Ask him about the drive first. The answer takes 6–12 hours; if you already know Mr. Kerman, he contacts you in about an hour and a half.
+r Сначала спросите его о флешке. Ответ — через 6–12 часов, а если вы уже общались с Керманом, тот отзовётся сам примерно через полтора часа.
+i give 5449016a4bdc2d6f028b456f 5000000 ; Roubles
++ the-unheard-x-7 main the-unheard the-unheard-x-6
+tu Відкрити приховану кімнату у квартирі А.П.
+te Open the hidden room in A.P.'s apartment
+tr Открыть скрытую комнату в квартире А.П.
+u У розвідцентрі виготовте саме зелену картку (синя й червона — хибні). Квартира 1 на другому поверсі «Кардиналу»; прихована кімната — в кінці коридору.
+e Craft the green keycard at the Intelligence Center (blue and red are false leads). Apartment 1, second floor of the Cardinal complex; the hidden room is down the hallway.
+r В разведцентре изготовьте именно зелёную карту (синяя и красная — ложные). Квартира 1 на втором этаже «Кардинала»; скрытая комната — в конце коридора.
+i key 67ee7680562d5057e60ccc3a 1 ; TerraGroup corporate apartment key
+i craft 68c14b734a7e0bada00f8fd4 1 ; Reprogrammed keycard for A.P.'s apartment lock (Green)
+p streets-of-tarkov key:68c14b734a7e0bada00f8fd4 |прихована кімната, «Кардинал»|hidden room, Cardinal apartments|скрытая комната, «Кардинал»
++ the-unheard-x-8 main the-unheard the-unheard-x-7
+tu Прочитати документи в кабінеті А.П.
+te Read the documents in A.P.'s office
+tr Прочитать документы в кабинете А.П.
+u Чотири папери: на підлозі біля коробок, на лівому краї столу, на стосі документів і на правому краї столу. Документ про Хранителя — головний доказ для «Квитка».
+e Four papers: on the floor by the packages, on the left end of the desk, on the pile of documents and on the right end of the desk. The one about the Warden is major evidence for The Ticket.
+r Четыре бумаги: на полу у коробок, на левом краю стола, на стопке документов и на правом краю стола. Документ о Хранителе — главная улика для «Билета».
+i find 6877c866ae5d3a06a30d7f3f 1 ; Order from TerraGroup Worldwide headquarters
+i find 689b52892c175da5bf083ba1 1 ; Copy of report for TG Worldwide
+i find 689b5256147eeab4410ecd14 1 ; Document mentioning a protocol
+i find 689b5218533aa51a060f810a 1 ; Document mentioning the Warden
+p streets-of-tarkov key:68c14b734a7e0bada00f8fd4 |прихована кімната, «Кардинал»|hidden room, Cardinal apartments|скрытая комната, «Кардинал»
+; ===== Синій вогонь =====
+@ blue-fire-main-1
+u Уламок є у двох місцях, вистачить одного. В автосалоні багато мін «Клеймор» — дивіться під ноги.
+e The fragment is in two places; one is enough. The dealership is full of claymores, so watch your step.
+r Обломок есть в двух местах, хватит одного. В автосалоне много мин «Клеймор» — смотрите под ноги.
+i key 63a397d3af870e651d58e65b 1 ; Car dealership closed section key
+p streets-of-tarkov key:63a397d3af870e651d58e65b |автосалон LexOs, закрита секція на 2 поверсі, у харчовому контейнері|LexOs dealership, closed section on the 2nd floor, in a food container|автосалон LexOs, закрытая секция на 2 этаже, в пищевом контейнере
+p streets-of-tarkov key:64ccc25f95763a1ae376e447 |або мічена кімната, Чеканна 13|or the marked room at Chekannaya 13|или меченая комната, Чеканная 13
+@ blue-fire-main-2
+u У меню Механіка спитайте про ЕМІ-вибух.
+e Ask Mechanic about the EMP blast in his trader menu.
+r В меню Механика спросите об ЭМИ-взрыве.
+@ blue-fire-main-3
+u Залізьте у вікно з двору, коридором у другу кімнату ліворуч, крізь дірку в стіні спальні, вниз сходами й двері ліворуч. Уламок — у квітковому горщику.
+e Climb through a window from the courtyard, take the second room on the left, go through the hole in the bedroom wall, downstairs, then the door on the left. The fragment is in a flower pot.
+r Залезьте в окно со двора, по коридору во вторую комнату слева, через дыру в стене спальни, вниз по лестнице и дверь слева. Обломок — в цветочном горшке.
+i key 64ccc25f95763a1ae376e447 1 ; Mysterious room marked key
+p streets-of-tarkov key:64ccc25f95763a1ae376e447 |мічена кімната, Чеканна 13|marked room, Chekannaya 13|меченая комната, Чеканная 13
+@ blue-fire-main-5
+u Перший рівень, біля офісних стільців; закладання триває 60 секунд. Пристрій надішле Механік. Якщо ви вже зробили це в «Бореї», ціль закриється сама.
+e First level, next to the office chairs; planting takes 60 seconds. Mechanic mails the device. If you already did it in Boreas, this completes by itself.
+r Первый уровень, у офисных стульев; закладка длится 60 секунд. Устройство пришлёт Механик. Если вы уже сделали это в «Борее», цель закроется сама.
+i use 68e63a53371639e1e4004b6e 1 ; Local network hacking device
+i use 5c94bbff86f7747ee735c08f 1 ; TerraGroup Labs access keycard
+p the-lab ~-127,2,-309 |серверна|server room|серверная
+@ blue-fire-opt-1
+u За уламок Механік платить 1 500 000 ₽.
+e Mechanic pays 1,500,000 roubles for it.
+r За обломок Механик платит 1 500 000 ₽.
+@ blue-fire-opt-2
+u Дає досягнення «Better Served», але без грошей.
+e Gives the Better Served achievement, but no money.
+r Даёт достижение «Better Served», но без денег.
+@ blue-fire-opt-3
+u Записка є в трьох місцях, вистачить одного. Ключ потрібен лише для Епіцентру.
+e The note is in three places; one is enough. The key is only needed on Ground Zero.
+r Записка есть в трёх местах, хватит одного. Ключ нужен только для Эпицентра.
+i find 6877c2dcda2a05d0cb04f983 1 ; Note mentioning Item #1156
+p lighthouse ~-107,20,-53 |північне синє шале, 1 поверх, книжкова полиця біля сходів|northern blue chalet, 1st floor, bookshelf by the stairs|северное синее шале, 1 этаж, книжная полка у лестницы
+p the-lab - |другий рівень, офіс O22, на столі|second level, office O22, on a desk|второй уровень, офис O22, на столе
+p ground-zero-21 key:658199aa38c79576a2569e13 |офіс №4 на 2 поверсі TerraGroup, стіл у дальньому правому куті|office no. 4, 2nd floor of TerraGroup, desk in the back right|офис №4 на 2 этаже TerraGroup, стол в дальнем правом углу
++ blue-fire-x-1 main blue-fire blue-fire-main-5
+tu Обшукати відділення «Пошта Русі»
+te Investigate the Rus Post office
+tr Обыскать отделение «Почта Руси»
+u Три касети: на столі з екраном за стійкою, на кавовому автоматі біля комори і на столі в задньому кабінеті. Усі прослухати.
+e Three tapes: on the desk with the screen behind the counter, on the coffee machine by the storage room and on the desk in the back office. Listen to all of them.
+r Три кассеты: на столе с экраном за стойкой, на кофейном автомате у кладовой и на столе в заднем кабинете. Все прослушать.
+i find 68889451ad1e91bfa40db8fd 1 ; Rus Post audio tape 11.05 / 001
+i find 688894da0bc983c31509f32a 1 ; Rus Post audio tape 11.05 / 002
+i find 68889504f6192726ac07c66c 1 ; Rus Post audio tape 11.05 / 003
+p streets-of-tarkov ~42,2,97 |поштове відділення|the post office|почтовое отделение
++ blue-fire-x-2 main blue-fire blue-fire-x-1
+tu Здобути креслення виробу 1156 з машини пошти
+te Get the Item 1156 blueprint from the post car
+tr Добыть чертёж изделия 1156 из машины почты
+u Машина стоїть перед поштою. Ключ щорейду лежить на землі біля її заднього правого колеса, креслення — ззаду в машині. Це головний доказ для «Квитка».
+e The car is in front of the post office. Its key lies on the ground by the rear right wheel every raid; the blueprint is in the back. It is major evidence for The Ticket.
+r Машина стоит перед почтой. Ключ каждый рейд лежит на земле у её заднего правого колеса, чертёж — сзади в машине. Это главная улика для «Билета».
+i find 689b52d6886e9848a4085917 1 ; Item #1156 specification
+i key 68e63b56ad8cba49190ea529 1 ; Rus Post car key
+p streets-of-tarkov key:68e63b56ad8cba49190ea529 |машина «Пошти Русі»|the Rus Post car|машина «Почты Руси»
+; ===== Вони вже тут =====
+@ they-are-already-here-main-1
+u Записка є в кількох місцях, вистачить одного. Найпростіше — Ліс або острів: ключі не потрібні.
+e The note is in several places; one is enough. Woods or the island are easiest: no keys needed.
+r Записка есть в нескольких местах, хватит одного. Проще всего — Лес или остров: ключи не нужны.
+i find 689b52ff147eeab4410ecd16 1 ; Note about the Eye of the World
+p woods ~-89,13,-718 |мічене коло в покинутому селі на півночі|marked circle in the ruined village in the north|меченый круг в заброшенной деревне на севере
+p shoreline ~216,-55,424 |будинок на острові|house on the island|дом на острове
+p customs key:5780cf7f2459777de4559322 |мічена кімната 314|marked room 314|меченая комната 314
+p reserve key:5d80c60f86f77440373c4ece |мічені кімнати РБ-БК, РБ-ВО або РБ-ПКПМ|marked rooms RB-BK, RB-VO or RB-PKPM|меченые комнаты РБ-БК, РБ-ВО или РБ-ПКПМ
+@ they-are-already-here-main-2
+u Будинок тортур культистів. Касета — на стільці; там же лежить ключ від квартири жертви.
+e The cultists' torture house. The tape is on the chair; the victim's apartment key is there too.
+r Дом пыток сектантов. Кассета — на стуле; там же лежит ключ от квартиры жертвы.
+i find 688893c5a030f9346505e6d5 1 ; Cult victim audio tape #2
+p lighthouse - |будинок тортур культистів|the cultists' torture house|дом пыток сектантов
+@ they-are-already-here-main-3
+i key 68e96180901b9b10270f1eed 1 ; Cult victim's apartment key
+p streets-of-tarkov key:68e96180901b9b10270f1eed |3 поверх старого будинку за ТЦ «Климов», квартира 5|3rd floor of the old building behind Klimov mall, apartment 5|3 этаж старого дома за ТЦ «Климов», квартира 5
+@ they-are-already-here-main-4
+u У кабінеті квартири, на книжковій полиці. Двері кабінету треба вибити.
+e In the apartment's office, on the bookshelf. The office door has to be breached.
+r В кабинете квартиры, на книжной полке. Дверь кабинета нужно выбить.
+i find 689b53222c175da5bf083ba3 1 ; Book of the Arrival
+p streets-of-tarkov key:68e96180901b9b10270f1eed |квартира жертви|the victim's apartment|квартира жертвы
+@ they-are-already-here-main-5
+u Записка — на столі в кабінеті квартири.
+e The note is on the desk in the apartment's office.
+r Записка — на столе в кабинете квартиры.
+i find 6877c834b52f568d4b0ea5a5 1 ; Note on preparations for the Arrival
+p streets-of-tarkov key:68e96180901b9b10270f1eed |квартира жертви|the victim's apartment|квартира жертвы
+@ they-are-already-here-main-6
+u На тому самому столі. Касету треба прослухати.
+e On the same desk. Listen to the tape.
+r На том же столе. Кассету нужно прослушать.
+i find 6811e9119b009e592c07a59e 1 ; Cult victim audio tape #1
+p streets-of-tarkov key:68e96180901b9b10270f1eed |квартира жертви|the victim's apartment|квартира жертвы
+@ they-are-already-here-main-8
+u Підійде будь-яка локація. Де вони з'являються і з яким шансом — у вкладці «Боси».
+e Any map counts. See the Bosses tab for where they spawn and the chance.
+r Подойдёт любая локация. Где они появляются и с каким шансом — во вкладке «Боссы».
+@ they-are-already-here-main-9
+u Записка жерця лежить у мічених кімнатах — вистачить однієї. Вона з'являється лише після вбивства жерця.
+e The priest's note lies in the marked rooms; one is enough. It only spawns after the priest is killed.
+r Записка жреца лежит в меченых комнатах — хватит одной. Она появляется только после убийства жреца.
+i find 68ea9b43b8469178710c158e 1 ; Cultist priest's note
+p customs key:5780cf7f2459777de4559322 |кімната 314, на стосі книжок|room 314, on a stack of books|комната 314, на стопке книг
+p streets-of-tarkov key:63a3a93f8a56922e82001f5d |3 поверх покинутої фабрики, на підлозі|3rd floor of the abandoned factory, on the floor|3 этаж заброшенной фабрики, на полу
+p reserve key:5d80c60f86f77440373c4ece |РБ-БК, на книжковій полиці|RB-BK, on the bookshelf|РБ-БК, на книжной полке
+p reserve key:5ede7a8229445733cb4c18e2 |РБ-ПКПМ, на поваленому стелажі|RB-PKPM, on the fallen bookshelf|РБ-ПКПМ, на упавшем стеллаже
+p reserve key:5d80c62a86f7744036212b3f |РБ-ВО, на книжковій полиці|RB-VO, on the bookshelf|РБ-ВО, на книжной полке
+@ they-are-already-here-opt-1
+u У будинку тортур: на поваленій полиці, на стільці, на дерев'яному або металевому столі.
+e In the torture house: on the fallen shelf, the chair, the wooden or the metal table.
+r В доме пыток: на упавшей полке, на стуле, на деревянном или металлическом столе.
+i find 68e96180901b9b10270f1eed 1 ; Cult victim's apartment key
+p lighthouse - |будинок тортур культистів|the cultists' torture house|дом пыток сектантов
++ they-are-already-here-x-1 main they-are-already-here they-are-already-here-main-9
+tu Оглянути мічене місце на Маяку
+te Investigate the marked place on Lighthouse
+tr Осмотреть меченое место на Маяке
+u Мала південна спальня на 2 поверсі північного синього шале. Записка — на балконі поруч, пошкоджена перепустка на KORD — на квадроциклі перед гаражем навпроти.
+e The small southern bedroom on the 2nd floor of the northern blue chalet. The note is on the adjacent balcony; the damaged KORD pass is on an ATV in front of the garage opposite.
+r Маленькая южная спальня на 2 этаже северного синего шале. Записка — на балконе рядом, повреждённый пропуск на KORD — на квадроцикле перед гаражом напротив.
+i find 689b53952b1ac3b0810b7fe0 1 ; Victim's note
+p lighthouse ~-107,20,-53 |північне синє шале|northern blue chalet|северное синее шале
++ they-are-already-here-x-2 main they-are-already-here they-are-already-here-x-1
+tu Оглянути мічене місце в Лісі
+te Investigate the marked place on Woods
+tr Осмотреть меченое место в Лесу
+u Вирізка — на дошці біля столу.
+e The clipping is on the whiteboard next to the desk.
+r Вырезка — на доске у стола.
+i find 689b53b7127673bbd40706d3 1 ; Newspaper clipping from the cultists' house
+p woods ~-80,13,-680 |будинок у покинутому селі на півночі|house in the ruined village in the north|дом в заброшенной деревне на севере
++ they-are-already-here-x-3 main they-are-already-here they-are-already-here-x-2
+tu Оглянути мічене місце на Березі й полагодити вежу
+te Investigate the marked place on Shoreline and repair the tower
+tr Осмотреть меченое место на Берегу и починить вышку
+u Записка — на тілі біля радіовежі. Вежу лагодять набором інструментів у червоній металевій будці; набір витратиться.
+e The note is on a body next to the radio tower. Repair the tower with a toolset inside the red metal shack; the toolset is consumed.
+r Записка — на теле у радиовышки. Вышку чинят набором инструментов в красной металлической будке; набор израсходуется.
+i find 689b536a4b553916720119aa 1 ; Programmer's note
+i use 590c2e1186f77425357b6124 1 ; Toolset
+p shoreline ~-708,-20,93 |радіовежа|radio tower|радиовышка
++ they-are-already-here-x-4 main they-are-already-here they-are-already-here-x-3
+tu Розпитати Механіка про станцію 14-4 KORD і відновити перепустку
+te Ask Mechanic about Station 14-4 KORD and restore the pass
+tr Расспросить Механика о станции 14-4 KORD и восстановить пропуск
+u Після розмови — крафт у розвідцентрі 1 рівня. Світло не вимикайте.
+e After talking, craft it at the Intelligence Center level 1. Keep the power on.
+r После разговора — крафт в разведцентре 1 уровня. Свет не выключайте.
+i craft 68cc09872bdcc15c010c2668 1 ; Station 14-4 KORD Arshavin K. pass (Restored)
++ they-are-already-here-x-5 main they-are-already-here they-are-already-here-x-4
+tu Потрапити на таємний об'єкт NGO Cobalt
+te Get into NGO Cobalt's secret facility
+tr Попасть на тайный объект NGO Cobalt
+u Підвал електростанції на Розв'язці. 1) Проведіть перепусткою по панелі біля входу. 2) За ґратчастими дверима опустіть важіль охолодження. 3) Ліворуч від важеля закладіть захищену флешку. 4) Заберіть касету із сейфа біля входу. Потім вийдіть живим.
+e The basement of the Interchange power station. 1) Swipe the pass at the panel by the entrance. 2) Behind the grate door pull the cooling lever. 3) Stash a secure flash drive to the left of the lever. 4) Take the tape from the safe by the entrance. Then extract.
+r Подвал электростанции на Развязке. 1) Проведите пропуском по панели у входа. 2) За решётчатой дверью опустите рычаг охлаждения. 3) Слева от рычага заложите защищённую флешку. 4) Заберите кассету из сейфа у входа. Затем выйдите живым.
+i use 68cc09872bdcc15c010c2668 1 ; Station 14-4 KORD Arshavin K. pass (Restored)
+i use 590c621186f774138d11ea29 1 ; Secure Flash drive
+i find 688895322f6b5b76380e6af5 1 ; Mysterious audio tape
+p interchange ~-186,22,-318 |електростанція, підвал|power station, basement|электростанция, подвал
++ they-are-already-here-x-6 main they-are-already-here they-are-already-here-x-5
+tu Скинути станцію на резервні налаштування і забрати дані
+te Restore the station to backup settings and take the data
+tr Сбросить станцию на резервные настройки и забрать данные
+u Другий похід: нотатки — на великому столі. Знову дайте живлення, натисніть кнопку під столом у серверній і лише тоді заберіть флешку біля важеля. Кнопку зараховують одному гравцю за рейд.
+e Second trip: the notes are on the big desk. Restore power again, press the button under the server room table, and only then take the flash drive by the lever. Only one player per raid gets credit for the button.
+r Второй поход: заметки — на большом столе. Снова дайте питание, нажмите кнопку под столом в серверной и только потом заберите флешку у рычага. Кнопку засчитывают одному игроку за рейд.
+i use 68cc09872bdcc15c010c2668 1 ; Station 14-4 KORD Arshavin K. pass (Restored)
+p interchange ~-186,22,-318 |електростанція, підвал|power station, basement|электростанция, подвал
++ they-are-already-here-x-7 main they-are-already-here they-are-already-here-x-6
+tu Віддати флешку Механіку й прочитати специфікацію ARRS
+te Hand the flash drive to Mechanic and read the ARRS specification
+tr Отдать флешку Механику и прочитать спецификацию ARRS
+u Специфікація з'явиться в довіднику. Це головний доказ для «Квитка», тому не пропускайте скидання налаштувань у попередній цілі.
+e The specification appears in the handbook. It is major evidence for The Ticket, so do not skip the reset in the previous objective.
+r Спецификация появится в справочнике. Это главная улика для «Билета», поэтому не пропускайте сброс настроек в предыдущей цели.
+i find 689b53ef987b304021088e95 1 ; ARRS system specifications
+; ===== Випадковий свідок =====
+@ accidental-witness-main-1
+u Двоповерхова общага, перший поверх, кімната 110.
+e Two-story dorms, first floor, room 110.
+r Двухэтажная общага, первый этаж, комната 110.
+p customs key:59136e1e86f774432f15d133 |кімната 110|room 110|комната 110
+@ accidental-witness-main-2
+u Записка — на дверях під номером кімнати. Ключ для цього не потрібен.
+e The note is on the door below the room number. No key needed for this.
+r Записка — на двери под номером комнаты. Ключ для этого не нужен.
+i find 68d2f09fb350a6169f04bea9 1 ; Note for Kozlov
+p customs key:59136e1e86f774432f15d133 |двері кімнати 110|door of room 110|дверь комнаты 110
+@ accidental-witness-main-3
+u Лист — на тумбочці в кімнаті. Необов'язкова записка з ремонтного боксу — на стіні кухні поруч.
+e The letter is on the nightstand in the room. An optional note from the repair shop is on the wall of the kitchen next door.
+r Письмо — на тумбочке в комнате. Необязательная записка из рембокса — на стене кухни рядом.
+i find 68d2fd018c12620073059934 1 ; Letter from Kozlov's room
+i key 59136e1e86f774432f15d133 1 ; Dorm room 110 key
+p customs key:59136e1e86f774432f15d133 |кімната 110|room 110|комната 110
+@ accidental-witness-main-4
+u Про Анастасію треба спитати Лижника.
+e Ask Skier about Anastasia.
+r Об Анастасии нужно спросить Лыжника.
+@ accidental-witness-main-5
+u Перший поверх, вхід з боку двору, квартира 7.
+e First floor, entrance from the backyard, apartment 7.
+r Первый этаж, вход со стороны двора, квартира 7.
+i key 68e960db934bf7b02d005dab 1 ; Zmeisky 3 apartment key
+p streets-of-tarkov key:68e960db934bf7b02d005dab |Змійський 3|Zmeisky 3|Змейский 3
+@ accidental-witness-main-6
+u Досить обшукати квартиру: чотири папери з наступної цілі.
+e Searching the apartment is enough: the four papers from the next objective.
+r Достаточно обыскать квартиру: четыре бумаги из следующей цели.
+p streets-of-tarkov key:68e960db934bf7b02d005dab |Змійський 3|Zmeisky 3|Змейский 3
+@ accidental-witness-main-7
+u Звіт ФСБ — у шухляді під телевізором або на підвіконні. «Дев'яте коло» №14 — на стіні кухні, №19 — на стіні вітальні. Зведення «Вісника» — внизу полиці біля телевізора, на кріслі або в книжковій шафі. Потім вийдіть живим.
+e FSB report: drawer under the TV or the windowsill. Ninth Circle #14: kitchen wall; #19: living room wall. Herald summary: bottom of the shelf by the TV, the armchair or the bookshelf. Then extract.
+r Отчёт ФСБ — в ящике под телевизором или на подоконнике. «Девятый круг» №14 — на стене кухни, №19 — на стене гостиной. Сводка «Вестника» — внизу полки у телевизора, на кресле или в книжном шкафу. Затем выйдите живым.
+i find 68d301e75f98276b7503c332 1 ; FSB report
+i find 68d2f400be7c1493b90cd3f7 1 ; The Ninth Circle Issue #14
+i find 68d2f44df63f06b7590ce30e 1 ; The Ninth Circle Issue #19
+i find 68eaddac9b384b24740f91de 1 ; Tarkov Herald summary
+p streets-of-tarkov key:68e960db934bf7b02d005dab |Змійський 3|Zmeisky 3|Змейский 3
+@ accidental-witness-main-10
+u Другий поверх будинку Чеканна 13, квартира 7. Досить підійти до дверей.
+e Second floor of Chekannaya 13, apartment 7. Reaching the door is enough.
+r Второй этаж дома Чеканная 13, квартира 7. Достаточно подойти к двери.
+p streets-of-tarkov ~186,4,227 |Чеканна 13|Chekannaya 13|Чеканная 13
+@ accidental-witness-main-11
+u Спустіться до поштових скриньок у під'їзді: лист і газета — там.
+e Go back down to the mailboxes in the entrance: the letter and the newspaper are there.
+r Спуститесь к почтовым ящикам в подъезде: письмо и газета — там.
+i find 68d2fc914aae290cf704e373 1 ; Letter from the mailbox
+i find 68d2f6352ca1a737d107b84b 1 ; Tarkov Herald newspaper with article by A. Mikhailova
+p streets-of-tarkov ~186,1,227 |під'їзд Чеканної 13|Chekannaya 13 entrance|подъезд Чеканной 13
+@ accidental-witness-main-12
+u Прочитайте лист і газету зі скриньки.
+e Read the letter and the newspaper from the mailbox.
+r Прочитайте письмо и газету из ящика.
+p streets-of-tarkov ~186,1,227 |під'їзд Чеканної 13|Chekannaya 13 entrance|подъезд Чеканной 13
+@ accidental-witness-main-13
+p customs ~231,1,159 |місце засідки біля двоповерхової общаги|ambush spot next to the two-story dorms|место засады у двухэтажной общаги
+@ accidental-witness-main-14
+u Відкритий конверт лежить біля велосипеда.
+e The unsealed envelope lies next to the bicycle.
+r Вскрытый конверт лежит у велосипеда.
+p customs ~231,1,159 |біля двоповерхової общаги|next to the two-story dorms|у двухэтажной общаги
+@ accidental-witness-main-16
+i key 68e95f4fa4a577e907015787 1 ; Reshala's bunkhouse key
+p customs key:68e95f4fa4a577e907015787 |вагончик Решали|Reshala's bunkhouse|вагончик Решалы
+@ accidental-witness-main-17
+u Три записки: на лівій стіні, на табуреті й на правій стіні.
+e Three notes: on the left wall, on the stool and on the right wall.
+r Три записки: на левой стене, на табурете и на правой стене.
+i find 68d2f3375f98276b7503c32e 1 ; Note with an address
+i find 68d2f302be7c1493b90cd3f5 1 ; Note with a warning
+i find 68d2f4fc17b59ead010894b6 1 ; Letter from Reshala's bunkhouse
+i key 68e95f4fa4a577e907015787 1 ; Reshala's bunkhouse key
+p customs key:68e95f4fa4a577e907015787 |вагончик Решали|Reshala's bunkhouse|вагончик Решалы
+@ accidental-witness-main-18
+u Будинок №3 у східній частині західного села.
+e House no. 3 in the eastern part of the west village.
+r Дом №3 в восточной части западной деревни.
+p shoreline ~418,-50,118 |західне село|the west village|западная деревня
+@ accidental-witness-main-19
+u Касета — у квітнику біля входу. Прослухайте її: це головний доказ для «Квитка». Необов'язкова вирізка з фото Анастасії — на підлозі в будинку.
+e The tape is in the flower bed by the entrance. Listen to it: it is major evidence for The Ticket. An optional clipping with Anastasia's photo is on the floor inside.
+r Кассета — в клумбе у входа. Прослушайте её: это главная улика для «Билета». Необязательная вырезка с фото Анастасии — на полу в доме.
+i find 688897e094cca0a80b070aed 1 ; Audio tape with incriminating evidence
+p shoreline ~418,-50,118 |будинок №3, західне село|house no. 3, the west village|дом №3, западная деревня
+@ accidental-witness-opt-1
+i key 59136e1e86f774432f15d133 1 ; Dorm room 110 key
+p customs key:59136e1e86f774432f15d133 |кімната 110|room 110|комната 110
+@ accidental-witness-opt-2
+u Натисніть на ключ, щоб побачити ціни й де його взяти.
+e Click the key to see prices and where to get it.
+r Нажмите на ключ, чтобы увидеть цены и где его взять.
+i find 59136e1e86f774432f15d133 1 ; Dorm room 110 key
+@ accidental-witness-opt-3
+u Натисніть на ключ, щоб побачити ціни й де його взяти.
+e Click the key to see prices and where to get it.
+r Нажмите на ключ, чтобы увидеть цены и где его взять.
+i find 68e960db934bf7b02d005dab 1 ; Zmeisky 3 apartment key
+; ===== Лабіринт (цілі джерела застаріли — замінено) =====
+- the-labyrinth-main-1
+- the-labyrinth-main-2
+- the-labyrinth-main-3
+- the-labyrinth-main-4
+- the-labyrinth-main-5
+- the-labyrinth-main-6
+- the-labyrinth-main-7
+- the-labyrinth-main-8
+- the-labyrinth-main-9
+- the-labyrinth-main-10
+- the-labyrinth-main-11
++ the-labyrinth-x-1 main the-labyrinth end
+tu Знайти перехід до Лабіринту
+te Locate the Labyrinth transit
+tr Найти переход в Лабиринт
+u Підвал західного крила санаторію. Двері відмикає ключ Knossos.
+e The basement of the Health Resort's west wing. The Knossos key opens the door.
+r Подвал западного крыла санатория. Дверь открывает ключ Knossos.
+i key 679b9716597ba2ed120c3d3f 1 ; Knossos LLC facility key
+p shoreline key:679b9716597ba2ed120c3d3f |підвал західного крила|west wing basement|подвал западного крыла
++ the-labyrinth-x-2 main the-labyrinth end
+tu Спитати Єгеря про підземний об'єкт
+te Ask Jaeger about the underground facility
+tr Спросить Егеря о подземном объекте
+u Чекати 12–24 години, потім знову поговорити: дві картки Labrys прийдуть поштою, ще є бартер.
+e Wait 12–24 hours and talk again: two Labrys keycards arrive by mail, and a barter opens for more.
+r Ждать 12–24 часа, затем снова поговорить: две карты Labrys придут почтой, ещё есть бартер.
+i find 679b9819a2f2dd4da9023512 2 ; Labrys access keycard
++ the-labyrinth-x-3 main the-labyrinth end
+tu Потрапити в Лабіринт
+te Access the underground facility
+tr Попасть в Лабиринт
+u Зайти можна лише переходом з Берега. Усередині пастки, отруйні калюжі й Тінь Тагілли.
+e The only way in is the transit from Shoreline. Expect traps, toxic pools and Shadow of Tagilla.
+r Войти можно только переходом с Берега. Внутри ловушки, ядовитые лужи и Тень Тагиллы.
+i use 679b9819a2f2dd4da9023512 1 ; Labrys access keycard
+i key 679b9716597ba2ed120c3d3f 1 ; Knossos LLC facility key
+p shoreline key:679b9716597ba2ed120c3d3f |підвал західного крила|west wing basement|подвал западного крыла
++ the-labyrinth-x-4 main the-labyrinth end
+tu Знайти сліди загону BEAR
+te Locate the traces of the BEAR squad
+tr Найти следы отряда BEAR
+u Наказ Лєшего — у харчовому контейнері на підлозі перед стартовою камерою 2.
+e Leshy's orders are in a food container on the ground in front of spawn chamber 2.
+r Приказ Лешего — в пищевом контейнере на полу перед стартовой камерой 2.
+i find 68d2fa018c12620073059932 1 ; Leshy's orders
+p the-labyrinth - |||
++ the-labyrinth-x-5 main the-labyrinth end
+tu Оглянути місце збору біля виробу 1156
+te Investigate the regroup spot at Item 1156
+tr Осмотреть место сбора у изделия 1156
+u Зона з прототипом зброї — досить туди дійти.
+e The prototype weapon area: just reach it.
+r Зона с прототипом оружия — достаточно туда дойти.
+p the-labyrinth - |||
++ the-labyrinth-x-6 main the-labyrinth end
+tu Знайти командира загону
+te Locate the squad leader
+tr Найти командира отряда
+u Тіло — біля кімнати тортур, щоденник лежить поруч.
+e The body is by the torture room, with the diary next to it.
+r Тело — у комнаты пыток, дневник лежит рядом.
+i find 68d2fd582ca1a737d107b84f 1 ; Leshy's diary
+p the-labyrinth - |біля кімнати тортур|by the torture room|у комнаты пыток
++ the-labyrinth-x-7 main the-labyrinth end
+tu Обшукати п'ять тіл лаборантів
+te Investigate the 5 lab staff bodies
+tr Обыскать пять тел лаборантов
+u Записки лежать під руками й головами загиблих. Одне з тіл (група №12) — за дверима кімнати спостереження, потрібен ключ.
+e The notes lie under the bodies' hands and heads. One body (Group #12) is behind the observation room door and needs the key.
+r Записки лежат под руками и головами погибших. Одно из тел (группа №12) — за дверью комнаты наблюдения, нужен ключ.
+i find 68d2fa6d4aae290cf704e371 1 ; Assistant's notes on Group #3
+i find 68d2fa9b691b7c7b34046367 1 ; Assistant's notes on Group #8
+i find 68d2fac7c8305ec7c900296c 1 ; Assistant's notes on Group #3 and Group #10
+i find 68d2fa3abe7c1493b90cd3f9 1 ; Assistant's notes on Group #12
+i find 68d2faf191c2fa84e2044a0b 1 ; Assistant's notes on TG-Vi-24 test subjects
+i key 679baace4e9ca6b3d80586b2 1 ; Observation room key
+p the-labyrinth key:679baace4e9ca6b3d80586b2 |кімната спостереження|observation room|комната наблюдения
++ the-labyrinth-x-8 main the-labyrinth end
+tu Відкрити замкнений кабінет і прослухати касету
+te Access the locked office and listen to the tape
+tr Открыть запертый кабинет и прослушать кассету
+u Це кімната спостереження. Касета — на підлозі під правою рукою вченого.
+e This is the observation room. The tape is on the floor under the scientist's right hand.
+r Это комната наблюдения. Кассета — на полу под правой рукой учёного.
+i find 688897992f6b5b76380e6af9 1 ; Deceased scientist's audio tape
+i key 679baace4e9ca6b3d80586b2 1 ; Observation room key
+p the-labyrinth key:679baace4e9ca6b3d80586b2 |кімната спостереження|observation room|комната наблюдения
++ the-labyrinth-x-9 main the-labyrinth end
+tu Віддати касету Єгерю
+te Hand over the audio tape to Jaeger
+tr Отдать кассету Егерю
+u Нагорода: 500 000 ₽ і гвинтівка AXMC .338.
+e Reward: 500,000 roubles and an AXMC .338 rifle.
+r Награда: 500 000 ₽ и винтовка AXMC .338.
+i give 688897992f6b5b76380e6af9 1 ; Deceased scientist's audio tape
++ the-labyrinth-x-10 main the-labyrinth end
+tu Знайти звіт про дослідження Лабіринту
+te Obtain the Labyrinth research report
+tr Найти отчёт об исследованиях Лабиринта
+u Біля дренажної труби поруч з пірсом, унизу біля опори. Це головний доказ для «Квитка».
+e By the drain pipe next to the pier, at the foot of the pillar. It is major evidence for The Ticket.
+r У дренажной трубы рядом с пирсом, внизу у опоры. Это главная улика для «Билета».
+i find 68d2fdbbf8817df4690db3d5 1 ; Labyrinth facility research report
+p shoreline ~-338,-60,525 |труба біля пірса|pipe by the pier|труба у пирса
+; ===== Квиток =====
+@ the-ticket-main-1
+u Вимоги рівня — у вкладці «Убежище».
+e See the Hideout tab for what the level takes.
+r Требования уровня — во вкладке «Убежище».
+@ the-ticket-main-2
+u Через ноутбук розвідцентру в Убежищі.
+e Use the Intelligence Center laptop in the Hideout.
+r Через ноутбук разведцентра в Убежище.
+@ the-ticket-main-3
+u Чекати 2–6 годин.
+e Takes 2–6 hours.
+r Ждать 2–6 часов.
+@ the-ticket-main-5
+u Через ноутбук розвідцентру в Убежищі.
+e Use the Intelligence Center laptop in the Hideout.
+r Через ноутбук разведцентра в Убежище.
+@ the-ticket-main-6
+u Потрібен 2 рівень лояльності Механіка.
+e Mechanic has to be at loyalty level 2.
+r Нужен 2 уровень лояльности Механика.
+@ the-ticket-main-7
+u Глушник лежить в одному з трьох місць: столи скляної лабораторії блоку утримання (1 рівень), круглий стіл зі статуетками котів у зоні відпочинку R21 (2 рівень) або парта першого ряду лекційної зали R16.
+e The jammer is in one of three spots: the glass laboratory desks of the containment block (level 1), the round table with cat statues in recreation area R21 (level 2) or a first-row desk in lecture hall R16.
+r Глушилка лежит в одном из трёх мест: столы стеклянной лаборатории блока содержания (1 уровень), круглый стол со статуэтками кошек в зоне отдыха R21 (2 уровень) или парта первого ряда лекционного зала R16.
+i use 5c94bbff86f7747ee735c08f 1 ; TerraGroup Labs access keycard
+p the-lab ~-221,5,-343 |зона відпочинку R21|recreation area R21|зона отдыха R21
+p the-lab ~-207,1,-305 |лекційна зала R16|lecture hall R16|лекционный зал R16
+p the-lab ~-130,1,-356 |блок утримання|containment block|блок содержания
+@ the-ticket-main-8
+u Знайдений глушник відкриває крафт на верстаку 1 рівня.
+e Finding the jammer unlocks the craft at the Workbench level 1.
+r Найденная глушилка открывает крафт на верстаке 1 уровня.
+@ the-ticket-main-9
+u Крафт «Броньований кейс» на верстаку 1 рівня.
+e The Armored case craft at the Workbench level 1.
+r Крафт «Бронированный кейс» на верстаке 1 уровня.
+i craft 68fa8e253666e2fd5b00a626 1 ; Armored case
+@ the-ticket-main-10
+u У схроні: правою кнопкою по кейсу → «Розпакувати». Картка Круглова впаде у схрон, інструкція — в довідник; прочитайте її.
+e In your stash, right-click the case and choose Unpack. Kruglov's keycard goes to the stash and the manual to the handbook; read it.
+r В схроне: правой кнопкой по кейсу → «Распаковать». Карта Круглова упадёт в схрон, инструкция — в справочник; прочитайте её.
+i find 67bdea8667098e658f064695 1 ; Kruglov's RFID keycard
+i find 689b4f338dbf3fd40f0bc778 1 ; RFID card manual
+@ the-ticket-main-11
+u Через ноутбук розвідцентру. Далі — вибір, який не можна змінити.
+e Use the Intelligence Center laptop. The choice that follows is final.
+r Через ноутбук разведцентра. Дальше — выбор, который нельзя изменить.
+@ the-ticket-main-12
+u Точка неповернення. Веде до кінцівок «Рятівник», «Боржник» або «Занепалий».
+e Point of no return. Leads to the Savior, Debtor or Fallen ending.
+r Точка невозврата. Ведёт к концовкам «Спаситель», «Должник» или «Падший».
+@ the-ticket-main-13
+u Точка неповернення. Веде до кінцівки «Той, хто вижив»: заплатити Прапору 300 або 500 млн ₽.
+e Point of no return. Leads to the Survivor ending: paying Prapor 300 or 500 million roubles.
+r Точка невозврата. Ведёт к концовке «Выживший»: заплатить Прапору 300 или 500 млн ₽.
+@ the-ticket-main-14
+u Майстер-картка — у сейфі кабінету Круглова (R22). Чорна картка потрібна двічі: на двері й на сейф. Знахідку перенесіть у сховище квестових речей.
+e The master keycard is in the safe of Kruglov's office (R22). The black keycard is swiped twice: the door and the safe. Move the find to the off-raid quest inventory.
+r Мастер-карта — в сейфе кабинета Круглова (R22). Чёрная карта нужна дважды: на дверь и на сейф. Находку перенесите в хранилище квестовых вещей.
+i key 5c1d0f4986f7744bb01837fa 1 ; TerraGroup Labs keycard (Black)
+i use 5c94bbff86f7747ee735c08f 1 ; TerraGroup Labs access keycard
+p the-lab ~-268.8,5.5,-372.5 |кабінет Круглова (R22)|Kruglov's office (R22)|кабинет Круглова (R22)
+@ the-ticket-main-15
+u Ціль навмисно провальна: проведіть у Лабораторії сумарно 30 хвилин (рейдів скільки завгодно, але виживіть). Після провалу озветься Керман.
+e This one is scripted to fail: spend 30 minutes in total in The Lab, over any number of raids you survive. Kerman then contacts you.
+r Цель намеренно провальная: проведите в Лаборатории суммарно 30 минут (рейдов сколько угодно, но выживите). После провала отзовётся Керман.
+i use 5c94bbff86f7747ee735c08f 1 ; TerraGroup Labs access keycard
+p the-lab - |||
+@ the-ticket-main-17
+u За вікі — 6–12 годин.
+e 6–12 hours according to the wiki.
+r По данным вики — 6–12 часов.
+@ the-ticket-main-18
+u Знайдені в рейді не потрібні, але мають бути всі 40 одразу. Натомість отримаєте ключ Електроніка.
+e They need not be found in raid, but all 40 are due at once. You get Elektronik's key in return.
+r Найденные в рейде не нужны, но должны быть все 40 сразу. Взамен получите ключ Электроника.
+i give 59faff1d86f7746c51718c9c 40 ; Physical Bitcoin
+@ the-ticket-main-19
+u Квартира Електроніка: пристрій — під журнальним столиком у вітальні, прямо навпроти входу. З'являється лише після оплати.
+e Elektronik's apartment: the device is under the coffee table in the living room, straight ahead from the door. It spawns only after you pay.
+r Квартира Электроника: устройство — под журнальным столиком в гостиной, прямо напротив входа. Появляется только после оплаты.
+i key 68e95d71a3d110355b03e529 1 ; Elektronik's key
+p streets-of-tarkov key:68e95d71a3d110355b03e529 |Климова 14А|Klimova 14A|Климова 14А
+@ the-ticket-main-20
+u Крафт у розвідцентрі 1 рівня.
+e A craft at the Intelligence Center level 1.
+r Крафт в разведцентре 1 уровня.
+i craft 67bdf04d66ca1d79a2024637 1 ; Activated Kruglov's RFID keycard
+@ the-ticket-main-21
+u Спершу проведіть активованою карткою по інтеркому на Березі: на Термінал ще не пустять, але Керман захоче поговорити. Його прохання шукати компромат — ще одна точка неповернення.
+e First swipe the activated card at the Shoreline intercom: you are not let in yet, but Kerman wants to talk. His request to find dirt is another point of no return.
+r Сначала проведите активированной картой по интеркому на Берегу: на Терминал ещё не пустят, но Керман захочет поговорить. Его просьба искать компромат — ещё одна точка невозврата.
+p shoreline ~-940,-59,374 |вежа з інтеркомом|watchtower with the intercom|вышка с интеркомом
+@ the-ticket-main-22
+u Потрібен розвідцентр 3 рівня. Повний шлях — у розділі «Кінцівка „Рятівник“» нижче.
+e Needs the Intelligence Center level 3. The full route is in the Savior ending section below.
+r Нужен разведцентр 3 уровня. Полный путь — в разделе «Концовка „Спаситель“» ниже.
+@ the-ticket-main-23
+u Відмовтеся шукати компромат. Повний шлях — у розділі «Кінцівка „Занепалий“» нижче.
+e Refuse to look for dirt. The full route is in the Fallen ending section below.
+r Откажитесь искать компромат. Полный путь — в разделе «Концовка „Падший“» ниже.
+@ the-ticket-main-24
+u Картку Круглова відхилять — після цього йдіть до Прапора.
+e Kruglov's card gets refused; go to Prapor after that.
+r Карту Круглова отклонят — после этого идите к Прапору.
+i use 67bdea8667098e658f064695 1 ; Kruglov's RFID keycard
+p shoreline ~-940,-59,374 |вежа з інтеркомом|watchtower with the intercom|вышка с интеркомом
+@ the-ticket-main-25
+u 300 млн ₽, якщо кейс віддали Прапору в «Падаючих небесах», і 500 млн ₽, якщо лишили собі. Далі — розділ «Кінцівка „Той, хто вижив“» нижче.
+e 300 million roubles if Prapor got the case in Falling Skies, 500 million if you kept it. See the Survivor ending section below.
+r 300 млн ₽, если кейс отдали Прапору в «Падающих небесах», и 500 млн ₽, если оставили себе. Дальше — раздел «Концовка „Выживший“» ниже.
+@ the-ticket-main-26
+u Доступ дає відмова здавати Керману більше двох головних доказів. Повний шлях — у розділі «Кінцівка „Боржник“» нижче.
+e It opens when you refuse to give Kerman more than two major pieces of evidence. See the Debtor ending section below.
+r Доступ даёт отказ сдавать Керману больше двух главных улик. Полный путь — в разделе «Концовка „Должник“» ниже.
+@ the-ticket-main-27
+u П'ять карт з п'яти локацій — місця в розділі «Кінцівка „Боржник“» нижче.
+e Five maps from five locations: see the places in the Debtor ending section below.
+r Пять карт с пяти локаций — места в разделе «Концовка „Должник“» ниже.
+@ the-ticket-main-28
+u Шість амулетів з мічених кімнат — місця в розділі «Кінцівка „Боржник“» нижче.
+e Six amulets from marked rooms: see the places in the Debtor ending section below.
+r Шесть амулетов из меченых комнат — места в разделе «Концовка „Должник“» ниже.
+@ the-ticket-main-29
+u Амулети закладають у схованці Маячника, а не віддають у руки.
+e The amulets are stashed in Lightkeeper's room, not handed over.
+r Амулеты закладывают в тайнике Смотрителя, а не отдают в руки.
+i key 6a8d581fe74010bf70069d83 1 ; Lighthouse island stash key
+p lighthouse key:6a8d581fe74010bf70069d83 |схованка Маячника, 2 поверх|Lightkeeper's stash room, 2nd floor|тайник Смотрителя, 2 этаж
+@ the-ticket-main-30
+u Потрібен вільний спеціальний слот. Запасну можна купити в Маячника за 1 комплект «Синіх тек».
+e You need a free special slot. A spare can be bought from Lightkeeper for 1 set of Blue Folders.
+r Нужен свободный специальный слот. Запасную можно купить у Смотрителя за 1 комплект «Синих папок».
+i find 67c04dac9320f644db06f45c 1 ; RFID keycard with unknown name
+p lighthouse ~382,10,496 |острів маяка|lighthouse island|остров маяка
+@ the-ticket-main-31
+u Інтерком приймає перепустку лише з 21:00 до 06:00 ігрового часу. Тримайтеся лівої дороги, не діставайте зброю і не виходьте за межі шляху.
+e The intercom only accepts a pass between 21:00 and 06:00 in-game. Take the left road, do not draw a weapon and stay on the path.
+r Интерком принимает пропуск только с 21:00 до 06:00 игрового времени. Держитесь левой дороги, не доставайте оружие и не сходите с пути.
+p shoreline ~-940,-59,374 |вежа з інтеркомом|watchtower with the intercom|вышка с интеркомом
+@ the-ticket-opt-1
+u Ці цілі потрібні, лише якщо кейс віддали Прапору: Маячник поверне його.
+e These objectives matter only if Prapor got the case: Lightkeeper brings it back.
+r Эти цели нужны, только если кейс отдали Прапору: Смотритель вернёт его.
+p lighthouse - |табір людей Прапора|camp of Prapor's people|лагерь людей Прапора
+@ the-ticket-opt-2
+u Записка — на медичних ящиках або в ящику з припасами.
+e The note is on the medical boxes or in a supply crate.
+r Записка — на медицинских ящиках или в ящике с припасами.
+i find 689b5093987b304021088e91 1 ; Note from Prapor's men
+p lighthouse - |табір людей Прапора|camp of Prapor's people|лагерь людей Прапора
+@ the-ticket-opt-4
+u Потрібен закодований передавач: ланцюжок квестів починається з «До світла — Довіряй, але перевіряй».
+e You need an encoded transmitter; the quest line starts with To the Light - Trust but Verify.
+r Нужен закодированный передатчик: цепочка квестов начинается с «К свету — Доверяй, но проверяй».
+i use 62e910aaf957f2915e0a5e36 1 ; Digital secure DSP radio transmitter
+p lighthouse ~382,10,496 |острів маяка|lighthouse island|остров маяка
+@ the-ticket-opt-5
+p lighthouse ~382,10,496 |3 поверх маяка|3rd floor of the lighthouse|3 этаж маяка
+@ the-ticket-opt-7
+i find 6389c8c5dbfd5e4b95197e6b 3 ; TerraGroup "Blue Folders" materials
+@ the-ticket-opt-8
+i give 6389c8c5dbfd5e4b95197e6b 3 ; TerraGroup "Blue Folders" materials
+p lighthouse ~382,10,496 |острів маяка|lighthouse island|остров маяка
+@ the-ticket-opt-9
+u Стріляйте вгору перед головним входом. Підійде ручна ракета або патрон для СП-81.
+e Fire it upwards in front of the main entrance. A handheld flare or an SP-81 cartridge both work.
+r Стреляйте вверх перед главным входом. Подойдёт ручная ракета или патрон для СП-81.
+i use 624c0b3340357b5f566e8766 1 ; RSP-30 reactive signal cartridge (Yellow)
+p interchange - |перед головним входом «Ультри»|in front of ULTRA's main entrance|перед главным входом «Ультры»
+@ the-ticket-opt-10
+u Усі 15 — на Розв'язці за один рейд. Можна вийти переходом і повернутися. Якщо не встигли, ракету доведеться пускати знову.
+e All 15 on Interchange in one raid; leaving and coming back by transit is allowed. If you fail, the flare has to be fired again.
+r Все 15 — на Развязке за один рейд. Можно уйти переходом и вернуться. Если не успели, ракету придётся пускать снова.
+p interchange - |||
+@ the-ticket-opt-11
+u Головний доказ з «Баті» — звіт про агентурну мережу (остання ціль розділу).
+e Batya's major evidence is the agent network report, the chapter's last objective.
+r Главная улика из «Бати» — отчёт об агентурной сети (последняя цель главы).
+i find 68d3041818d70f97e704ad7b 1 ; Agent network deployment report
+@ the-ticket-opt-12
+u Розділ «Непочуті» дає два головні докази.
+e The Unheard gives two major pieces of evidence.
+r Глава «Неуслышанные» даёт две главные улики.
+i find 689b5187665c386d9c007a43 1 ; Fuel catalyst test report
+i find 689b5218533aa51a060f810a 1 ; Document mentioning the Warden
+@ the-ticket-opt-13
+u Повний список — у розділі «Кінцівка „Рятівник“» нижче.
+e The full list is in the Savior ending section below.
+r Полный список — в разделе «Концовка „Спаситель“» ниже.
+; --- Рятівник
++ the-ticket-sav-1 savior the-ticket end
+tu Віддати Керману 8 головних доказів
+te Deliver 8 major pieces of evidence to Mr. Kerman
+tr Отдать Керману 8 главных улик
+u Потрібен розвідцентр 3 рівня. Усього доказів дев'ять, вистачить восьми. Вісім дають інші розділи, а стенограма — у сейфі за картиною у спальні «Кардиналу»; чорна картка потрібна, але не витрачається.
+e Needs the Intelligence Center level 3. There are nine, and eight are enough. Eight come from other chapters; the transcript is in the safe behind the painting in the Cardinal bedroom. The black keycard is required but not used up.
+r Нужен разведцентр 3 уровня. Всего улик девять, хватит восьми. Восемь дают другие главы, а стенограмма — в сейфе за картиной в спальне «Кардинала»; чёрная карта нужна, но не расходуется.
+i give 688897e094cca0a80b070aed 1 ; Audio tape with incriminating evidence
+i give 68d3041818d70f97e704ad7b 1 ; Agent network deployment report
+i give 689b52d6886e9848a4085917 1 ; Item #1156 specification
+i give 69bb45b89c92ecd910059159 1 ; Icebreaker archive data
+i give 68d2fdbbf8817df4690db3d5 1 ; Labyrinth facility research report
+i give 689b5218533aa51a060f810a 1 ; Document mentioning the Warden
+i give 689b5187665c386d9c007a43 1 ; Fuel catalyst test report
+i give 689b53ef987b304021088e95 1 ; ARRS system specifications
+i give 689b4f5f6035689a0c0724ce 1 ; Transcript of conversation with Ms. A.
+i key 68c165f1903341d88b092b2a 1 ; Cardinal apartment key
+i key 5c1d0f4986f7744bb01837fa 1 ; TerraGroup Labs keycard (Black)
+p streets-of-tarkov key:68c165f1903341d88b092b2a |стенограма: спальня в «Кардиналі»|transcript: bedroom in Cardinal|стенограмма: спальня в «Кардинале»
++ the-ticket-sav-2 savior the-ticket end
+tu Підтвердити Керману, що все передано, і чекати його людину
+te Confirm the delivery and wait for Kerman's contact
+tr Подтвердить Керману, что всё передано, и ждать его человека
+u Після підтвердження другорядні докази вже не приймають. За 12–24 години озветься Скупник.
+e Minor evidence is no longer accepted after you confirm. Fence contacts you in 12–24 hours.
+r После подтверждения второстепенные улики уже не принимают. Через 12–24 часа отзовётся Скупщик.
++ the-ticket-sav-3 savior the-ticket end
+tu Виконати завдання Скупника
+te Complete Fence's assignments
+tr Выполнить задания Скупщика
+u Тримайте репутацію Скупника вище 4.0. Вийдіть двома спільними виходами, не вбиваючи Диких і Goons. У PvE замість цього — 5 ЧВК за рейд на Розв'язці та 5 на Березі, теж не чіпаючи Диких.
+e Keep Fence's standing above 4.0. Use both co-op exits without killing Scavs or the Goons. In PvE it is 5 PMCs in one raid on Interchange and 5 on Shoreline instead, again sparing Scavs.
+r Держите репутацию Скупщика выше 4.0. Выйдите двумя совместными выходами, не убивая Диких и Goons. В PvE вместо этого — 5 ЧВК за рейд на Развязке и 5 на Берегу, тоже не трогая Диких.
+p woods 93,17,-844 |«Міст дружби» (спільний)|Friendship Bridge (Co-Op)|«Мост дружбы» (Совм.)
+p reserve -128,-3,-143 |«Дикі місця» (спільний)|Scav Lands (Co-Op)|«Дикие места» (Совм.)
++ the-ticket-sav-4 savior the-ticket end
+tu Репутація Водія БТР 0.4 і картка з кодами Кермана
+te 0.4 standing with the BTR Driver and the keycard with Kerman's codes
+tr Репутация Водителя БТР 0.4 и карта с кодами Кермана
+u Виконайте квест «The Price of Independence». Не проходьте «Choose Your Friends Wisely» — це закриє кінцівку. Потім повідомте Скупника, збудуйте сонячну панель 1 рівня і зробіть картку в розвідцентрі.
+e Complete The Price of Independence. Do not complete Choose Your Friends Wisely: it ends this route. Then report to Fence, build Solar Power level 1 and craft the keycard at the Intelligence Center.
+r Выполните квест «The Price of Independence». Не проходите «Choose Your Friends Wisely» — это закроет концовку. Затем сообщите Скупщику, постройте солнечную панель 1 уровня и сделайте карту в разведцентре.
+i use 67c0345b354fca26a0008036 1 ; Flash drive with Mr. Kerman's hash codes
+i craft 67c033fd0610e91bea056998 1 ; Reprogrammed RFID keycard with Mr. Kerman's hash codes
+; --- Боржник
++ the-ticket-deb-1 debtor the-ticket end
+tu Здати два головні докази й відмовитися від решти
+te Hand in two major pieces of evidence, then refuse more
+tr Сдать две главные улики и отказаться от остальных
+u Потрібен розвідцентр 3 рівня. Коли Керман спитає, чи продовжувати, відмовтеся — точка неповернення. Далі спитайте всіх торговців, як вибратися, Маячника — останнім.
+e Needs the Intelligence Center level 3. When Kerman asks whether to go on, refuse: a point of no return. Then ask every trader how to escape, Lightkeeper last.
+r Нужен разведцентр 3 уровня. Когда Керман спросит, продолжать ли, откажитесь — точка невозврата. Дальше спросите всех торговцев, как выбраться, Смотрителя — последним.
++ the-ticket-deb-2 debtor the-ticket end
+tu Зібрати топографічні карти п'яти локацій
+te Collect topographic maps of five locations
+tr Собрать топографические карты пяти локаций
+u Лежать на полицях, столах і в меблях указаних кімнат. У Лісі карта — в одному з чорних джипів: USEC-табір, лісопилка або блокпост.
+e They lie on shelves, desks and in the furniture of these rooms. On Woods the map is in one of the black SUVs: USEC camp, sawmill or checkpoint.
+r Лежат на полках, столах и в мебели указанных комнат. В Лесу карта — в одном из чёрных джипов: лагерь USEC, лесопилка или блокпост.
+i key 66acd6702b17692df20144c0 1 ; TerraGroup storage room keycard
+i key 6761a6f90575f25e020816a4 1 ; Company director's room key
+i key 658199aa38c79576a2569e13 1 ; TerraGroup science office key
+p lighthouse ~-133,37,100 |чорне шале (підвал, ліва спальня) або синє шале (спальні)|black chalet (basement, left bedroom) or blue chalet (bedrooms)|чёрное шале (подвал, левая спальня) или синее шале (спальни)
+p woods 290,24,-439 |чорний джип у таборі USEC|black SUV at the USEC camp|чёрный джип в лагере USEC
+p customs key:6761a6f90575f25e020816a4 |кабінет директора|company director's room|кабинет директора
+p factory key:66acd6702b17692df20144c0 |склад TerraGroup у підземеллі|TerraGroup storage room underground|склад TerraGroup в подземелье
+p ground-zero-21 key:658199aa38c79576a2569e13 |науковий офіс TerraGroup|TerraGroup science office|научный офис TerraGroup
++ the-ticket-deb-3 debtor the-ticket end
+tu Записати флешку й віддати її Маячнику
+te Record the flash drive and take it to Lightkeeper
+tr Записать флешку и отдать её Смотрителю
+u Крафт у розвідцентрі 1 рівня. Якщо загинете з флешкою, доведеться робити нову.
+e A craft at the Intelligence Center level 1. If you die with the drive, you have to craft another.
+r Крафт в разведцентре 1 уровня. Если погибнете с флешкой, придётся делать новую.
+i use 62a0a16d0b9d3c46de5b6e97 1 ; Military flash drive
+p lighthouse ~382,10,496 |острів маяка|lighthouse island|остров маяка
++ the-ticket-deb-4 debtor the-ticket end
+tu Ліквідувати 30 ЧВК у Лісі
+te Eliminate 30 PMCs on Woods
+tr Ликвидировать 30 ЧВК в Лесу
+p woods - |||
++ the-ticket-deb-5 debtor the-ticket end
+tu Віддати Маячнику 100 жетонів ЧВК
+te Hand over 100 PMC dogtags to Lightkeeper
+tr Отдать Смотрителю 100 жетонов ЧВК
+u Усі 100 одразу — частинами не приймає. Носити зручно в кейсі для жетонів.
+e All 100 at once; partial handover is not possible. A dogtag case helps to carry them.
+r Все 100 сразу — частями не принимает. Носить удобно в кейсе для жетонов.
+i use 5c093e3486f77430cb02e593 1 ; Dogtag case
+p lighthouse ~382,10,496 |острів маяка|lighthouse island|остров маяка
++ the-ticket-deb-6 debtor the-ticket end
+tu Зібрати шість амулетів Посвяченого
+te Collect the six Sacred Amulets
+tr Собрать шесть амулетов Посвящённого
+u По одному в кожній міченій кімнаті: шукайте біля свічок, книжок, черепа, миски чи кола на підлозі.
+e One in every marked room: check around the candles, books, skull, bowl and the circle on the floor.
+r По одному в каждой меченой комнате: ищите у свечей, книг, черепа, чаши или круга на полу.
+i find 67d2c2aec4d4d19af00f9ba8 6 ; Sacred Amulet
+i key 5780cf7f2459777de4559322 1 ; Dorm room 314 marked key
+i key 63a3a93f8a56922e82001f5d 1 ; Abandoned factory marked key
+i key 64ccc25f95763a1ae376e447 1 ; Mysterious room marked key
+i key 5d80c62a86f7744036212b3f 1 ; RB-VO marked key
+i key 5ede7a8229445733cb4c18e2 1 ; RB-PKPM marked key
+i key 5d80c60f86f77440373c4ece 1 ; RB-BK marked key
+p customs key:5780cf7f2459777de4559322 |кімната 314|room 314|комната 314
+p streets-of-tarkov key:63a3a93f8a56922e82001f5d |покинута фабрика|abandoned factory|заброшенная фабрика
+p streets-of-tarkov key:64ccc25f95763a1ae376e447 |Чеканна 13|Chekannaya 13|Чеканная 13
+p reserve key:5d80c62a86f7744036212b3f |РБ-ВО|RB-VO|РБ-ВО
+p reserve key:5ede7a8229445733cb4c18e2 |РБ-ПКПМ|RB-PKPM|РБ-ПКПМ
+p reserve key:5d80c60f86f77440373c4ece |РБ-БК|RB-BK|РБ-БК
++ the-ticket-deb-7 debtor the-ticket end
+tu Закласти амулети в схованці Маячника й доповісти
+te Stash the amulets in Lightkeeper's room and report
+tr Заложить амулеты в тайнике Смотрителя и доложить
+u Кімната на 2 поверсі. Після розмови отримаєте картку на невідоме ім'я для інтеркому.
+e The room is on the 2nd floor. After talking you get the keycard with an unknown name for the intercom.
+r Комната на 2 этаже. После разговора получите карту на неизвестное имя для интеркома.
+i key 6a8d581fe74010bf70069d83 1 ; Lighthouse island stash key
+i find 67c04dac9320f644db06f45c 1 ; RFID keycard with unknown name
+p lighthouse key:6a8d581fe74010bf70069d83 |схованка Маячника|Lightkeeper's stash room|тайник Смотрителя
+; --- Той, хто вижив
++ the-ticket-sur-1 survivor the-ticket end
+tu Заплатити Прапору
+te Pay Prapor
+tr Заплатить Прапору
+u 300 000 000 ₽, якщо кейс віддали йому в «Падаючих небесах», або 500 000 000 ₽, якщо лишили собі.
+e 300,000,000 roubles if he got the case in Falling Skies, or 500,000,000 if you kept it.
+r 300 000 000 ₽, если кейс отдали ему в «Падающих небесах», или 500 000 000 ₽, если оставили себе.
+i give 5449016a4bdc2d6f028b456f 300000000 ; Roubles
++ the-ticket-sur-2 survivor the-ticket end
+tu Зібрати чотири теки з доказами TerraGroup і записати SSD
+te Collect four TerraGroup evidence folders and write the SSD
+tr Собрать четыре папки с уликами TerraGroup и записать SSD
+u Лише якщо кейс лишили собі; на всі завдання Прапора — 72 години. Теки в Лабораторії: червона кімната R23 і офіси O21, O23, G21, R22, Y21, O11, лекційна зала R16, житловий блок, серверна B22. SSD — крафт у розвідцентрі 1 рівня.
+e Only if you kept the case; all of Prapor's tasks must fit in 72 hours. The folders are in The Lab: red room R23, offices O21, O23, G21, R22, Y21, O11, lecture hall R16, the residential unit and server room B22. The SSD is an Intelligence Center level 1 craft.
+r Только если кейс оставили себе; на все задания Прапора — 72 часа. Папки в Лаборатории: красная комната R23 и офисы O21, O23, G21, R22, Y21, O11, лекционный зал R16, жилой блок, серверная B22. SSD — крафт в разведцентре 1 уровня.
+i use 5c94bbff86f7747ee735c08f 1 ; TerraGroup Labs access keycard
+p the-lab - |||
++ the-ticket-sur-3 survivor the-ticket end
+tu Ліквідувати 50 цілей на Вулицях і 4 ЧВК за один рейд
+te Eliminate 50 targets on Streets and 4 PMCs in one raid
+tr Ликвидировать 50 целей на Улицах и 4 ЧВК за один рейд
+u Лише якщо кейс лишили собі. 50 цілей — за скільки завгодно рейдів; 4 ЧВК — на будь-якій мапі. Не вклалися в 72 години — доведеться віддати «Каппу».
+e Only if you kept the case. The 50 can take any number of raids; the 4 PMCs count on any map. Miss the 72 hours and you must give up your Kappa.
+r Только если кейс оставили себе. 50 целей — за сколько угодно рейдов; 4 ЧВК — на любой карте. Не уложились в 72 часа — придётся отдать «Каппу».
+p streets-of-tarkov - |||
++ the-ticket-sur-4 survivor the-ticket end
+tu Забрати в Прапора лист для блокпоста
+te Get the checkpoint letter from Prapor
+tr Забрать у Прапора письмо для КПП
+u На інтеркомі з листом натискають кнопку виклику, а не зчитувач.
+e With the letter you press the call button on the intercom, not the card reader.
+r На интеркоме с письмом нажимают кнопку вызова, а не считыватель.
+i find 68f213f8ea61d1803707cf7a 1 ; Prapor's letter for the port checkpoint
+; --- Занепалий
++ the-ticket-fal-1 fallen the-ticket end
+tu Відмовити Керману й розпитати торговців
+te Refuse Kerman and ask the traders
+tr Отказать Керману и расспросить торговцев
+u Скажіть «ні» на прохання шукати компромат — точка неповернення. Потім поговоріть з Прапором.
+e Say no when he asks for dirt on TerraGroup: a point of no return. Then talk to Prapor.
+r Скажите «нет» на просьбу искать компромат — точка невозврата. Затем поговорите с Прапором.
++ the-ticket-fal-2 fallen the-ticket end
+tu Виконати завдання Прапора
+te Complete Prapor's tasks
+tr Выполнить задания Прапора
+u Лише якщо кейс лишили собі: 50 одиниць військової чи складної електроніки (у будь-якому поєднанні), контейнер «Тета», «Епсилон» або «Каппа» і 40 ремкомплектів зброї чи броні.
+e Only if you kept the case: 50 pieces of military or advanced electronics in any mix, a Theta, Epsilon or Kappa container and 40 weapon or armor repair kits.
+r Только если кейс оставили себе: 50 единиц военной или сложной электроники (в любом сочетании), контейнер «Тета», «Эпсилон» или «Каппа» и 40 ремкомплектов оружия или брони.
+i give 5d0375ff86f774186372f685 50 ; Military cable
+i give 5910968f86f77425cf569c32 40 ; Weapon repair kit
+i give 664a55d84a90fc2c8a6305c9 1 ; Secure container Theta
++ the-ticket-fal-3 fallen the-ticket end
+tu Принести Прапору кейс з небезпечним вантажем
+te Bring Prapor the case with dangerous cargo
+tr Принести Прапору кейс с опасным грузом
+u Лівий стелаж біля каністри, задній стелаж за жовтою каністрою або стілець праворуч від входу.
+e On the left shelf by a jerrycan, on the back shelf behind a yellow can or on the chair to the right of the entrance.
+r Левый стеллаж у канистры, задний стеллаж за жёлтой канистрой или стул справа от входа.
+i key 68e9654d72488961110dbf69 1 ; RB-PKPTS key
+p reserve key:68e9654d72488961110dbf69 |кімната РБ-ПКПТС|room RB-PKPTS|комната РБ-ПКПТС
++ the-ticket-fal-4 fallen the-ticket end
+tu Віддати Прапору 1 000 000 $
+te Hand over 1,000,000 dollars to Prapor
+tr Отдать Прапору 1 000 000 $
+u Уся сума має бути у схроні одразу. Потім чекати 18–24 години.
+e The whole sum has to be in the stash at once. Then wait 18–24 hours.
+r Вся сумма должна быть в схроне сразу. Затем ждать 18–24 часа.
+i give 5696686a4bdc2da3298b456a 1000000 ; Dollars
++ the-ticket-fal-5 fallen the-ticket end
+tu Зробити картку з кодами Прапора
+te Craft the keycard with Prapor's codes
+tr Сделать карту с кодами Прапора
+u Потрібні сонячна панель 1 рівня і розвідцентр 1 рівня.
+e Needs Solar Power level 1 and the Intelligence Center level 1.
+r Нужны солнечная панель 1 уровня и разведцентр 1 уровня.
+i use 67c04a9bd98287be7b0923d8 1 ; Flash drive with Prapor's hash codes
+i craft 67c04a6f9152fbdfa306cc66 1 ; Reprogrammed RFID keycard with Prapor's hash codes
+; --- Термінал
++ the-ticket-ter-1 terminal the-ticket end
+tu Знайти збройову і повернути спорядження
+te Find the armory and recover your gear
+tr Найти оружейную и вернуть снаряжение
+u Ключ від збройової — у мертвих солдатів ЗС РФ дорогою або на столі в самій будівлі. Для «Рятівника» заберіть там і контейнер «Альфа-1» (стіл під вікном). На виході чекає загін Black Division.
+e The armory key is on dead RUAF soldiers along the way or on a table inside the building. For the Savior ending also take the Alpha-1 container (desk under the window). A Black Division squad arrives as you leave.
+r Ключ от оружейной — у мёртвых солдат ВС РФ по дороге или на столе в самом здании. Для «Спасителя» заберите там и контейнер «Альфа-1» (стол под окном). На выходе ждёт отряд Black Division.
+p terminal - |||
++ the-ticket-ter-2 terminal the-ticket end
+tu Здобути картку Black Division
+te Get the Black Division keycard
+tr Добыть карту Black Division
+u Будівля морвокзалу (MS) західніше збройової: у збройовому ящику на перекинутому банкоматі. Всередині загін Black Division.
+e The seaport Terminal building (MS) west of the armory: in a weapon box on a tipped-over ATM. A Black Division squad is inside.
+r Здание морвокзала (MS) западнее оружейной: в оружейном ящике на опрокинутом банкомате. Внутри отряд Black Division.
+i find 6866ad3853330f9b83064cf9 1 ; Black Division keycard
+p terminal - |будівля MS|building MS|здание MS
++ the-ticket-ter-3 terminal the-ticket end
+tu Пройти службовим проходом у зону завантаження
+te Take the service passage to the loading zone
+tr Пройти служебным проходом в зону погрузки
+i key 6866ad3853330f9b83064cf9 1 ; Black Division keycard
+p terminal key:6866ad3853330f9b83064cf9 |адмінбудівля D3|admin building D3|админздание D3
++ the-ticket-ter-4 terminal the-ticket end
+tu Відчинити металеві ворота до паливного складу
+te Get through the metal gate to the fuel depot
+tr Открыть металлические ворота к топливному складу
+u Підірвіть зарядом СЗ-1 (лежать поруч у ящиках, наметі, на бочках і столах), відчиніть удвох або елітною силою.
+e Blow it with an SZ-1 charge (they lie nearby in crates, a tent, on barrels and desks), push it with a teammate or have elite Strength.
+r Взорвите зарядом СЗ-1 (лежат рядом в ящиках, палатке, на бочках и столах), откройте вдвоём или элитной силой.
+i use 69a0174087a75d2cbd0842e8 1 ; SZ-1 explosive charge
+p terminal - |||
++ the-ticket-ter-5 terminal the-ticket end
+tu Відновити живлення й відкачати воду в насосній
+te Restore power and drain the pumping station
+tr Восстановить питание и откачать воду в насосной
+u Полагодьте електрощити: наодинці чи вдвох — 1, утрьох або вчотирьох — 2, уп'ятьох — 3. Соло підійде щит за рогом одразу за воротами або біля дверей насосної. Без набору інструментів шанс малий і боляче; три набори лежать за воротами. Потім кнопка в насосній.
+e Repair the electrical panels: 1 for one or two players, 2 for three or four, 3 for five. Solo, use the panel round the corner right past the gate or the one by the pumping station door. Bare hands rarely work and hurt; three toolsets lie past the gate. Then press the button inside.
+r Почините электрощиты: в одиночку или вдвоём — 1, втроём или вчетвером — 2, впятером — 3. Соло подойдёт щит за углом сразу за воротами или у двери насосной. Без набора инструментов шанс мал и больно; три набора лежат за воротами. Затем кнопка в насосной.
+i use 590c2e1186f77425357b6124 1 ; Toolset
+p terminal - |насосна станція|pumping station|насосная станция
++ the-ticket-ter-6 terminal the-ticket end
+tu Забрати ключ від пірса й дістатися катера
+te Take the pier key and reach the boat
+tr Забрать ключ от пирса и добраться до катера
+u Ключ — у сейфі насосної, коли зійде вода. Відчинивши пірс, маєте 3 хвилини до «Зубра». Обхід східним контейнерним майданчиком довший, зате без боса.
+e The key is in the pumping station safe once the water is gone. After opening the pier you have 3 minutes to reach the Zubr. The eastern container bay is longer but avoids the boss.
+r Ключ — в сейфе насосной, когда уйдёт вода. Открыв пирс, у вас 3 минуты до «Зубра». Обход восточной контейнерной площадкой длиннее, зато без босса.
+i key 6866adbe09b973bf45094339 1 ; Pier door key
+p terminal key:6866adbe09b973bf45094339 |двері пірса|pier door|дверь пирса
+; ===== Борей =====
++ boreas-x-1 main boreas end
+tu Почати розділ: плакат Paradigm Shipping або сигнал лиха
+te Start the chapter: a Paradigm Shipping poster or the distress signal
+tr Начать главу: плакат Paradigm Shipping или сигнал бедствия
+u Плакат лежить на багатьох локаціях — наприклад, у вказаних місцях. Або послухайте рацію в розвідцентрі 3 рівня.
+e Posters lie on many maps, for instance in the places below. Or listen to the radio at the Intelligence Center level 3.
+r Плакат лежит на многих локациях — например, в указанных местах. Или послушайте рацию в разведцентре 3 уровня.
+i find 699f0b877c23862b4b0ee19c 1 ; Paradigm Shipping poster
+p customs 224.1,1,140.9 |двоповерхова общага|two-story dorms|двухэтажная общага
+p lighthouse -81.6,20,-87.9 |північне шале|northern chalet|северное шале
+p ground-zero 59.6,25,141.8 |центр мапи|centre of the map|центр карты
++ boreas-x-2 main boreas end
+tu Полагодити обладнання під стільниковою вежею
+te Repair the equipment under the cellular tower
+tr Починить оборудование под сотовой вышкой
+u Спершу спитайте Механіка про сигнал. Обладнання — біля бункера Диких; набір інструментів витратиться.
+e Ask Mechanic about the signal first. The equipment is at the Scav bunker; the toolset is consumed.
+r Сначала спросите Механика о сигнале. Оборудование — у бункера Диких; набор инструментов израсходуется.
+i use 590c2e1186f77425357b6124 1 ; Toolset
+p woods ~220,21,-706 |бункер Диких|Scav bunker|бункер Диких
++ boreas-x-3 main boreas end
+tu Знайти документи Paradigm Shipping
+te Obtain the Paradigm Shipping documentation
+tr Найти документы Paradigm Shipping
+u Склад вантажної станції на півночі: на столі біля лампи. Потім розкажіть Механіку про «Борей».
+e The freight yard warehouse in the north: on the table next to the lamp. Then tell Mechanic about Boreas.
+r Склад грузовой станции на севере: на столе у лампы. Затем расскажите Механику о «Борее».
+i find 69bb4499957ebbdeb600393f 1 ; Paradigm Shipping directive
+p lighthouse ~-30,13,-882 |вантажна станція|freight yard|грузовая станция
++ boreas-x-4 main boreas end
+tu Домовитися з Прапором про транспорт
+te Arrange transport with Prapor
+tr Договориться с Прапором о транспорте
+u Умова залежить від «Падаючих небес»: лишили кейс — 3 військові фільтри живлення (знайдені в рейді); не пройшли розділ — 30 цілей на Резерві й жовта ракета біля переходу в Ліс; віддали кейс — нічого додаткового.
+e It depends on Falling Skies: kept the case — 3 found-in-raid military power filters; not finished — 30 targets on Reserve and a yellow flare at the Woods transit; gave the case away — nothing extra.
+r Условие зависит от «Падающих небес»: оставили кейс — 3 военных фильтра питания (найденные в рейде); не прошли главу — 30 целей на Резерве и жёлтая ракета у перехода в Лес; отдали кейс — ничего дополнительного.
+i fir 5d0378d486f77420421a5ff4 3 ; Military power filter
+i use 624c0b3340357b5f566e8766 1 ; RSP-30 reactive signal cartridge (Yellow)
+p reserve 216,-6,-202 |перехід у Ліс (для ракети)|Woods transit (for the flare)|переход в Лес (для ракеты)
++ boreas-x-5 main boreas end
+tu Знайти рідину АМГ-10 для Прапора
+te Find the AMG-10 fluid for Prapor
+tr Найти жидкость АМГ-10 для Прапора
+u Потрібна саме квестова, не бартерна. Полиці й піддон у північному складі підвалу «чорного слона» або гелікоптер на плацу: під драбиною, у ящику чи біля навантажувача.
+e It has to be the quest item, not the barter one. Shelves and a pallet in the northern storage of the black bishop basement, or the helicopter on the parade ground: under the ladder, in the crate or by the forklift.
+r Нужна именно квестовая, не бартерная. Полки и поддон в северном складе подвала «чёрного слона» или вертолёт на плацу: под лестницей, в ящике или у погрузчика.
+p reserve ~-140,-10,-14 |підвал «чорного слона»|black bishop basement|подвал «чёрного слона»
+p reserve ~-120,-6,37 |гелікоптер на плацу|helicopter on the parade ground|вертолёт на плацу
++ boreas-x-6 main boreas end
+tu Домовитися з Водієм БТР
+te Make a deal with the BTR Driver
+tr Договориться с Водителем БТР
+u Пройшли «The Price of Independence» — вийдіть з рейду й поверніться до нього. Пройшли «Choose Your Friends Wisely» — 200 набоїв БТ гж, папери Лижника (рів між базою Диких і лабораторією; спалити в бочці на базі) і 15 цілей на базах контрабандистів. Жодного — 10 цілей там само.
+e After The Price of Independence: leave the raid and return to him. After Choose Your Friends Wisely: 200 rounds of BT gzh, Skier's docs (the ditch between the Scav base and the laboratory; burn them in a fire barrel at the base) and 15 targets at the smuggler bases. Neither: 10 targets there.
+r Прошли «The Price of Independence» — выйдите из рейда и вернитесь к нему. Прошли «Choose Your Friends Wisely» — 200 патронов БТ гж, бумаги Лыжника (канава между базой Диких и лабораторией; сжечь в бочке на базе) и 15 целей на базах контрабандистов. Ни одного — 10 целей там же.
+i give 5e023d34e8a400319a28ed44 200 ; 7.62x54mm R BT gzh
+p customs ~201,2,-127 |база Диких (папери Лижника)|Scav base (Skier's docs)|база Диких (бумаги Лыжника)
+p shoreline - |база контрабандистів|smuggler base|база контрабандистов
+p interchange - |база контрабандистів|smuggler base|база контрабандистов
++ boreas-x-7 main boreas end
+tu Сісти на судно контрабандистів
+te Board the smuggler hovercraft
+tr Сесть на судно контрабандистов
+u Спершу скажіть Механіку, що транспорт є. З собою: ремкомплект (без нього не пустять), а щоб повернутися з криголама — зелена ракета і 2 400 €.
+e Tell Mechanic you found transport first. Bring the repair kit (you cannot board without it) and, to leave the icebreaker, a green flare and 2,400 euros.
+r Сначала скажите Механику, что транспорт есть. С собой: ремкомплект (без него не пустят), а чтобы вернуться с ледокола — зелёная ракета и 2 400 €.
+i use 6a8c4c7999baf8bd5802f7fe 1 ; Sudak-Tudak marine repair kit
+i use 6217726288ed9f0845317459 1 ; RSP-30 reactive signal cartridge (Green)
+i use 569668774bdc2da2298b4568 2400 ; Euros
+p shoreline -316,-60,526 |перехід на криголам, пірс|transit to the icebreaker, pier|переход на ледокол, пирс
+p lighthouse 147,1,-183 |перехід на криголам, причал|transit to the icebreaker, docks|переход на ледокол, причал
++ boreas-x-8 main boreas end
+tu Перевірити, чи вижив хтось з екіпажу
+te Check if any crew members survived
+tr Проверить, выжил ли кто-то из экипажа
+u Поговоріть з ученим через інтерком: рівень 1, східний борт, двері біля сходів.
+e Talk to the scientist through the intercom: level 1, east side, the door next to the stairs.
+r Поговорите с учёным через интерком: уровень 1, восточный борт, дверь у лестницы.
+p icebreaker - |||
++ boreas-x-9 main boreas end
+tu Потрапити в машинне відділення
+te Access the engine room
+tr Попасть в машинное отделение
+u Картка — біля тіла інженера в центральному медпункті (рівень 1). Двері з зчитувачем — рівень 0, східний борт, біля пульта; далі сходами на рівень 1, відчинити двері й униз на −2. На середині вийде Black Division.
+e The keycard is by the engineer's body in the central medical room (level 1). The card reader door is on level 0, east side, by the control room; then up to level 1, unseal the doors and down to level -2. Black Division appears halfway.
+r Карта — у тела инженера в центральном медпункте (уровень 1). Дверь со считывателем — уровень 0, восточный борт, у пульта; дальше по лестнице на уровень 1, открыть двери и вниз на −2. На середине выйдет Black Division.
+i find 69bb3e54d6c67f6265004ab9 1 ; Boreas engine room keycard
+p icebreaker key:69bb3e54d6c67f6265004ab9 |двері з зчитувачем|card reader door|дверь со считывателем
++ boreas-x-10 main boreas end
+tu Знайти шлях у надбудову криголама
+te Find a way into the superstructure
+tr Найти путь в надстройку ледокола
+u До зони виходу, два рівні вниз, довкола вертолітного майданчика до борту й угору на рівень 3 — там двері з ланцюгом. Біля майданчика два загони Black Division. Потім можна виходити.
+e Go to the extraction area, two levels down, round the helipad to the side of the ship and up to level 3: a chained door. Two Black Division groups wait around the helipad. You can extract after that.
+r К зоне выхода, два уровня вниз, вокруг вертолётной площадки к борту и вверх на уровень 3 — там дверь с цепью. У площадки два отряда Black Division. Потом можно выходить.
+p icebreaker - |||
++ boreas-x-11 main boreas end
+tu Дістати вибухівку й підірвати ланцюг
+te Get explosives and break the chain
+tr Достать взрывчатку и взорвать цепь
+u Спитайте Механіка, потім Прапора: заряд СЗ-1 з'явиться в нього на 1 рівні лояльності. Закладіть заряд на двері з ланцюгом.
+e Ask Mechanic, then Prapor: he starts selling the SZ-1 charge at loyalty level 1. Plant it on the chained door.
+r Спросите Механика, затем Прапора: заряд СЗ-1 появится у него на 1 уровне лояльности. Заложите заряд на дверь с цепью.
+i use 69a0174087a75d2cbd0842e8 1 ; SZ-1 explosive charge
+p icebreaker - |||
++ boreas-x-12 main boreas end
+tu Пройти житлові каюти до дверей з кодом
+te Clear the crew quarters and reach the code-locked door
+tr Пройти жилые каюты до двери с кодом
+u На вході розтяжка зі сльозогінним газом, усередині — загін The Wedge. Далі на рівень 5, назовні й сходами до дверей з кодом.
+e A tear gas tripwire guards the entrance and The Wedge squad is inside. Then go to level 5, outside and up the stairs to the code-locked door.
+r На входе растяжка со слезоточивым газом, внутри — отряд The Wedge. Дальше на уровень 5, наружу и по лестнице к двери с кодом.
+p icebreaker - |||
++ boreas-x-13 main boreas end
+tu Дізнатися код від дверей
+te Find out the door code
+tr Узнать код от двери
+u Поговоріть з ученим через інтерком, потім з Механіком і закладіть пристрій у серверній Лабораторії (не треба, якщо вже зробили в «Синьому вогні»). Код однаковий завжди: 3-1-2-2-2-0.
+e Talk to the scientist over the intercom, then to Mechanic, and plant the device in The Lab's server room (not needed if done in Blue Fire). The code never changes: 3-1-2-2-2-0.
+r Поговорите с учёным через интерком, затем с Механиком и заложите устройство в серверной Лаборатории (не нужно, если уже сделали в «Синем огне»). Код всегда одинаковый: 3-1-2-2-2-0.
+i use 68e63a53371639e1e4004b6e 1 ; Local network hacking device
+p the-lab ~-127,2,-309 |серверна, 1 рівень|server room, level 1|серверная, 1 уровень
++ boreas-x-14 main boreas end
+tu Дістатися містка й розморозити люк
+te Reach the bridge and thaw the hatch
+tr Добраться до мостика и разморозить люк
+u Після дверей з кодом — на рівень 7, назовні тим самим кодом і вгору. Люк — на даху містка. Газовий пальник лежить на кухні рівня 3 (стільниця біля шафок, ящики).
+e Past the code door go to level 7, outside with the same code and up. The hatch is on the bridge roof. The gas torch is in the level 3 kitchen (countertop by the lockers, crates).
+r После двери с кодом — на уровень 7, наружу тем же кодом и вверх. Люк — на крыше мостика. Газовая горелка лежит на кухне уровня 3 (столешница у шкафчиков, ящики).
+i find 67ab3d4b83869afd170fdd3f 1 ; BBQ-S43 gas torch
+p icebreaker - |місток, рівень 9|the bridge, level 9|мостик, уровень 9
++ boreas-x-15 main boreas end
+tu Знайти капітана й картку відсіку C-1
+te Find the captain and the compartment C-1 keycard
+tr Найти капитана и карту отсека C-1
+u Капітан — на містку (рівень 9). Картка — в лівій руці тіла на тому ж рівні.
+e The captain is on the bridge (level 9). The keycard is in the left hand of a body on the same level.
+r Капитан — на мостике (уровень 9). Карта — в левой руке тела на том же уровне.
+i find 69bb3f278af9f360ee010a7a 1 ; Compartment C-1 keycard
+p icebreaker - |місток, рівень 9|the bridge, level 9|мостик, уровень 9
++ boreas-x-16 main boreas end
+tu Обшукати відсік C-1
+te Search compartment C-1
+tr Обыскать отсек C-1
+u Рівень 7, біля виходу назовні. Три жорсткі диски: на полицях ліворуч біля клавіатури, на системних блоках під столом і на сервері на підлозі.
+e Level 7, by the door leading outside. Three hard drives: on the shelves to the left by a keyboard, on the PC units under the desk and on a server on the floor.
+r Уровень 7, у выхода наружу. Три жёстких диска: на полках слева у клавиатуры, на системных блоках под столом и на сервере на полу.
+i key 69bb3f278af9f360ee010a7a 1 ; Compartment C-1 keycard
+p icebreaker key:69bb3f278af9f360ee010a7a |відсік C-1, рівень 7|compartment C-1, level 7|отсек C-1, уровень 7
++ boreas-x-17 main boreas end
+tu Допомогти Механіку розшифрувати диски
+te Help Mechanic decode the hard drives
+tr Помочь Механику расшифровать диски
+u Віддайте три диски, а потім детали — усі мають бути знайдені в рейді, їх шукають на криголамі. Отримані дані архіву прочитайте в довіднику: це головний доказ для «Квитка».
+e Hand over the three drives and then the parts; all must be found in raid, and they spawn on the icebreaker. Read the archive data you get in the handbook: it is major evidence for The Ticket.
+r Отдайте три диска, а затем детали — все должны быть найдены в рейде, их ищут на ледоколе. Полученные данные архива прочитайте в справочнике: это главная улика для «Билета».
+i fir 69bb41c03b5fb75517065960 3 ; Ultralink satellite communication module
+i fir 69bb424e99f3fda8f107247d 4 ; Memento Server RAM Module
+i fir 69bb4203f94327bc0f0230cd 2 ; IBX Gigachad cryptographic processor
+i find 69bb45b89c92ecd910059159 1 ; Icebreaker archive data
+p icebreaker - |||
++ boreas-x-18 main boreas end
+tu Підготувати евакуацію вченого
+te Prepare the scientist's evacuation
+tr Подготовить эвакуацию учёного
+u Повідомте вченого про смерть капітана, спитайте Водія БТР про допомогу, пройдіть квест «Hangover» і ліквідуйте 20 цілей на криголамі.
+e Tell the scientist about the captain, ask the BTR Driver for help, complete the Hangover quest and eliminate 20 targets on the icebreaker.
+r Сообщите учёному о смерти капитана, спросите Водителя БТР о помощи, пройдите квест «Hangover» и ликвидируйте 20 целей на ледоколе.
+p icebreaker - |||
++ boreas-x-19 main boreas end
+tu Віддати Водієві БТР спорядження
+te Hand the gear over to the BTR Driver
+tr Отдать Водителю БТР снаряжение
+u 5 респіраторів або протигазів, 2 бронеплити 5 класу чи вище (сумісні з «Кірасою-Н») і сам бронежилет.
+e 5 respirators or gas masks, 2 class 5+ ballistic plates that fit the Kirasa-N and the body armor itself.
+r 5 респираторов или противогазов, 2 бронеплиты 5 класса или выше (совместимые с «Кирасой-Н») и сам бронежилет.
+i give 59e7715586f7742ee5789605 5 ; Respirator
+i give 5b44d22286f774172b0c9de8 1 ; BNTI Kirasa-N body armor
++ boreas-x-20 main boreas end
+tu Завершити порятунок вченого
+te Finish the scientist's rescue
+tr Завершить спасение учёного
+u Скажіть ученому через інтерком, що все готово, потім спитайте Водія БТР у Лісі або на Вулицях. Нагорода — ключ-карта відсіку C-3.
+e Tell the scientist over the intercom that all is ready, then ask the BTR Driver on Woods or Streets. The reward is the compartment C-3 keycard.
+r Скажите учёному через интерком, что всё готово, затем спросите Водителя БТР в Лесу или на Улицах. Награда — ключ-карта отсека C-3.
+i find 69bb3f7df94327bc0f0230c9 1 ; Compartment C-3 keycard

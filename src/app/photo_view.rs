@@ -43,13 +43,36 @@ impl PhotoView {
         Some(Self { title: task.name.clone(), goal: o.description.clone(), photos, index, map, wiki })
     }
 
+    /// Лише місце на мапі, без фото (цілі сюжету).
+    pub(super) fn spot(title: &str, goal: &str, map: &str, pos: Pos) -> Self {
+        Self {
+            title: title.into(),
+            goal: goal.into(),
+            photos: Vec::new(),
+            index: 0,
+            map: Some((map.into(), vec![pos])),
+            wiki: None,
+        }
+    }
+
     pub(super) fn count(&self) -> usize {
         self.photos.len()
     }
 
     /// Мініатюра біля кроку; `true` — натиснули.
     pub(super) fn thumb(&self, ui: &mut egui::Ui, images: &mut ImageCache, maps: &[MapInfo], metas: &[MapMeta]) -> bool {
-        let (rect, resp) = ui.allocate_exact_size(THUMB, Sense::click());
+        self.thumb_sized(ui, THUMB, images, maps, metas)
+    }
+
+    pub(super) fn thumb_sized(
+        &self,
+        ui: &mut egui::Ui,
+        size: Vec2,
+        images: &mut ImageCache,
+        maps: &[MapInfo],
+        metas: &[MapMeta],
+    ) -> bool {
+        let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
         if ui.is_rect_visible(rect) {
             let label = match self.photos.get(self.index) {
                 Some(p) => {

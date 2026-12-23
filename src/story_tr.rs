@@ -36,6 +36,9 @@ const TEXTS: &[(&str, &str, &str)] = &[
     ("Accidental Witness", "Випадковий свідок", "Случайный свидетель"),
     ("The Labyrinth", "Лабіринт", "Лабиринт"),
     ("The Ticket", "Квиток", "Билет"),
+    ("Boreas", "Борей", "Борей"),
+    ("A distress signal from the icebreaker Boreas, Paradigm Shipping's cargo and the code to the captain's bridge. The common source has no such chapter yet, so its steps come from the wiki.", "Сигнал лиха з криголама «Борей», вантаж Paradigm Shipping і код від капітанського містка. Розділу ще немає в загальному джерелі, тож його кроки додано за вікі.", "Сигнал бедствия с ледокола «Борей», груз Paradigm Shipping и код от капитанского мостика. Главы ещё нет в общем источнике, поэтому её шаги добавлены по вики."),
+    ("Unlocks achievement Cracks in the Ice", "Досягнення «Cracks in the Ice» і ключ-карта відсіку C-3", "Достижение «Cracks in the Ice» и ключ-карта отсека C-3"),
     // Tour.
     ("Starting quest - automatically unlocked at the beginning of the storyline", "Стартовий розділ — відкривається автоматично на початку сюжету", "Стартовый раздел — открывается автоматически в начале сюжета"),
     ("Unlocks achievement Pathfinder, traders (Skier, Mechanic, Prapor, Peacekeeper), and direct access to all locations", "Досягнення «Першопроходець», торговці (Лижник, Механік, Прапор, Миротворець) і прямий доступ до всіх локацій", "Достижение «Первопроходец», торговцы (Лыжник, Механик, Прапор, Миротворец) и прямой доступ ко всем локациям"),

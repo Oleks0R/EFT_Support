@@ -41,6 +41,11 @@ impl StoryObjective {
     pub fn optional(&self) -> bool {
         self.kind == "optional"
     }
+
+    /// Ціль основного шляху (не необов'язкова і не з окремої кінцівки).
+    pub fn main(&self) -> bool {
+        self.kind == "main"
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -132,7 +137,7 @@ pub fn fetch() -> Result<Cached<Vec<Chapter>>, String> {
 
 /// Скільки основних цілей розділу виконано і скільки їх усього.
 pub fn main_progress(c: &Chapter, p: &Progress) -> (usize, usize) {
-    let main: Vec<&StoryObjective> = c.objectives.iter().filter(|o| !o.optional()).collect();
+    let main: Vec<&StoryObjective> = c.objectives.iter().filter(|o| o.main()).collect();
     (main.iter().filter(|o| p.story_done(&o.id)).count(), main.len())
 }
 
@@ -150,7 +155,7 @@ pub fn locked(c: &Chapter, all: &[Chapter], p: &Progress) -> bool {
 
 /// Позначити або зняти всі основні цілі розділу.
 pub fn set_chapter(c: &Chapter, p: &mut Progress, on: bool) {
-    let ids: BTreeSet<String> = c.objectives.iter().filter(|o| !o.optional()).map(|o| o.id.clone()).collect();
+    let ids: BTreeSet<String> = c.objectives.iter().filter(|o| o.main()).map(|o| o.id.clone()).collect();
     for id in ids {
         p.set_story(&id, on);
     }

@@ -325,6 +325,23 @@ pub struct MapView {
     pub open_popup: Option<String>,
     /// Яку саме ціль квесту відкрити (номер у списку цілей).
     pub open_objective: Option<usize>,
+    /// Місце сюжетної цілі.
+    pub pin: Option<MapPin>,
+}
+
+/// Одна позначка поверх мапи (місце сюжетної цілі).
+pub struct MapPin {
+    map: String,
+    pos: Pos,
+    label: String,
+    /// Мапу вже підведено до точки.
+    shown: bool,
+}
+
+impl MapPin {
+    pub fn new(map: &str, pos: Pos, label: String) -> Self {
+        Self { map: map.into(), pos, label, shown: false }
+    }
 }
 
 impl Default for MapView {
@@ -356,6 +373,7 @@ impl Default for MapView {
             popup: None,
             open_popup: None,
             open_objective: None,
+            pin: None,
         }
     }
 }
@@ -593,6 +611,13 @@ impl MapView {
             self.center = img_rect.center().to_vec2();
             self.fitted = true;
         }
+        if let Some(pin) = self.pin.as_mut().filter(|p| p.map == map.id && !p.shown) {
+            pin.shown = true;
+            self.focus = Some(meta.project(pin.pos));
+            self.layer = meta.floor_of(pin.pos);
+            self.highlight_task = None;
+            self.popup = None;
+        }
         if let Some(f) = self.focus.take() {
             self.center = f;
             let fit = (rect.width() / img_rect.width()).min(rect.height() / img_rect.height());
@@ -761,6 +786,17 @@ impl MapView {
         } else if resp.clicked() {
             // Клік по порожньому місцю закриває віконце.
             self.popup = None;
+            self.pin = None;
+        }
+        if let Some(pin) = self.pin.as_ref().filter(|p| p.map == map.id) {
+            let p = self.to_screen(rect, meta.project(pin.pos));
+            painter.circle_stroke(p, 17.0, Stroke::new(2.5, QUEST));
+            painter.circle(p, 7.0, QUEST, Stroke::new(2.0, Color32::BLACK));
+            let font = egui::FontId::new(14.0, crate::app::theme::semibold());
+            let text = painter.layout(pin.label.clone(), font, Color32::WHITE, 280.0);
+            let at = p + Vec2::new(26.0, -text.size().y / 2.0);
+            painter.rect_filled(Rect::from_min_size(at, text.size()).expand2(Vec2::new(8.0, 5.0)), 4.0, Color32::from_black_alpha(215));
+            painter.galley(at, text, Color32::WHITE);
         }
         if let Some(id) = &self.open_popup
             && let mut of_task = markers.iter().filter(|m| m.task_id.as_ref() == Some(id) && m.quest.is_some())

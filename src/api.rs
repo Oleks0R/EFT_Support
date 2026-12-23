@@ -257,11 +257,17 @@ pub struct Item {
 pub const ROUBLES_ID: &str = "5449016a4bdc2d6f028b456f";
 
 impl Item {
-    /// Ціна на барахолці (середня за 24 год, або остання найнижча).
+    /// Ціна на барахолці зараз: найнижча пропозиція з останньої перевірки (як у списку
+    /// барахолки в грі), а якщо її немає — середня за 24 год.
     pub fn flea(&self) -> Option<i64> {
-        self.avg24h_price
+        self.last_low_price
             .filter(|v| *v > 0)
-            .or(self.last_low_price.filter(|v| *v > 0))
+            .or(self.avg24h_price.filter(|v| *v > 0))
+    }
+
+    /// Коли ціну перевіряли востаннє (Unix-час).
+    pub fn price_time(&self) -> Option<u64> {
+        self.updated.as_deref().and_then(crate::market::parse_iso)
     }
 
     /// Найвигідніший торговець для продажу (без барахолки).

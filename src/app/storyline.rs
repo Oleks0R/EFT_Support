@@ -2,10 +2,14 @@
 
 use eframe::egui::{self, Color32, RichText};
 
-use super::{App, GOLD, GREEN, Msg, Payload, theme};
+use super::photo_view::PhotoView;
+use super::{App, GOLD, GREEN, Msg, Payload, Tab, collect, fmt_count, fmt_rub, theme};
+use crate::api::Pos;
 use crate::i18n::tr;
+use crate::mapview::{self, MapPin};
 use crate::store::Cached;
 use crate::story::{self, Chapter};
+use crate::story_guide;
 use crate::story_tr::tr_story;
 
 #[derive(Default)]
@@ -14,17 +18,23 @@ pub(super) struct StoryState {
     loading: bool,
     error: Option<String>,
     pub(super) selected: Option<String>,
+    pub(super) open_step: Option<usize>,
 }
 
 impl StoryState {
     pub(super) fn from_cache() -> Self {
-        Self { data: story::load_cached(), ..Default::default() }
+        let mut data = story::load_cached();
+        if let Some(c) = &mut data {
+            story_guide::complete(&mut c.data);
+        }
+        Self { data, ..Default::default() }
     }
 
     pub(super) fn apply(&mut self, r: Result<Cached<Vec<Chapter>>, String>) {
         self.loading = false;
         match r {
-            Ok(c) => {
+            Ok(mut c) => {
+                story_guide::complete(&mut c.data);
                 self.data = Some(c);
                 self.error = None;
             }
@@ -154,7 +164,18 @@ impl App {
         let finished = story::chapter_done(c, &self.progress);
         let locked = story::locked(c, all, &self.progress);
 
-        // Шапка розділу.
+        // Шапка розділу. У вузькому вікні кнопка йде під назвою, щоб не накривати її.
+        let mut toggle = false;
+        let mut button = |ui: &mut egui::Ui| {
+            let label = if finished { tr("Зняти позначки") } else { tr("Позначити розділ виконаним") };
+            let button = if finished {
+                egui::Button::new(theme::with_icon(theme::I_CLOSE, label))
+            } else {
+                theme::primary(theme::with_icon(theme::I_CHECK, label))
+            };
+            toggle |= ui.add(button).clicked();
+        };
+        let wide = ui.available_width() > 640.0;
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
                 ui.label(RichText::new(tf!("РОЗДІЛ {}", c.order)).size(11.0).color(theme::MUTED).family(theme::semibold()));
@@ -180,19 +201,17 @@ impl App {
                     }
                 });
             });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                let label = if finished { tr("Зняти позначки") } else { tr("Позначити розділ виконаним") };
-                let button = if finished {
-                    egui::Button::new(theme::with_icon(theme::I_CLOSE, label))
-                } else {
-                    theme::primary(theme::with_icon(theme::I_CHECK, label))
-                };
-                if ui.add(button).clicked() {
-                    story::set_chapter(c, &mut self.progress, !finished);
-                    self.progress.save();
-                }
-            });
+            if wide {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), &mut button);
+            }
         });
+        if !wide {
+            button(ui);
+        }
+        if toggle {
+            story::set_chapter(c, &mut self.progress, !finished);
+            self.progress.save();
+        }
         ui.add_space(6.0);
 
         // Що відкриває розділ.
@@ -233,9 +252,22 @@ impl App {
         });
         ui.add(egui::ProgressBar::new(d as f32 / t.max(1) as f32).desired_height(5.0).fill(if d == t { GREEN } else { GOLD }));
         ui.add_space(6.0);
-        let mains: Vec<_> = c.objectives.iter().filter(|o| !o.optional()).collect();
-        for (i, o) in mains.iter().enumerate() {
-            self.story_objective(ui, Some(i + 1), o);
+        let mut action = None;
+        for (i, o) in c.objectives.iter().filter(|o| o.main()).enumerate() {
+            self.story_objective(ui, Some(i + 1), o, &mut action);
+        }
+        // Кроки кінцівок: потрібна лише одна з них, тож у загальний поступ не йдуть.
+        for (kind, title) in story_guide::routes() {
+            let list: Vec<_> = c.objectives.iter().filter(|o| o.kind == kind).collect();
+            if list.is_empty() {
+                continue;
+            }
+            ui.add_space(10.0);
+            ui.label(theme::subtitle(title));
+            ui.add_space(4.0);
+            for (i, o) in list.into_iter().enumerate() {
+                self.story_objective(ui, Some(i + 1), o, &mut action);
+            }
         }
         let opts: Vec<_> = c.objectives.iter().filter(|o| o.optional()).collect();
         if !opts.is_empty() {
@@ -243,54 +275,152 @@ impl App {
             ui.label(theme::subtitle(tr("Необов'язкові цілі")));
             ui.add_space(4.0);
             for o in opts {
-                self.story_objective(ui, None, o);
+                self.story_objective(ui, None, o, &mut action);
             }
+        }
+        ui.add_space(10.0);
+        ui.label(theme::small(tr("Місця й предмети — за даними Escape from Tarkov Wiki (CC BY-NC-SA) і tarkov.dev. «Приблизно» означає район, а не точне місце.")));
+        match action {
+            Some(StoryAction::Item(id)) => {
+                self.selected_item = Some(id);
+                self.tab = Tab::Prices;
+            }
+            Some(StoryAction::Map { map, pin }) => {
+                self.live.view.pin = pin.map(|(pos, label)| MapPin::new(&map, pos, label));
+                self.open_live_map(&map);
+            }
+            Some(StoryAction::Snippet(v)) => self.photo_view = Some(v),
+            None => {}
         }
     }
 
-    /// Рядок цілі: номер, позначка, опис і підказка. Клік по рядку перемикає позначку.
-    fn story_objective(&mut self, ui: &mut egui::Ui, number: Option<usize>, o: &story::StoryObjective) {
+    /// Ціль: номер-позначка, назва, що зробити, де саме й що для цього треба.
+    /// Клік по номеру чи назві перемикає позначку; у виконаних лишається тільки назва.
+    fn story_objective(&mut self, ui: &mut egui::Ui, number: Option<usize>, o: &story::StoryObjective, action: &mut Option<StoryAction>) {
         let done = self.progress.story_done(&o.id);
-        let (desc, notes) = (tr_story(&o.description), tr_story(&o.notes));
-        // Висота під перенесений текст (переклади бувають довшими за оригінал).
-        let text_w = ui.available_width() - 70.0;
-        let measure = |t: RichText| {
-            egui::WidgetText::from(t)
-                .into_galley(ui, Some(egui::TextWrapMode::Wrap), text_w, egui::TextStyle::Body)
-                .size()
-                .y
-        };
-        let mut height = measure(RichText::new(desc)) + 16.0;
-        if !notes.is_empty() {
-            height += measure(RichText::new(notes).size(12.0)) + 1.0;
+        let title = story_guide::own_title(&o.id).unwrap_or_else(|| tr_story(&o.description));
+        let hint = story_guide::hint(&o.id).filter(|_| !done);
+        let App { images, items, maps, live, progress, story, .. } = self;
+        let place_map = |p: &story_guide::Place| maps.data.iter().find(|m| m.normalized_name == p.map);
+        // Шматок мапи праворуч — перше місце з відомою точкою.
+        let spot = hint.and_then(|h| {
+            h.places.iter().find_map(|p| {
+                let m = place_map(p)?;
+                mapview::meta_for(&live.metas, m)?;
+                Some((m, p.point(m)?, p))
+            })
+        });
+        // Службове: `--story-step N` одразу відкриває місце N-го кроку на мапі.
+        if number.is_some() && number == story.open_step
+            && let Some((m, pos, p)) = spot
+        {
+            story.open_step = None;
+            *action = Some(StoryAction::Map { map: m.id.clone(), pin: Some((pos, p.text.get().to_string())) });
         }
-        let height = height.max(34.0);
-        let resp = theme::row(ui, false, height, |ui| {
-            let (r, _) = ui.allocate_exact_size(egui::vec2(26.0, 26.0), egui::Sense::hover());
+        let mut toggle = false;
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
+            let (r, circle) = ui.allocate_exact_size(egui::vec2(26.0, 26.0), egui::Sense::click());
             let c = r.center();
             if done {
                 ui.painter().circle(c, 11.0, theme::GREEN_BG, egui::Stroke::new(1.5, GREEN));
                 ui.painter().text(c, egui::Align2::CENTER_CENTER, theme::I_CHECK, egui::FontId::proportional(12.0), GREEN);
             } else {
-                ui.painter().circle_stroke(c, 11.0, egui::Stroke::new(1.3, theme::MUTED));
+                let edge = if circle.hovered() { GOLD } else { theme::MUTED };
+                ui.painter().circle_stroke(c, 11.0, egui::Stroke::new(1.3, edge));
                 let label = number.map(|n| n.to_string()).unwrap_or_else(|| "+".into());
                 ui.painter().text(c, egui::Align2::CENTER_CENTER, label, egui::FontId::new(11.5, theme::semibold()), theme::TEXT);
             }
+            toggle |= circle.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tr("Клік — позначити або зняти")).clicked();
+
+            let wide = spot.is_some() && ui.available_width() > 560.0;
+            let width = ui.available_width() - if wide { SPOT.x + 10.0 } else { 0.0 };
             ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 1.0;
-                let mut text = RichText::new(desc);
+                ui.set_width(width);
+                ui.spacing_mut().item_spacing.y = 4.0;
+                ui.add_space(3.0);
+                let mut text = RichText::new(title);
                 if done {
                     text = text.color(theme::MUTED).strikethrough();
+                } else if hint.is_some() {
+                    text = text.family(theme::semibold());
                 }
-                ui.add(egui::Label::new(text).wrap());
-                if !notes.is_empty() {
-                    ui.add(egui::Label::new(RichText::new(notes).size(12.0).color(Color32::from_rgb(150, 160, 175))).wrap());
+                let label = ui.add(egui::Label::new(text).wrap().selectable(false).sense(egui::Sense::click()));
+                toggle |= label.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tr("Клік — позначити або зняти")).clicked();
+                if !o.notes.is_empty() && !done {
+                    ui.add(egui::Label::new(theme::small(tr_story(&o.notes))).wrap());
+                }
+                let Some(h) = hint else { return };
+                if !h.text.get().is_empty() {
+                    ui.add(egui::Label::new(RichText::new(h.text.get()).size(13.0).color(Color32::from_rgb(190, 197, 207))).wrap());
+                }
+                for p in &h.places {
+                    let Some(m) = place_map(p) else { continue };
+                    let point = p.point(m);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        let tip = if point.is_some() { tr("Показати це місце на мапі") } else { tr("Відкрити мапу: точного місця на ній немає") };
+                        if ui.button(theme::with_icon(theme::I_MAPS, &m.name)).on_hover_text(tip).clicked() {
+                            let label = if p.text.get().is_empty() { title } else { p.text.get() };
+                            *action = Some(StoryAction::Map { map: m.id.clone(), pin: point.map(|pos| (pos, label.to_string())) });
+                        }
+                        if !p.text.get().is_empty() {
+                            ui.add(egui::Label::new(p.text.get()).wrap());
+                        }
+                        if point.is_some() && p.rough() {
+                            ui.label(theme::small(tr("(приблизно)")));
+                        }
+                    });
+                }
+                for n in &h.items {
+                    let Some(item) = items.data.iter().find(|i| i.id == n.id) else { continue };
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        collect::icon(images, ui, item.icon_link.as_deref(), 24.0);
+                        ui.label(theme::small(n.need.label()));
+                        if ui.link(&item.name).on_hover_text(tr("Ціни й де використовується")).clicked() {
+                            *action = Some(StoryAction::Item(item.id.clone()));
+                        }
+                        if n.count > 1 {
+                            ui.label(RichText::new(format!("×{}", fmt_count(n.count as f64))).color(GOLD));
+                        }
+                        if n.fir {
+                            theme::chip(ui, "FIR", GOLD, theme::ACCENT_BG).on_hover_text(tr("знайдене в рейді"));
+                        }
+                        if n.need == story_guide::Need::Key {
+                            if progress.has_key(&item.id) {
+                                theme::chip(ui, theme::with_icon(theme::I_DONE, tr("є")), GREEN, theme::GREEN_BG);
+                            } else if let Some(p) = item.flea() {
+                                ui.label(theme::small(fmt_rub(p)));
+                            }
+                        }
+                    });
                 }
             });
+            if wide && let Some((m, pos, p)) = spot {
+                let v = PhotoView::spot(title, if p.text.get().is_empty() { h_text(hint) } else { p.text.get() }, &m.id, pos);
+                if v.thumb_sized(ui, SPOT, images, &maps.data, &live.metas) {
+                    *action = Some(StoryAction::Snippet(v));
+                }
+            }
         });
-        if resp.on_hover_text(tr("Клік — позначити або зняти")).clicked() {
+        ui.add_space(if hint.is_some() { 12.0 } else { 4.0 });
+        if toggle {
             self.progress.set_story(&o.id, !done);
             self.progress.save();
         }
     }
+}
+
+/// Розмір шматка мапи біля цілі.
+const SPOT: egui::Vec2 = egui::vec2(190.0, 108.0);
+
+enum StoryAction {
+    Item(String),
+    Map { map: String, pin: Option<(Pos, String)> },
+    Snippet(PhotoView),
+}
+
+fn h_text(h: Option<&'static story_guide::Hint>) -> &'static str {
+    h.map_or("", |h| h.text.get())
 }

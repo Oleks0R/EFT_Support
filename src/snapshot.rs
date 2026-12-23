@@ -264,7 +264,8 @@ fn items(mode: &str, lang: &str) -> Result<Value, String> {
             let on_flea = !it.types.iter().any(|t| t == "noFlea");
             let mut sell: Vec<Value> = it.sell_to_trader.iter().map(price).collect();
             let mut buy: Vec<Value> = it.buy_from_trader.iter().map(price).collect();
-            if on_flea && let Some(p) = it.avg24h_price.filter(|v| *v > 0) {
+            // Продати можна приблизно за поточну найнижчу ціну, а не за середню за добу.
+            if on_flea && let Some(p) = it.last_low_price.filter(|v| *v > 0).or(it.avg24h_price.filter(|v| *v > 0)) {
                 sell.push(json!({ "priceRUB": p, "vendor": flea }));
             }
             if on_flea && let Some(p) = it.last_low_price.filter(|v| *v > 0) {

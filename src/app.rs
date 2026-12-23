@@ -459,6 +459,10 @@ impl App {
         if std::env::args().any(|a| a == "--kappa") {
             app.quest_view = QuestView::Kappa;
         }
+        if let Some(q) = arg("--story") {
+            app.story.selected = Some(q);
+            app.story.open_step = arg("--story-step").and_then(|n| n.parse().ok());
+        }
         if let Some(q) = arg("--station") {
             app.selected_station = find(&q, app.stations.data.iter().map(|s| (s.id.as_str(), s.name.as_str())));
         }
@@ -1170,7 +1174,7 @@ impl App {
                     &[
                         (icon_w, egui::Align::Min, ""),
                         (name_w, egui::Align::Min, tr("Предмет")),
-                        (flea_w, egui::Align::Max, tr("Барахолка, 24 год")),
+                        (flea_w, egui::Align::Max, tr("Барахолка зараз")),
                         (change_w, egui::Align::Max, tr("48 год")),
                         (trader_w, egui::Align::Max, tr("Торговцю")),
                     ],
@@ -1851,7 +1855,7 @@ fn item_details(
             let half = (ui.available_width() - 8.0) / 2.0;
             let opt = |v: Option<i64>| v.filter(|v| *v > 0).map(fmt_rub).unwrap_or_else(|| "—".into());
             ui.horizontal(|ui| {
-                theme::stat(ui, half, tr("Барахолка, 24 год"), RichText::new(opt(item.flea())).color(GOLD));
+                theme::stat(ui, half, tr("Барахолка зараз"), RichText::new(opt(item.flea())).color(GOLD));
                 let trader = item.best_trader();
                 theme::stat(
                     ui,
@@ -1861,13 +1865,21 @@ fn item_details(
                 );
             });
             ui.horizontal(|ui| {
+                theme::stat(ui, half, tr("Середня за 24 год"), RichText::new(opt(item.avg24h_price)));
                 theme::stat(ui, half, tr("За слот"), RichText::new(fmt_rub(item.per_slot())));
+            });
+            ui.horizontal(|ui| {
                 let (txt, col) = match item.change_last48h_percent {
                     Some(c) if c.abs() > 0.05 => (format!("{c:+.1}%"), if c > 0.0 { GREEN } else { RED }),
                     _ => ("—".into(), theme::TEXT),
                 };
                 theme::stat(ui, half, tr("Зміна за 48 год"), RichText::new(txt).color(col));
+                theme::stat(ui, half, tr("Пропозицій"), RichText::new(item.last_offer_count.map_or("—".into(), |n| n.to_string())));
             });
+            if let Some(t) = item.price_time().filter(|_| item.flea().is_some()) {
+                ui.add_space(4.0);
+                ui.add(egui::Label::new(theme::small(tf!("Найнижчу ціну tarkov.dev перевірив {}. Між перевірками вона могла змінитися.", ago(t)))).wrap());
+            }
         });
 
         ui.add_space(8.0);

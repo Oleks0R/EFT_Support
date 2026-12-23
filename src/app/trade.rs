@@ -9,6 +9,9 @@ use crate::i18n::{fold, tr};
 use crate::market::{self, History, Sample};
 use crate::store::{self, Trade};
 
+/// Як часто брати свіжі ціни, с (історія пишеться рідше — див. `market::RECORD_EVERY`).
+const PRICES_EVERY: u64 = 15 * 60;
+
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub(super) enum TradeSort {
     /// Найбільше подешевшали за 48 годин — можна купити.
@@ -88,20 +91,23 @@ impl App {
         self.trade_check_alerts(ctx);
     }
 
-    /// Фоновий потік: кожні 30 хв бере свіжі ціни, записує історію й сповіщає про продаж —
+    /// Фоновий потік: кожні 15 хв бере свіжі ціни, записує історію й сповіщає про продаж —
     /// навіть коли вікно сховане в трей (тоді egui не малює кадрів).
     pub(super) fn start_price_worker(&self, ctx: &egui::Context) {
         let (tx, ctx) = (self.tx.clone(), ctx.clone());
         std::thread::spawn(move || {
             let mut told: std::collections::HashSet<(String, i64)> = Default::default();
+            // Під час запуску дані оновлює сам інтерфейс.
+            let mut asked = store::now();
             loop {
                 std::thread::sleep(std::time::Duration::from_secs(60));
                 // Налаштування й покупки беремо з диска: їх щоразу зберігає інтерфейс.
                 let Some(p) = store::load_json::<store::Progress>("progress.json") else { continue };
                 let mode = api::api_mode(&p.game_mode).to_string();
-                if !market::due(&mode, store::now()) {
+                if store::now().saturating_sub(asked) < PRICES_EVERY {
                     continue;
                 }
+                asked = store::now();
                 let Ok(items) = api::fetch::<Vec<Item>>(api::Kind::Items, &p.lang, &mode) else { continue };
                 let now = store::now();
                 let tag = format!("{}_{}", p.lang, mode);

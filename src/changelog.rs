@@ -24,6 +24,21 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.23",
+        changes: &[
+            (
+                "«Сюжет» показує, що й де знайти: місце на мапі, потрібні предмети й ключі. Додано розділ «Борей», пропущені кроки й кінцівки «Квитка».",
+                "Story now shows what to find and where: the place on the map, the items and keys you need. Added the Boreas chapter, missing steps and The Ticket endings.",
+                "«Сюжет» показывает, что и где найти: место на карте, нужные предметы и ключи. Добавлены глава «Борей», пропущенные шаги и концовки «Билета».",
+            ),
+            (
+                "Ціна на барахолці — тепер поточна найнижча, як у грі, а не середня за добу. Видно, коли її перевіряли; ціни оновлюються кожні 15 хвилин.",
+                "The flea price is now the current lowest offer, as in the game, not the daily average. You can see when it was checked; prices refresh every 15 minutes.",
+                "Цена на барахолке — теперь текущая самая низкая, как в игре, а не средняя за сутки. Видно, когда её проверяли; цены обновляются каждые 15 минут.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.22",
         changes: &[
             (

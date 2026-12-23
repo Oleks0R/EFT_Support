@@ -370,6 +370,9 @@ impl App {
                                 Some(p) => {
                                     ui.label(theme::small(tr("Барахолка")));
                                     ui.label(RichText::new(fmt_rub(p)).color(GOLD).size(12.5));
+                                    if let Some(t) = item.price_time() {
+                                        ui.label(theme::small(format!("({})", super::ago(t))));
+                                    }
                                     ui.label(theme::small(tf!("· {} за клітинку", fmt_rub(item.per_slot()))));
                                 }
                                 None => {
