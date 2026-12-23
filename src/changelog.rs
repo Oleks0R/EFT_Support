@@ -41,6 +41,11 @@ const RELEASES: &[Release] = &[
                 "Hideout: − and + counters next to items, and one list on the right with everything still needed. The Collect tab is gone.",
                 "Убежище: счётчики «−» и «+» возле предметов, а справа общий список всего, что ещё нужно. Вкладка «Сбор» убрана.",
             ),
+            (
+                "У «Босах» і «Квестах» видно, на якій мапі гравці останнім часом бачили Goons.",
+                "Bosses and Quests show the map where players last saw the Goons.",
+                "В «Боссах» и «Квестах» видно, на какой карте игроки последний раз видели Goons.",
+            ),
         ],
     },
     Release {

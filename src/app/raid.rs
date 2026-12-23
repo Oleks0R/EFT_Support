@@ -8,7 +8,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use eframe::egui::{self, RichText};
 
 use super::collect::{counter, icon};
-use super::livemap::{fmt_ago, latest_goons};
 use super::steps::{self, StepAction, StepCtx};
 use super::{theme, App, GOLD, GREEN, Msg, Payload, RED, Tab, name_matches};
 use crate::api::{ItemRef, MapInfo, Objective, Task};
@@ -305,12 +304,7 @@ impl App {
                     return;
                 }
                 ui.checkbox(&mut self.raid.kappa_only, tr("Лише для Kappa"));
-                if let Some((gmap, ago)) = latest_goons(self) {
-                    ui.horizontal_wrapped(|ui| {
-                        theme::chip(ui, theme::with_icon(theme::I_WARN, "Goons"), RED, theme::RED_BG);
-                        ui.label(format!("{gmap} · {}", fmt_ago(ago)));
-                    });
-                }
+                self.goons_line(ui);
                 ui.separator();
 
                 if self.tasks.data.is_empty() || self.maps.data.is_empty() {

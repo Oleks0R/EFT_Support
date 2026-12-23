@@ -236,6 +236,8 @@ pub struct App {
     tt: squad::TrackerState,
 
     goons: Dataset<GoonReport>,
+    /// Коли востаннє просили звіти про Goons (час egui).
+    goons_asked: f64,
     traders: Dataset<api::Trader>,
     bosses: Dataset<api::Boss>,
     crafts: Dataset<api::Craft>,
@@ -312,6 +314,7 @@ impl App {
             selected_map: None,
             tt: squad::TrackerState::default(),
             goons: Dataset::from_cache(Kind::Goons, &tag),
+            goons_asked: 0.0,
             traders: Dataset::from_cache(Kind::Traders, &tag),
             bosses: Dataset::from_cache(Kind::Bosses, &tag),
             crafts: Dataset::from_cache(Kind::Crafts, &tag),
@@ -553,6 +556,17 @@ impl App {
         self.barters.loading = true;
         spawn_fetch(&self.tx, ctx, Kind::Crafts, &lang, &mode, Payload::Crafts);
         spawn_fetch(&self.tx, ctx, Kind::Barters, &lang, &mode, Payload::Barters);
+    }
+
+    /// Goons переходять з мапи на мапу — раз на 10 хвилин просимо свіжі звіти.
+    fn refresh_goons_if_stale(&mut self, ctx: &egui::Context) {
+        let t = ctx.input(|i| i.time);
+        if !self.goons.loading && t - self.goons_asked > 600.0 {
+            self.goons_asked = t;
+            let (lang, mode) = (self.progress.lang.clone(), api::api_mode(&self.progress.game_mode).to_string());
+            self.goons.loading = true;
+            spawn_fetch(&self.tx, ctx, Kind::Goons, &lang, &mode, Payload::Goons);
+        }
     }
 
     /// Час оновлення асортименту вже минув — раз на 2 хвилини просимо новий.
@@ -1364,6 +1378,7 @@ impl App {
                     }
                 });
 
+                self.goons_line(ui);
                 let unsure = self.check_count();
                 if unsure > 0 || self.quest_view == QuestView::Check {
                     let label = theme::with_icon(theme::I_CHECK, &tf!("Звірити з грою ({})", unsure));
@@ -1702,6 +1717,7 @@ impl eframe::App for App {
             let _ = tx.send(Msg { tag: String::new(), payload: Payload::Photos(pages) });
             c.request_repaint();
         });
+        self.refresh_goons_if_stale(&ctx);
         self.take_screenshot(&ctx);
         self.session_tick(&ctx);
         self.handle_close(&ctx);

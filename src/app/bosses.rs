@@ -2,6 +2,7 @@
 
 use eframe::egui::{self, RichText};
 
+use super::livemap::{fmt_ago, is_goon, latest_goons};
 use super::{App, GOLD, RED, collect, fmt_rub, theme};
 use crate::api::{Boss, BossSpawn, Item, MapInfo};
 use crate::i18n::tr;
@@ -138,6 +139,8 @@ impl App {
                     super::empty_state(ui, self.bosses.loading || self.maps.loading, tr("босів"));
                     return;
                 }
+                self.goons_line(ui);
+                ui.add_space(4.0);
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
                     for (b, best, n) in &bosses {
@@ -201,10 +204,14 @@ impl App {
             if spawns.is_empty() {
                 ui.label(theme::muted(tr("Немає даних про появу.")));
             }
+            let seen = if is_goon(&b.normalized_name) { latest_goons(self) } else { None };
             for s in &spawns {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(&s.map).family(theme::semibold()));
                     ui.label(RichText::new(pct(s.chance)).color(GOLD).family(theme::semibold()));
+                    if let Some((_, ago)) = seen.as_ref().filter(|(m, _)| *m == s.map) {
+                        theme::chip(ui, theme::with_icon(theme::I_WARN, &tf!("бачили {}", fmt_ago(*ago))), RED, theme::RED_BG);
+                    }
                     if !s.places.is_empty() {
                         ui.label(theme::small(s.places.join(", ")));
                     }

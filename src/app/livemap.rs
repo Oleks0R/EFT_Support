@@ -106,7 +106,28 @@ pub fn fmt_ago(secs: u64) -> String {
     }
 }
 
+/// Чи це хтось із Goons.
+pub(super) fn is_goon(normalized_name: &str) -> bool {
+    ["knight", "big-pipe", "birdeye"].contains(&normalized_name)
+}
+
 impl App {
+    /// Рядок «Goons: мапа · коли бачили». За наведенням — попередні звіти.
+    pub(super) fn goons_line(&self, ui: &mut egui::Ui) {
+        let Some((map, ago)) = latest_goons(self) else { return };
+        let r = ui.horizontal_wrapped(|ui| {
+            theme::chip(ui, theme::with_icon(theme::I_WARN, "Goons"), super::RED, theme::RED_BG);
+            ui.label(RichText::new(map).family(theme::semibold()));
+            ui.label(theme::small(fmt_ago(ago)));
+        });
+        let now = store::now();
+        let mut seen: Vec<(u64, &str)> =
+            self.goons.data.iter().filter_map(|g| Some((now.saturating_sub(g.unix_secs()?), g.map.as_ref()?.name.as_str()))).collect();
+        seen.sort();
+        let list: Vec<String> = seen.iter().take(6).map(|(t, m)| format!("{m} · {}", fmt_ago(*t))).collect();
+        r.response.on_hover_text(format!("{}\n{}", tr("Де гравці бачили Goons останнім часом:"), list.join("\n")));
+    }
+
     pub(super) fn load_map_meta(&mut self, ctx: &egui::Context, force: bool) {
         self.live.loading = true;
         let tx = self.tx.clone();
