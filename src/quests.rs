@@ -44,7 +44,8 @@ pub fn state(t: &Task, p: &Progress, level: i64) -> State {
         State::Done
     } else if p.is_active(&t.id) {
         State::Active
-    } else if t.story_gated
+    } else if (t.story_gated && !t.gate_open)
+        || t.excluded_by.iter().any(|x| p.is_done(x))
         || (level > 0 && t.min_player_level > level)
         || !t.task_requirements.iter().all(|r| requirement_met(r, p))
     {
@@ -61,6 +62,15 @@ pub enum Gate<'a> {
     Talk(Vec<&'a str>),
     /// Виконати `need` будь-яких квестів торговця з рівнем довіри `tier`; `have` вже виконано.
     Quests { need: usize, have: usize, tier: i64 },
+    /// Репутація торговця нижча за вказану.
+    BadKarma { trader: &'a str, value: f64 },
+    Prestige(i64),
+    /// Здано взаємовиключний квест.
+    Closed(&'a str),
+    /// Сюжетний розділ.
+    Chapter(&'static str),
+    /// Лише для видання гри.
+    Edition(&'static str),
     /// У даних немає подробиць.
     Unknown,
 }
@@ -69,12 +79,26 @@ fn same_tier(a: &Task, b: &Task) -> bool {
     a.tier > 0 && a.tier == b.tier && a.trader.id == b.trader.id && a.id != b.id
 }
 
-pub fn gate<'a>(t: &'a Task, all: &[Task], p: &Progress) -> Option<Gate<'a>> {
+pub fn gate<'a>(t: &'a Task, all: &'a [Task], p: &Progress) -> Option<Gate<'a>> {
+    if let Some(id) = t.excluded_by.iter().find(|x| p.is_done(x)) {
+        return Some(Gate::Closed(all.iter().find(|x| &x.id == id).map_or("", |x| x.name.as_str())));
+    }
     if !t.story_gated {
         return None;
     }
     if !t.talk_to.is_empty() {
         return Some(Gate::Talk(t.talk_to.iter().map(|x| x.name.as_str()).collect()));
+    }
+    match t.extra.as_str() {
+        "boreas" => return Some(Gate::Chapter("Boreas")),
+        "eod" => return Some(Gate::Edition("Edge of Darkness")),
+        _ => {}
+    }
+    if t.prestige > 0 {
+        return Some(Gate::Prestige(t.prestige));
+    }
+    if let Some(r) = t.trader_requirements.iter().find(|r| r.kind == "reputation" && r.compare.starts_with('<')) {
+        return Some(Gate::BadKarma { trader: &r.trader.name, value: r.value });
     }
     if t.tier_need <= 0 || t.tier <= 0 {
         return Some(Gate::Unknown);
@@ -92,8 +116,48 @@ pub fn gate_text(t: &Task, all: &[Task], p: &Progress) -> Option<(String, bool)>
             tf!("будь-які квести торговця {} з рівнем довіри {}: виконано {} з {}", t.trader.name, tier, have.min(need), need),
             taken || have >= need,
         ),
+        Gate::BadKarma { trader, value } => (tf!("репутація {} нижча за {}", trader, value), taken),
+        Gate::Closed(name) => (tf!("вже не взяти: виконано «{}»", name), taken),
+        Gate::Prestige(n) => (tf!("престиж {}", n), taken),
+        Gate::Chapter(name) => (tf!("сюжетний розділ {}", name), taken),
+        Gate::Edition(name) => (tf!("лише для видання {}", name), taken),
         Gate::Unknown => (tr("сюжетний прогрес у грі").to_string(), taken),
     })
+}
+
+/// Позначити квести, для яких уже набрано потрібну кількість: гра їх уже показує в торговця.
+pub fn open_gates(tasks: &mut [Task], p: &Progress) {
+    let open: Vec<bool> = tasks
+        .iter()
+        .map(|t| matches!(gate(t, tasks, p), Some(Gate::Quests { need, have, .. }) if have >= need))
+        .collect();
+    for (t, o) in tasks.iter_mut().zip(open) {
+        t.gate_open = o;
+    }
+}
+
+/// Умови торговців, яких програма не може підтвердити: рівень довіри вищий за той,
+/// що видно з узятих квестів, або репутація.
+pub fn unproven_trust(t: &Task, all: &[Task], p: &Progress) -> Vec<String> {
+    let proven = |trader: &str| {
+        all.iter()
+            .filter(|x| p.is_done(&x.id) || p.is_active(&x.id))
+            .flat_map(|x| {
+                let own = (x.trader.id == trader).then_some(x.tier as f64);
+                let req = x.trader_requirements.iter().filter(|r| r.kind == "level" && r.trader.id == trader).map(|r| r.value);
+                req.chain(own)
+            })
+            .fold(1.0, f64::max)
+    };
+    t.trader_requirements
+        .iter()
+        .filter(|r| !r.compare.starts_with('<'))
+        .filter_map(|r| match r.kind.as_str() {
+            "level" if proven(&r.trader.id) < r.value => Some(tf!("{}: рівень довіри {}", r.trader.name, r.value)),
+            "reputation" => Some(tf!("{}: репутація від {}", r.trader.name, r.value)),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Невиконані квести, які наблизять до відкриття `t`: спершу ті, які можна робити вже зараз.
@@ -149,8 +213,8 @@ pub fn unsure<'a>(tasks: &'a [Task], p: &Progress, level: i64) -> (Vec<&'a Task>
         .iter()
         .filter(|t| for_faction(t, p) && !p.is_done(&t.id) && !p.is_active(&t.id) && !p.is_seen(&t.id))
         .filter(|t| level <= 0 || t.min_player_level <= level)
-        .filter(|t| t.task_requirements.iter().all(|r| requirement_met(r, p)))
-        .partition(|t| !t.story_gated && t.trader_requirements.is_empty())
+        .filter(|t| t.task_requirements.iter().all(|r| requirement_met(r, p)) && !t.excluded_by.iter().any(|x| p.is_done(x)))
+        .partition(|t| (!t.story_gated || t.gate_open) && t.trader_requirements.is_empty())
 }
 
 /// Усі квести на шляху до Каппи (позначені нею й усе, що їм передує) від перших до останніх:
@@ -340,7 +404,10 @@ mod tests {
         }
         assert_eq!(gate(&goal, &all, &p), Some(Gate::Quests { need: 2, have: 1, tier: 2 }));
         assert_eq!(gate_helpers(&goal, &all, &p, 0).iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["b"]);
+        assert_eq!(state(&goal, &p, 0), State::Locked);
         p.set_done("b", true);
+        open_gates(&mut all, &p);
+        assert_eq!(state(all.last().unwrap(), &p, 0), State::Available, "лічильник набрано — гра вже дає квест");
         assert!(gate_text(&goal, &all, &p).unwrap().1);
         assert!(gate_helpers(&goal, &all, &p, 0).is_empty());
 
@@ -349,6 +416,41 @@ mod tests {
         goal.talk_to = vec![crate::api::Named { name: "Прапор".into(), ..Default::default() }];
         assert_eq!(gate(&goal, &all, &p), Some(Gate::Talk(vec!["Прапор"])));
         assert_eq!(gate(&all[0], &all, &p), None);
+    }
+
+    #[test]
+    fn trader_conditions_we_cannot_prove() {
+        let req = |kind: &str, compare: &str, value: f64| crate::api::TaskTraderReq {
+            trader: crate::api::Named { id: "skier".into(), name: "Лижник".into(), ..Default::default() },
+            kind: kind.into(),
+            value,
+            compare: compare.into(),
+        };
+        let mut goal = task("goal", 1, &[]);
+        goal.trader_requirements = vec![req("level", ">=", 3.0)];
+        let mut other = task("other", 1, &[]);
+        other.trader.id = "skier".into();
+        other.tier = 3;
+        let all = vec![goal.clone(), other];
+        let mut p = Progress::default();
+        assert_eq!(unproven_trust(&goal, &all, &p).len(), 1);
+        p.set_active_in("regular", "other", true);
+        assert!(unproven_trust(&goal, &all, &p).is_empty(), "взято квест того ж рівня довіри");
+
+        goal.story_gated = true;
+        goal.trader_requirements = vec![req("reputation", "<=", -1.0)];
+        assert!(matches!(gate(&goal, &all, &p), Some(Gate::BadKarma { .. })));
+        assert_eq!(state(&goal, &p, 0), State::Locked);
+        goal.prestige = 2;
+        assert_eq!(gate(&goal, &all, &p), Some(Gate::Prestige(2)));
+
+        // Здано взаємовиключний квест — цей уже не взяти.
+        let mut rival = task("rival", 1, &[]);
+        rival.excluded_by = vec!["other".into()];
+        assert_eq!(state(&rival, &p, 0), State::Available);
+        p.set_done("other", true);
+        assert_eq!(state(&rival, &p, 0), State::Locked);
+        assert!(matches!(gate(&rival, &all, &p), Some(Gate::Closed(_))));
     }
 
     #[test]

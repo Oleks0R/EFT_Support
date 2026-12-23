@@ -69,3 +69,68 @@ pub fn of_counter(id: &str) -> i64 {
 pub fn of_quest(id: &str) -> i64 {
     find(QUESTS, id)
 }
+
+/// Квести, вилучені з гри: tarkov.dev їх ще віддає, а вікі позначає як «Historical content».
+const REMOVED: &[&str] = &[
+    "596a204686f774576d4c95de", // sanitary-standards-part-2
+    "5a27d2af86f7744e1115b323", // friend-from-the-west-part-2
+    "59c93e8e86f7742a406989c4", // loyalty-buyout
+    "5a27ba9586f7741b543d8e85", // spa-tour-part-6
+    "5ac3460c86f7742880308185", // farming-part-2
+    "5ac3479086f7742880308199", // insider
+    "5a03173786f77451cb427172", // spa-tour-part-2
+    "5ae448a386f7744d3730fff0", // only-business
+    "63ab180c87413d64ae0ac20a", // dangerous-road
+    "5ac346cf86f7741d63233a02", // signal-part-3
+    "5ac346e886f7741d6118b99b", // signal-part-4
+    "639135b04ed9512be67647d7", // glory-to-cpsu-part-1
+    "5d25e2a986f77409dd5cdf2a", // the-survivalist-path-combat-medic
+    "5d6fb2c086f77449da599c24", // an-apple-a-day-keeps-the-doctor-away
+    "5a27bb5986f7741dfb660900", // cargo-x-part-3
+    "5d25e48d86f77408251c4bfb", // shady-business
+    "5ede567cfa6dc072ce15d6e3", // the-bunker-part-2
+    "6179acbdc760af5ad2053585", // easy-job-part-2
+    "5b47876e86f7744d1c353205", // the-blood-of-war-part-2
+    "5c0d0d5086f774363760aef2", // athlete
+    "639135cd8ba6894d155e77cb", // house-arrest-part-2
+    "5c12452c86f7744b83469073", // perfect-mediator
+    "5c0bdb5286f774166e38eed4", // flint
+    "5c0be5fc86f774467a116593", // private-clinic
+    "64e7b99017ab941a6f7bf9d7", // gendarmerie-mall-cop
+    "64e7b9a4aac4cd0a726562cb", // gendarmerie-tickets-please
+    "5d6fbc2886f77449d825f9d3", // mentor
+    "596a101f86f7741ddb481582", // kind-of-sabotage
+    "5ae4499a86f77449783815db", // charisma-brings-success
+    "5ae449a586f7744bde357696", // no-fuss-needed
+    "6573387d0b26ed4fde798de3", // pets-wont-need-it-part-2
+    "675c04f4db8807b75d0f38e8", // closer-to-the-people
+    "675c1ec7a46173572a0bf20a", // rite-of-passage
+];
+
+/// Умови, яких немає в json.tarkov.dev (за вікі): квест → що його відкриває.
+const EXTRA: &[(&str, &str)] = &[
+    ("69c26c07683c9831020018c7", "boreas"),
+    ("69ce204c8702b378f9091e4b", "boreas"),
+    ("69ce1de03e15cd80bd06f6c9", "boreas"),
+    ("69ce21e990144e437802b1e0", "boreas"),
+    ("69ce1cfb298a6529b30d712b", "boreas"),
+    ("666314b4d7f171c4c20226c3", "eod"),
+];
+
+/// Другий варіант того самого квесту: гра дає лише один із них.
+pub fn twin(id: &str) -> Option<&'static str> {
+    // «Тарковський стрілець. Частина 5»: на Митниці або на Вулицях.
+    match id {
+        "5bc4826c86f774106d22d88b" => Some("5bc4836986f7740c0152911c"),
+        "5bc4836986f7740c0152911c" => Some("5bc4826c86f774106d22d88b"),
+        _ => None,
+    }
+}
+
+pub fn is_removed(id: &str) -> bool {
+    REMOVED.contains(&id)
+}
+
+pub fn extra(id: &str) -> &'static str {
+    EXTRA.iter().find(|x| x.0 == id).map_or("", |x| x.1)
+}

@@ -24,6 +24,21 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.22",
+        changes: &[
+            (
+                "Список квестів ближчий до гри: з'явилися квести, для яких уже виконано умову торговця, а 33 вилучені з гри прибрано.",
+                "The quest list is closer to the game: quests whose trader condition is already met now appear, and 33 quests removed from the game are gone.",
+                "Список квестов ближе к игре: появились квесты, для которых уже выполнено условие торговца, а 33 удалённых из игры убраны.",
+            ),
+            (
+                "Квести за престиж, від'ємну репутацію, видання гри чи розділ Boreas і взаємовиключні більше не показано доступними, а умову написано.",
+                "Quests that need prestige, negative reputation, a game edition or the Boreas chapter, and mutually exclusive ones, are no longer shown as available, and the condition is written.",
+                "Квесты за престиж, отрицательную репутацию, издание игры или главу Boreas и взаимоисключающие больше не показаны доступными, а условие написано.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.21",
         changes: &[
             (

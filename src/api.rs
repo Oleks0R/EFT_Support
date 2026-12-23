@@ -451,6 +451,9 @@ pub struct TaskTraderReq {
     pub kind: String,
     #[serde(default, deserialize_with = "nn")]
     pub value: f64,
+    /// «>=», «<=» тощо.
+    #[serde(default, deserialize_with = "nn")]
+    pub compare: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -481,6 +484,18 @@ pub struct Task {
     /// Рівень довіри торговця, до якого належить квест (0 — невідомо).
     #[serde(default, deserialize_with = "nn")]
     pub tier: i64,
+    /// Умова з вікі, якої немає в даних («boreas», «eod»).
+    #[serde(default, deserialize_with = "nn")]
+    pub extra: String,
+    /// Потрібний рівень престижу.
+    #[serde(default, deserialize_with = "nn")]
+    pub prestige: i64,
+    /// Квести, після здачі яких цей уже не взяти (взаємовиключні).
+    #[serde(default, deserialize_with = "nn")]
+    pub excluded_by: Vec<String>,
+    /// Лічильник квестів уже набрано (рахує застосунок з прогресу гравця).
+    #[serde(skip)]
+    pub gate_open: bool,
     #[serde(default, deserialize_with = "nn")]
     pub lightkeeper_required: bool,
     #[serde(default)]

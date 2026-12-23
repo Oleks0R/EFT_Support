@@ -382,9 +382,19 @@ fn tasks(mode: &str, lang: &str) -> Result<Value, String> {
         .map(|m| m.values().collect::<Vec<_>>())
         .unwrap_or_default()
         .into_iter()
+        .filter(|t| !tiers::is_removed(t["id"].as_str().unwrap_or_default()))
         .map(|t| {
             let other = arr(&t["otherRequirements"]);
             let counter = other.iter().find(|o| o["type"] == "globalVariable");
+            let extra = tiers::extra(t["id"].as_str().unwrap_or_default());
+            let prestige = arr(&raw["data"]["prestige"])
+                .iter()
+                .find(|p| t["requiredPrestige"].is_string() && p["id"] == t["requiredPrestige"])
+                .map_or(0, |p| p["prestigeLevel"].as_i64().unwrap_or(0));
+            // Такі квести дають лише за від'ємну репутацію.
+            let bad_karma = arr(&t["traderRequirements"])
+                .iter()
+                .any(|r| r["requirementType"] == "reputation" && r["compareMethod"].as_str().is_some_and(|c| c.starts_with('<')));
             let own_level = arr(&t["traderRequirements"])
                 .iter()
                 .find(|r| r["requirementType"] == "level" && r["trader"] == t["trader"])
@@ -402,7 +412,15 @@ fn tasks(mode: &str, lang: &str) -> Result<Value, String> {
                 "experience": t["experience"],
                 "kappaRequired": t["kappaRequired"],
                 "factionName": t["factionName"],
-                "storyGated": !other.is_empty(),
+                "storyGated": !other.is_empty() || !extra.is_empty() || prestige > 0 || bad_karma,
+                "extra": extra,
+                "prestige": prestige,
+                "excludedBy": arr(&t["failConditions"])
+                    .iter()
+                    .filter(|f| f["type"] == "taskStatus" && arr(&f["status"]).iter().any(|s| s == "complete"))
+                    .filter_map(|f| f["task"].as_str())
+                    .chain(tiers::twin(t["id"].as_str().unwrap_or_default()))
+                    .collect::<Vec<_>>(),
                 "talkTo": other
                     .iter()
                     .flat_map(|o| arr(&o["traders"]))
@@ -423,6 +441,7 @@ fn tasks(mode: &str, lang: &str) -> Result<Value, String> {
                     "trader": r["trader"].as_str().map(|id| c.trader(id)),
                     "kind": r["requirementType"],
                     "value": r["value"],
+                    "compare": r["compareMethod"],
                 })).collect::<Vec<_>>(),
                 "objectives": arr(&t["objectives"]).iter().map(objective).collect::<Vec<_>>(),
                 "finishRewards": {

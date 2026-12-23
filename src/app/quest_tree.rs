@@ -84,6 +84,8 @@ fn conditions(t: &Task, all: &[Task], p: &Progress, level: i64) -> Vec<(String, 
     if let Some((text, ok)) = quests::gate_text(t, all, p) {
         out.push((text, ok, None));
     }
+    let taken = p.is_done(&t.id) || p.is_active(&t.id);
+    out.extend(quests::unproven_trust(t, all, p).into_iter().map(|text| (text, taken, None)));
     out
 }
 

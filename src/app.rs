@@ -525,6 +525,7 @@ impl App {
         let tag = self.tag();
         self.items = Dataset::from_cache(Kind::Items, &tag);
         self.tasks = Dataset::from_cache(Kind::Tasks, &tag);
+        self.implied_sig = Default::default();
         // Незавершена звірка й скасування стосуються попереднього режиму гри.
         self.check = Default::default();
         self.stations = Dataset::from_cache(Kind::Hideout, &tag);
@@ -640,6 +641,7 @@ impl App {
             self.progress.save();
         }
         let (done, active) = (count(&self.progress.completed_tasks), count(&self.progress.active_tasks));
+        quests::open_gates(&mut self.tasks.data, &self.progress);
         self.implied_sig = (mode, self.tasks.data.len(), done, active);
     }
 
@@ -680,7 +682,10 @@ impl App {
                     }
                 }
                 Payload::History(mode, h) => self.trade_history_loaded(mode, h),
-                Payload::Tasks(r) => self.tasks.apply(r),
+                Payload::Tasks(r) => {
+                    self.tasks.apply(r);
+                    self.implied_sig = Default::default();
+                }
                 Payload::Hideout(r) => self.stations.apply(r),
                 Payload::Maps(r) => self.maps.apply(r),
                 Payload::Tracker(m) => self.tracker_apply(m),
@@ -1465,11 +1470,21 @@ impl App {
                     .collect();
 
                 ui.label(theme::small(tf!("Квестів: {}", list.len())));
+                let known: BTreeSet<&str> = self.tasks.data.iter().map(|t| t.id.as_str()).collect();
+                let unknown = self
+                    .progress
+                    .active_tasks
+                    .get(&self.progress.game_mode)
+                    .map_or(0, |a| a.iter().filter(|id| !known.contains(id.as_str())).count());
+                if unknown > 0 {
+                    ui.label(theme::small(tf!("Ще квестів, узятих у грі, яких немає в базі tarkov.dev: {}", unknown)));
+                }
                 if list.is_empty() && !show_all {
                     ui.add_space(6.0);
                     ui.label(theme::muted(tr("Немає доступних квестів. Позначте виконані квести або перемкніться на «Усі».")));
                 }
                 let progress = &self.progress;
+                let all_tasks = &self.tasks.data;
                 let selected_task = self.selected_task.clone();
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
@@ -1488,11 +1503,19 @@ impl App {
                                         name = name.color(theme::MUTED);
                                     }
                                     ui.add(egui::Label::new(name).truncate());
-                                    ui.label(theme::small(if t.min_player_level > 0 {
+                                    let mut info = if t.min_player_level > 0 {
                                         tf!("{} · рівень {}", t.trader.name, t.min_player_level)
                                     } else {
                                         t.trader.name.clone()
-                                    }));
+                                    };
+                                    let trust = if st == State::Available { quests::unproven_trust(t, all_tasks, progress) } else { Vec::new() };
+                                    if !trust.is_empty() {
+                                        info = format!("{info} · {}", tr("звірте довіру"));
+                                    }
+                                    let r = ui.add(egui::Label::new(theme::small(info)).truncate());
+                                    if !trust.is_empty() {
+                                        r.on_hover_text(trust.join("\n"));
+                                    }
                                 });
                                 if t.kappa_required {
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -2145,8 +2168,11 @@ fn task_details(
                             cols[0].label(theme::small(tf!("і ще {}", helpers.len() - 6)));
                         }
                     }
-                    if task.task_requirements.is_empty() && task.min_player_level <= 1 && !task.story_gated {
+                    if task.task_requirements.is_empty() && task.min_player_level <= 1 && !task.story_gated && task.trader_requirements.is_empty() {
                         cols[0].label(theme::muted(tr("нічого, доступний одразу")));
+                    }
+                    for text in quests::unproven_trust(task, all, progress) {
+                        cols[0].label(text);
                     }
                     for r in &task.task_requirements {
                         if cols[0].link(&r.task.name).clicked() {
