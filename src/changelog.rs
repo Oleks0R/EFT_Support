@@ -36,6 +36,11 @@ const RELEASES: &[Release] = &[
                 "Quests and the raid plan are shown as steps: what to do, on which map, which item and key you need.",
                 "Квесты и план рейда показаны шагами: что сделать, на какой карте, какие предмет и ключ нужны.",
             ),
+            (
+                "Схованка: лічильники «−» і «+» біля предметів, а праворуч спільний список усього, що ще треба. Вкладку «Збір» прибрано.",
+                "Hideout: − and + counters next to items, and one list on the right with everything still needed. The Collect tab is gone.",
+                "Убежище: счётчики «−» и «+» возле предметов, а справа общий список всего, что ещё нужно. Вкладка «Сбор» убрана.",
+            ),
         ],
     },
     Release {

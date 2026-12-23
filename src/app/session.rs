@@ -256,6 +256,8 @@ mod tests {
         let back: Session = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert!(back == s);
         // Файл старішої версії без нових полів теж читається.
+        let gone: Session = serde_json::from_str(r#"{"tab":"Collect"}"#).unwrap();
+        assert!(gone.tab == Tab::Hideout);
         let old: Session = serde_json::from_str(r#"{"tab":"Quests"}"#).unwrap();
         assert!(old.tab == Tab::Quests && !old.layers.is_empty());
     }

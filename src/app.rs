@@ -21,6 +21,7 @@ mod armor;
 mod overlay;
 mod search;
 pub(crate) mod session;
+mod hideout;
 mod photo_view;
 mod steps;
 mod trade;
@@ -54,7 +55,8 @@ enum Tab {
     Armor,
     Quests,
     Raid,
-    Collect,
+    /// `Collect` — колишня вкладка «Збір», може бути в збереженому стані вікна.
+    #[serde(alias = "Collect")]
     Hideout,
     Maps,
     Squad,
@@ -270,7 +272,7 @@ pub struct App {
     live: livemap::LiveMapState,
     log: raid::LogState,
     raid: raid::RaidState,
-    collect: collect::CollectState,
+    hideout: hideout::HideoutState,
     upd: update::UpdateState,
     trade: trade::TradeState,
     /// `--screenshot <файл>`: зберегти знімок вікна й закритися (для README).
@@ -342,7 +344,7 @@ impl App {
             live: Default::default(),
             log: Default::default(),
             raid: Default::default(),
-            collect: Default::default(),
+            hideout: Default::default(),
             upd: Default::default(),
             trade: Default::default(),
             shot: None,
@@ -376,7 +378,6 @@ impl App {
                 "story" => Tab::Story,
                 "armor" => Tab::Armor,
                 "raid" => Tab::Raid,
-                "collect" => Tab::Collect,
                 "hideout" => Tab::Hideout,
                 "maps" => Tab::Maps,
                 "squad" => Tab::Squad,
@@ -751,7 +752,6 @@ impl App {
                         &[
                             (Tab::Quests, theme::I_QUESTS, tr("Квести")),
                             (Tab::Story, theme::I_BOOK, tr("Сюжет")),
-                            (Tab::Collect, theme::I_COLLECT, tr("Збір")),
                             (Tab::Hideout, theme::I_HIDEOUT, tr("Схованка")),
                         ],
                     ),
@@ -1592,187 +1592,6 @@ impl App {
         }
     }
 
-    // ------------------------------------------------------------ СХОВАНКА
-
-    fn hideout_tab(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::left("stations")
-            .resizable(true)
-            .default_size(300.0)
-            .min_size(240.0)
-            .frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin::same(12)))
-            .show(ui, |ui| {
-                if theme::row(ui, self.selected_station.is_none(), 36.0, |ui| {
-                    ui.label(RichText::new(theme::with_icon(theme::I_COLLECT, tr("Усі потрібні предмети"))).family(theme::semibold()));
-                })
-                .clicked()
-                {
-                    self.selected_station = None;
-                }
-                ui.add_space(6.0);
-                ui.label(theme::subtitle(tr("Модулі")));
-                if self.stations.data.is_empty() {
-                    empty_state(ui, self.stations.loading, tr("схованки"));
-                    return;
-                }
-                let mut stations: Vec<&Station> = self.stations.data.iter().collect();
-                stations.sort_by(|a, b| a.name.cmp(&b.name));
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        ui.spacing_mut().item_spacing.y = 2.0;
-                        for s in stations {
-                            let cur = self.progress.station_level(&s.id);
-                            let max = s.max_level();
-                            let selected = self.selected_station.as_deref() == Some(s.id.as_str());
-                            let resp = theme::row(ui, selected, 32.0, |ui| {
-                                let name = RichText::new(&s.name);
-                                ui.label(if cur >= max { name.color(theme::MUTED) } else { name });
-                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if cur >= max {
-                                        theme::chip(ui, theme::with_icon(theme::I_CHECK, &format!("{cur}/{max}")), GREEN, theme::GREEN_BG);
-                                    } else {
-                                        theme::chip(ui, format!("{cur}/{max}"), theme::TEXT, theme::CARD_HI);
-                                    }
-                                });
-                            });
-                            if resp.clicked() {
-                                self.selected_station = Some(s.id.clone());
-                            }
-                        }
-                    });
-            });
-
-        let mut new_level: Option<(String, i64)> = None;
-        egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(14)))
-            .show(ui, |ui| {
-                let station = self
-                    .selected_station
-                    .as_ref()
-                    .and_then(|id| self.stations.data.iter().find(|s| &s.id == id))
-                    .cloned();
-                match station {
-                    Some(s) => {
-                        let cur = self.progress.station_level(&s.id);
-                        ui.horizontal(|ui| {
-                            ui.label(theme::title(&s.name));
-                            ui.add_space(12.0);
-                            ui.label(theme::muted(tr("Мій рівень:")));
-                            let mut lvl = cur;
-                            let opts: Vec<(i64, String)> = (0..=s.max_level()).map(|l| (l, l.to_string())).collect();
-                            let opts: Vec<(i64, &str)> = opts.iter().map(|(l, s)| (*l, s.as_str())).collect();
-                            theme::segmented(ui, &mut lvl, &opts);
-                            if lvl != cur {
-                                new_level = Some((s.id.clone(), lvl));
-                            }
-                        });
-                        ui.add_space(6.0);
-                        egui::ScrollArea::vertical()
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| {
-                                let mut levels: Vec<_> = s.levels.iter().collect();
-                                levels.sort_by_key(|l| l.level);
-                                for lvl in levels {
-                                    station_level_ui(ui, &mut self.images, &s.id, lvl, lvl.level <= cur);
-                                    ui.add_space(8.0);
-                                }
-                            });
-                    }
-                    None => self.hideout_summary(ui),
-                }
-            });
-
-        if let Some((id, lvl)) = new_level {
-            self.progress.set_station_level(&id, lvl);
-            self.progress.save();
-        }
-    }
-
-    fn hideout_summary(&mut self, ui: &mut egui::Ui) {
-        ui.label(theme::title(tr("Що ще потрібно для схованки")));
-        ui.label(theme::small(theme::with_icon(
-            theme::I_INFO,
-            tr("Враховуються лише рівні, вищі за ваш поточний. Рівні вказуються в кожному модулі ліворуч."),
-        )));
-        ui.add_space(6.0);
-        if self.stations.data.is_empty() {
-            empty_state(ui, self.stations.loading, tr("схованки"));
-            return;
-        }
-
-        let mut need: BTreeMap<String, (api::ItemRef, f64)> = BTreeMap::new();
-        for s in &self.stations.data {
-            let cur = self.progress.station_level(&s.id);
-            for lvl in s.levels.iter().filter(|l| l.level > cur) {
-                for req in &lvl.item_requirements {
-                    let e = need
-                        .entry(req.item.id.clone())
-                        .or_insert_with(|| (req.item.clone(), 0.0));
-                    e.1 += req.count;
-                }
-            }
-        }
-        if need.is_empty() {
-            theme::empty(ui, theme::I_DONE, tr("Схованку повністю збудовано!"), tr("Більше нічого збирати не потрібно."));
-            return;
-        }
-
-        let prices: HashMap<&str, &Item> =
-            self.items.data.iter().map(|i| (i.id.as_str(), i)).collect();
-        let mut rows: Vec<(api::ItemRef, f64, Option<i64>)> = need
-            .into_values()
-            .map(|(item, count)| {
-                let cost = prices
-                    .get(item.id.as_str())
-                    .and_then(|i| i.buy_cost())
-                    .map(|c| (c as f64 * count) as i64);
-                (item, count, cost)
-            })
-            .collect();
-        rows.sort_by_key(|r| std::cmp::Reverse(r.2.unwrap_or(0)));
-        let total: i64 = rows.iter().filter_map(|r| r.2).sum();
-
-        ui.horizontal(|ui| {
-            theme::stat(ui, 220.0, tr("Орієнтовна вартість усього"), RichText::new(fmt_rub(total)).color(GOLD));
-            theme::stat(ui, 160.0, tr("Різних предметів"), RichText::new(rows.len().to_string()));
-        });
-        ui.add_space(6.0);
-
-        let (icon_w, count_w, cost_w) = (40.0, 100.0, 150.0);
-        let name_w = (ui.available_width() - icon_w - count_w - cost_w - 3.0 * 8.0 - 24.0).max(180.0);
-        theme::header_row(
-            ui,
-            &[
-                (icon_w, egui::Align::Min, ""),
-                (name_w, egui::Align::Min, tr("Предмет")),
-                (count_w, egui::Align::Max, tr("Кількість")),
-                (cost_w, egui::Align::Max, tr("≈ Вартість")),
-            ],
-        );
-        let images = &mut self.images;
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show_rows(ui, 40.0, rows.len(), |ui, range| {
-                ui.spacing_mut().item_spacing.y = 2.0;
-                for (item, count, cost) in &rows[range] {
-                    theme::row(ui, false, 40.0, |ui| {
-                        theme::cell(ui, icon_w, egui::Align::Min, |ui| {
-                            collect::icon(images, ui, item.icon_link.as_deref(), 32.0)
-                        });
-                        theme::cell(ui, name_w, egui::Align::Min, |ui| {
-                            ui.add(egui::Label::new(&item.name).truncate())
-                        });
-                        theme::cell(ui, count_w, egui::Align::Max, |ui| {
-                            ui.label(RichText::new(format!("×{}", fmt_count(*count))).family(theme::semibold()))
-                        });
-                        theme::cell(ui, cost_w, egui::Align::Max, |ui| {
-                            ui.label(cost.map(fmt_rub).map(RichText::new).unwrap_or_else(|| theme::muted("—")))
-                        });
-                    });
-                }
-            });
-    }
-
     // ------------------------------------------------------------ МАПИ
 
     fn maps_tab(&mut self, ui: &mut egui::Ui) {
@@ -1907,7 +1726,6 @@ impl eframe::App for App {
             Tab::Armor => self.armor_tab(ui),
             Tab::Quests => self.quests_tab(ui),
             Tab::Raid => self.raid_tab(ui),
-            Tab::Collect => self.collect_tab(ui),
             Tab::Hideout => self.hideout_tab(ui),
             Tab::Maps => self.maps_tab(ui),
             Tab::Squad => self.squad_tab(ui),
@@ -2325,87 +2143,6 @@ fn task_details(
     action
 }
 
-fn station_level_ui(
-    ui: &mut egui::Ui,
-    images: &mut crate::images::ImageCache,
-    station_id: &str,
-    lvl: &api::StationLevel,
-    built: bool,
-) {
-    theme::card(ui, |ui| {
-        let title = if built {
-            theme::subtitle(theme::with_icon(theme::I_DONE, &tf!("Рівень {} · збудовано", lvl.level))).color(GREEN)
-        } else {
-            theme::subtitle(tf!("Рівень {}", lvl.level))
-        };
-        egui::CollapsingHeader::new(title)
-            .id_salt(format!("{station_id}_{}", lvl.level))
-            .default_open(!built)
-            .show(ui, |ui| {
-                ui.label(theme::small(theme::with_icon(
-                    theme::I_CLOCK,
-                    &tf!("Будівництво: {}", fmt_duration(lvl.construction_time)),
-                )));
-                if !lvl.item_requirements.is_empty() {
-                    ui.add_space(4.0);
-                    // Плитки однакової ширини, рядками: рамки самі на новий рядок не переносяться.
-                    const TILE_W: f32 = 210.0;
-                    let gap = ui.spacing().item_spacing.x;
-                    let per_row = (((ui.available_width() + gap) / (TILE_W + gap)).floor() as usize).max(1);
-                    for chunk in lvl.item_requirements.chunks(per_row) {
-                    ui.horizontal(|ui| {
-                        for r in chunk {
-                            egui::Frame::new()
-                                .fill(theme::CARD_HI)
-                                .stroke(egui::Stroke::new(1.0, theme::GRID))
-                                .corner_radius(theme::R)
-                                .inner_margin(egui::Margin::symmetric(8, 4))
-                                .show(ui, |ui| {
-                                    ui.set_width(TILE_W - 16.0);
-                                    ui.horizontal(|ui| {
-                                        collect::icon(images, ui, r.item.icon_link.as_deref(), 30.0);
-                                        ui.vertical(|ui| {
-                                            ui.spacing_mut().item_spacing.y = 0.0;
-                                            ui.add(egui::Label::new(&r.item.name).truncate()).on_hover_text(&r.item.name);
-                                            ui.horizontal(|ui| {
-                                                ui.label(RichText::new(format!("×{}", fmt_count(r.count))).color(GOLD));
-                                                if r.found_in_raid() {
-                                                    theme::chip(ui, "FIR", GOLD, theme::ACCENT_BG);
-                                                }
-                                            });
-                                        });
-                                    });
-                                });
-                        }
-                    });
-                    }
-                }
-                let mut reqs: Vec<String> = Vec::new();
-                for r in &lvl.station_level_requirements {
-                    reqs.push(format!("{}  {}", theme::I_HIDEOUT, tf!("{} рів. {}", r.station.name, r.level)));
-                }
-                for r in &lvl.trader_requirements {
-                    reqs.push(format!("{}  {} LL{}", theme::I_SQUAD, r.trader.name, r.level));
-                }
-                for r in &lvl.skill_requirements {
-                    reqs.push(format!("{}  {}", theme::I_TARGET, tf!("{} рів. {}", r.name, r.level)));
-                }
-                if !reqs.is_empty() {
-                    ui.add_space(4.0);
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(theme::small(tr("Вимоги:")));
-                        for r in reqs {
-                            theme::chip(ui, r.replace("  ", " ").trim().to_string(), theme::TEXT, theme::CARD_HI);
-                        }
-                    });
-                }
-                if !lvl.description.is_empty() {
-                    ui.add_space(4.0);
-                    ui.label(theme::small(&lvl.description));
-                }
-            });
-    });
-}
 
 pub(crate) fn map_details(ui: &mut egui::Ui, m: &MapInfo) {
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {

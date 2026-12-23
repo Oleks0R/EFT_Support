@@ -144,7 +144,7 @@ impl App {
 
             if !items.is_empty() && !finished {
                 theme::section(ui, theme::I_COLLECT, &tf!("Предмети для Collector ({}/{})", have, items.len()), |ui| {
-                    ui.label(theme::small(tr("Усі мають бути знайдені в рейді. Позначайте ті, що вже є: позначки спільні з вкладкою «Збір».")));
+                    ui.label(theme::small(tr("Усі мають бути знайдені в рейді. Позначайте ті, що вже є: позначки спільні зі «Схованкою» та планом рейду.")));
                     ui.add_space(4.0);
                     // Незібрані — першими.
                     let mut order: Vec<&(ItemRef, i64)> = items.iter().collect();
