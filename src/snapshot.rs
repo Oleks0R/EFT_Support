@@ -13,6 +13,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::tiers;
 use crate::api::Kind;
 
 const BASE: &str = "https://json.tarkov.dev";
@@ -382,6 +383,18 @@ fn tasks(mode: &str, lang: &str) -> Result<Value, String> {
         .unwrap_or_default()
         .into_iter()
         .map(|t| {
+            let other = arr(&t["otherRequirements"]);
+            let counter = other.iter().find(|o| o["type"] == "globalVariable");
+            let own_level = arr(&t["traderRequirements"])
+                .iter()
+                .find(|r| r["requirementType"] == "level" && r["trader"] == t["trader"])
+                .and_then(|r| r["value"].as_i64());
+            let tier = match counter {
+                Some(o) => tiers::of_counter(o["variableId"].as_str().unwrap_or_default()),
+                // Квести, які дають після розмови, — стартові.
+                None if !other.is_empty() => own_level.unwrap_or(1),
+                None => own_level.unwrap_or_else(|| tiers::of_quest(t["id"].as_str().unwrap_or_default())),
+            };
             json!({
                 "id": t["id"],
                 "name": ttr.tv(&t["name"]),
@@ -389,7 +402,15 @@ fn tasks(mode: &str, lang: &str) -> Result<Value, String> {
                 "experience": t["experience"],
                 "kappaRequired": t["kappaRequired"],
                 "factionName": t["factionName"],
-                "storyGated": !arr(&t["otherRequirements"]).is_empty(),
+                "storyGated": !other.is_empty(),
+                "talkTo": other
+                    .iter()
+                    .flat_map(|o| arr(&o["traders"]))
+                    .filter_map(Value::as_str)
+                    .map(|id| c.trader(id))
+                    .collect::<Vec<_>>(),
+                "tierNeed": counter.map_or(0, |o| o["value"].as_i64().unwrap_or(0)),
+                "tier": tier,
                 "lightkeeperRequired": t["lightkeeperRequired"],
                 "wikiLink": t["wikiLink"],
                 "trader": t["trader"].as_str().map(|id| c.trader(id)),

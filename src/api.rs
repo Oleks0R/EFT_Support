@@ -472,6 +472,15 @@ pub struct Task {
     /// який ми не бачимо: доступним вважаємо лише тоді, коли гра його вже видала.
     #[serde(default, deserialize_with = "nn")]
     pub story_gated: bool,
+    /// З ким треба поговорити, щоб отримати квест.
+    #[serde(default, deserialize_with = "nn")]
+    pub talk_to: Vec<Named>,
+    /// Скільки квестів торговця рівня `tier` треба виконати (0 — такої умови немає).
+    #[serde(default, deserialize_with = "nn")]
+    pub tier_need: i64,
+    /// Рівень довіри торговця, до якого належить квест (0 — невідомо).
+    #[serde(default, deserialize_with = "nn")]
+    pub tier: i64,
     #[serde(default, deserialize_with = "nn")]
     pub lightkeeper_required: bool,
     #[serde(default)]

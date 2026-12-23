@@ -1552,6 +1552,7 @@ impl App {
                             quests::state(task, &self.progress, self.progress.level()),
                             &squad,
                             &steps::StepCtx { photos: &self.photos, maps: &self.maps.data, metas: &self.live.metas, has_key: &|id| self.progress.has_key(id) },
+                            &self.progress,
                             self.progress.raid_picked.contains(&task.id),
                             false,
                         );
@@ -2007,6 +2008,7 @@ fn task_details(
     state: State,
     squad: &[(String, crate::tracker::TaskStatus)],
     ctx: &steps::StepCtx,
+    progress: &Progress,
     in_plan: bool,
     // Вузька панель у дереві: кнопки під назвою, ланцюжок видно на самому дереві.
     compact: bool,
@@ -2053,8 +2055,8 @@ fn task_details(
                     }
                     State::Locked => {
                         let chip = theme::chip(ui, theme::with_icon(theme::I_LOCK, tr("Ще недоступний")), theme::MUTED, theme::CARD_HI);
-                        if task.story_gated {
-                            chip.on_hover_text(tr("Цей квест відкривається з сюжетним прогресом гри. Він стане доступним тут, щойно ви візьмете його в грі."));
+                        if let Some((text, _)) = quests::gate_text(task, all, progress) {
+                            chip.on_hover_text(format!("{text}\n{}", tr("Він стане доступним тут, щойно ви візьмете його в грі.")));
                         }
                     }
                     State::Done => {}
@@ -2124,9 +2126,24 @@ fn task_details(
                     if task.min_player_level > 1 {
                         cols[0].label(tf!("рівень {}", task.min_player_level));
                     }
-                    if task.story_gated {
-                        cols[0].label(RichText::new(theme::with_icon(theme::I_BOOK, tr("сюжетний прогрес у грі"))).color(theme::BLUE))
-                            .on_hover_text(tr("Квест видає гра під час проходження сюжету, а не після іншого квесту."));
+                    if let Some((text, ok)) = quests::gate_text(task, all, progress) {
+                        let (icon, color) = if ok { (theme::I_CHECK, GREEN) } else { (theme::I_BOOK, theme::BLUE) };
+                        let r = cols[0].add(egui::Label::new(RichText::new(theme::with_icon(icon, &text)).color(color)).wrap());
+                        if task.tier_need > 0 {
+                            r.on_hover_text(tr("Рахуються квести, які позначено виконаними в застосунку. Гра цю умову не пояснює — її виведено з даних tarkov.dev і вікі."));
+                        }
+                        let helpers = quests::gate_helpers(task, all, progress, progress.level());
+                        if !helpers.is_empty() {
+                            cols[0].label(theme::small(tr("Підійдуть:")));
+                        }
+                        for t in helpers.iter().take(6) {
+                            if cols[0].link(&t.name).clicked() {
+                                action = Some(QuestAction::Select(t.id.clone()));
+                            }
+                        }
+                        if helpers.len() > 6 {
+                            cols[0].label(theme::small(tf!("і ще {}", helpers.len() - 6)));
+                        }
                     }
                     if task.task_requirements.is_empty() && task.min_player_level <= 1 && !task.story_gated {
                         cols[0].label(theme::muted(tr("нічого, доступний одразу")));

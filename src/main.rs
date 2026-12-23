@@ -18,6 +18,7 @@ mod photos;
 mod market;
 mod tray;
 mod quests;
+mod tiers;
 mod raidlog;
 mod snapshot;
 mod updater;

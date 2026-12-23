@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use crate::api::{Task, TaskRequirement};
+use crate::i18n::tr;
 use crate::store::Progress;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -51,6 +52,68 @@ pub fn state(t: &Task, p: &Progress, level: i64) -> State {
     } else {
         State::Available
     }
+}
+
+/// Що саме відкриває квест, крім рівня гравця й попередніх квестів.
+#[derive(Debug, PartialEq)]
+pub enum Gate<'a> {
+    /// Розмова з одним із торговців.
+    Talk(Vec<&'a str>),
+    /// Виконати `need` будь-яких квестів торговця з рівнем довіри `tier`; `have` вже виконано.
+    Quests { need: usize, have: usize, tier: i64 },
+    /// У даних немає подробиць.
+    Unknown,
+}
+
+fn same_tier(a: &Task, b: &Task) -> bool {
+    a.tier > 0 && a.tier == b.tier && a.trader.id == b.trader.id && a.id != b.id
+}
+
+pub fn gate<'a>(t: &'a Task, all: &[Task], p: &Progress) -> Option<Gate<'a>> {
+    if !t.story_gated {
+        return None;
+    }
+    if !t.talk_to.is_empty() {
+        return Some(Gate::Talk(t.talk_to.iter().map(|x| x.name.as_str()).collect()));
+    }
+    if t.tier_need <= 0 || t.tier <= 0 {
+        return Some(Gate::Unknown);
+    }
+    let have = all.iter().filter(|x| same_tier(t, x) && p.is_done(&x.id)).count();
+    Some(Gate::Quests { need: t.tier_need as usize, have, tier: t.tier })
+}
+
+/// Умова одним рядком: (текст, чи виконано).
+pub fn gate_text(t: &Task, all: &[Task], p: &Progress) -> Option<(String, bool)> {
+    let taken = p.is_done(&t.id) || p.is_active(&t.id);
+    Some(match gate(t, all, p)? {
+        Gate::Talk(who) => (tf!("розмова з торговцем у грі: {}", who.join(", ")), taken),
+        Gate::Quests { need, have, tier } => (
+            tf!("будь-які квести торговця {} з рівнем довіри {}: виконано {} з {}", t.trader.name, tier, have.min(need), need),
+            taken || have >= need,
+        ),
+        Gate::Unknown => (tr("сюжетний прогрес у грі").to_string(), taken),
+    })
+}
+
+/// Невиконані квести, які наблизять до відкриття `t`: спершу ті, які можна робити вже зараз.
+pub fn gate_helpers<'a>(t: &Task, all: &'a [Task], p: &Progress, level: i64) -> Vec<&'a Task> {
+    match gate(t, all, p) {
+        Some(Gate::Quests { need, have, .. }) if have < need && !p.is_done(&t.id) && !p.is_active(&t.id) => {}
+        _ => return Vec::new(),
+    }
+    let mut out: Vec<(u8, &Task)> = all
+        .iter()
+        .filter(|x| same_tier(t, x) && for_faction(x, p))
+        .filter_map(|x| match state(x, p, level) {
+            State::Active => Some((0, x)),
+            State::Available => Some((1, x)),
+            State::Locked => Some((2, x)),
+            State::Done => None,
+        })
+        .collect();
+    out.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.name.cmp(&b.1.name)));
+    out.into_iter().map(|x| x.1).collect()
 }
 
 /// Квести, які точно виконано, хоч їх і не позначено: наступний квест уже взято або здано,
@@ -256,6 +319,36 @@ mod tests {
                 .collect(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn story_gate_counts_quests_of_the_same_trader_tier() {
+        let tiered = |id: &str, trader: &str, tier: i64| {
+            let mut t = task(id, 1, &[]);
+            t.trader.id = trader.into();
+            t.tier = tier;
+            t
+        };
+        let mut goal = tiered("goal", "prapor", 2);
+        goal.story_gated = true;
+        goal.tier_need = 2;
+        let mut all = vec![tiered("a", "prapor", 2), tiered("b", "prapor", 2), tiered("low", "prapor", 1), tiered("other", "skier", 2)];
+        all.push(goal.clone());
+        let mut p = Progress::default();
+        for id in ["a", "low", "other"] {
+            p.set_done(id, true);
+        }
+        assert_eq!(gate(&goal, &all, &p), Some(Gate::Quests { need: 2, have: 1, tier: 2 }));
+        assert_eq!(gate_helpers(&goal, &all, &p, 0).iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["b"]);
+        p.set_done("b", true);
+        assert!(gate_text(&goal, &all, &p).unwrap().1);
+        assert!(gate_helpers(&goal, &all, &p, 0).is_empty());
+
+        goal.tier = 0;
+        assert_eq!(gate(&goal, &all, &p), Some(Gate::Unknown), "невідомий лічильник не вигадуємо");
+        goal.talk_to = vec![crate::api::Named { name: "Прапор".into(), ..Default::default() }];
+        assert_eq!(gate(&goal, &all, &p), Some(Gate::Talk(vec!["Прапор"])));
+        assert_eq!(gate(&all[0], &all, &p), None);
     }
 
     #[test]

@@ -24,6 +24,16 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.21",
+        changes: &[
+            (
+                "Замість «сюжетний прогрес у грі» видно точну умову: з ким поговорити або скільки квестів торговця ще виконати й які підійдуть.",
+                "Instead of “story progress in the game” you see the exact condition: who to talk to, or how many of the trader's quests are left and which ones count.",
+                "Вместо «сюжетный прогресс в игре» видно точное условие: с кем поговорить или сколько квестов торговца ещё выполнить и какие подойдут.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.20",
         changes: &[
             (

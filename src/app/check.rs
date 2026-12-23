@@ -31,7 +31,7 @@ struct Quest {
 }
 
 impl Quest {
-    fn new(t: &Task) -> Self {
+    fn new(t: &Task, all: &[Task], p: &crate::store::Progress) -> Self {
         let mut info = Vec::new();
         if t.min_player_level > 0 {
             info.push(tf!("рівень {}", t.min_player_level));
@@ -42,8 +42,8 @@ impl Quest {
         for r in t.trader_requirements.iter().filter(|r| r.kind == "level") {
             info.push(format!("{} LL{}", r.trader.name, r.value));
         }
-        if t.story_gated {
-            info.push(tr("відкриє сюжет гри").to_string());
+        if let Some((text, _)) = quests::gate_text(t, all, p) {
+            info.push(text);
         }
         Self {
             id: t.id.clone(),
@@ -78,7 +78,7 @@ impl App {
             self.check.trader = traders.first().map(|t| t.0.clone());
         }
         let of = |list: &[&Task], name: &Option<String>| -> Vec<Quest> {
-            list.iter().filter(|t| name.as_ref() == Some(&t.trader.name)).map(|t| Quest::new(t)).collect()
+            list.iter().filter(|t| name.as_ref() == Some(&t.trader.name)).map(|t| Quest::new(t, &self.tasks.data, &self.progress)).collect()
         };
         let ask_now = of(&ask, &self.check.trader);
         let maybe_now = of(&maybe, &self.check.trader);

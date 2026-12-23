@@ -41,10 +41,15 @@ impl Default for TreeState {
 }
 
 /// Значок у кутку картки: що відкриває квест (рівень чи сюжет) і чи цього вже досягнуто.
-fn badge(t: &Task, st: State, level: i64) -> Option<(String, Color32, Color32)> {
+fn badge(t: &Task, all: &[Task], p: &Progress, st: State, level: i64) -> Option<(String, Color32, Color32)> {
     let open = matches!(st, State::Done | State::Active);
     if t.story_gated && !open {
-        return Some((format!("{} {}", theme::I_BOOK, tr("сюжет")), theme::BLUE, theme::BLUE_BG));
+        let text = match quests::gate(t, all, p) {
+            Some(quests::Gate::Quests { need, have, .. }) => format!("{}/{need}", have.min(need)),
+            Some(quests::Gate::Talk(_)) => tr("розмова").to_string(),
+            _ => tr("сюжет").to_string(),
+        };
+        return Some((format!("{} {text}", theme::I_BOOK), theme::BLUE, theme::BLUE_BG));
     }
     if t.min_player_level > 1 {
         let short = level > 0 && t.min_player_level > level && !open;
@@ -55,7 +60,7 @@ fn badge(t: &Task, st: State, level: i64) -> Option<(String, Color32, Color32)> 
 }
 
 /// Умови відкриття квесту: (текст, виконано, квест для переходу).
-fn conditions(t: &Task, p: &Progress, level: i64) -> Vec<(String, bool, Option<String>)> {
+fn conditions(t: &Task, all: &[Task], p: &Progress, level: i64) -> Vec<(String, bool, Option<String>)> {
     let mut out = Vec::new();
     for r in &t.task_requirements {
         if r.task.id.is_empty() {
@@ -76,16 +81,15 @@ fn conditions(t: &Task, p: &Progress, level: i64) -> Vec<(String, bool, Option<S
         let ok = level == 0 || level >= t.min_player_level;
         out.push((tf!("рівень {}", t.min_player_level), ok, None));
     }
-    if t.story_gated {
-        let ok = p.is_done(&t.id) || p.is_active(&t.id);
-        out.push((tr("сюжетний прогрес у грі").to_string(), ok, None));
+    if let Some((text, ok)) = quests::gate_text(t, all, p) {
+        out.push((text, ok, None));
     }
     out
 }
 
 /// Що відкриває квест і що він відкриває далі. Повертає квест, на який натиснули.
 fn links(ui: &mut egui::Ui, t: &Task, all: &[Task], p: &Progress, level: i64) -> Option<String> {
-    let conds = conditions(t, p, level);
+    let conds = conditions(t, all, p, level);
     let next: Vec<&Task> = all.iter().filter(|x| x.task_requirements.iter().any(|r| r.task.id == t.id)).collect();
     let mut picked = None;
     theme::card(ui, |ui| {
@@ -108,6 +112,19 @@ fn links(ui: &mut egui::Ui, t: &Task, all: &[Task], p: &Progress, level: i64) ->
                     ui.label(label);
                 }
             }
+        }
+        let helpers = quests::gate_helpers(t, all, p, level);
+        if !helpers.is_empty() {
+            ui.label(theme::small(tr("Підійдуть:")));
+        }
+        for x in helpers.iter().take(4) {
+            let text = RichText::new(&x.name).size(12.5).color(theme::BLUE);
+            if ui.add(egui::Button::new(text).frame(false).wrap()).clicked() {
+                picked = Some(x.id.clone());
+            }
+        }
+        if helpers.len() > 4 {
+            ui.label(theme::small(tf!("і ще {}", helpers.len() - 4)));
         }
         ui.add_space(4.0);
         ui.label(theme::small(tr("Відкриває далі:")));
@@ -276,6 +293,7 @@ impl App {
                                 quests::state(t, &self.progress, level),
                                 &squad,
                                 &super::steps::StepCtx { photos: &self.photos, maps: &self.maps.data, metas: &self.live.metas, has_key: &|id| self.progress.has_key(id) },
+                                &self.progress,
                                 self.progress.raid_picked.contains(&t.id),
                                 true,
                             )
@@ -434,7 +452,7 @@ impl App {
 
                     // Значок рівня чи сюжету в правому верхньому куті.
                     let mut name_w = NODE_W - 40.0;
-                    if let Some((text, fg, bg)) = badge(t, st, level) {
+                    if let Some((text, fg, bg)) = badge(t, &self.tasks.data, progress, st, level) {
                         let g = painter.layout_no_wrap(text, FontId::new(11.0, theme::semibold()), fg.gamma_multiply(a));
                         let br = Rect::from_min_size(
                             Pos2::new(r.right() - 8.0 - g.size().x - 10.0, r.top() + 8.0),
@@ -474,7 +492,7 @@ impl App {
                         ui.label(RichText::new(&t.name).family(theme::semibold()));
                         ui.label(theme::small(&t.trader.name));
                         ui.label(RichText::new(theme::with_icon(ic, label)).color(col));
-                        let conds = conditions(t, progress, level);
+                        let conds = conditions(t, &self.tasks.data, progress, level);
                         if !conds.is_empty() {
                             ui.add_space(2.0);
                             ui.label(theme::small(tr("Щоб відкрити:")));

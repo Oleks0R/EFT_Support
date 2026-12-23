@@ -47,8 +47,8 @@ impl App {
                     if level > 0 && t.min_player_level > level {
                         why.push(tf!("потрібен рівень {}", t.min_player_level));
                     }
-                    if t.story_gated {
-                        why.push(tr("відкриє сюжет гри").to_string());
+                    if let Some((text, false)) = quests::gate_text(t, &self.tasks.data, &self.progress) {
+                        why.push(text);
                     }
                 }
                 Step {
