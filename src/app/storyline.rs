@@ -302,7 +302,7 @@ impl App {
         let hint = story_guide::hint(&o.id).filter(|_| !done);
         let App { images, items, maps, live, progress, story, .. } = self;
         let place_map = |p: &story_guide::Place| maps.data.iter().find(|m| m.normalized_name == p.map);
-        // Шматок мапи праворуч — перше місце з відомою точкою.
+        // Шматок мапи під текстом — перше місце з відомою точкою.
         let spot = hint.and_then(|h| {
             h.places.iter().find_map(|p| {
                 let m = place_map(p)?;
@@ -333,8 +333,7 @@ impl App {
             }
             toggle |= circle.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tr("Клік — позначити або зняти")).clicked();
 
-            let wide = spot.is_some() && ui.available_width() > 560.0;
-            let width = ui.available_width() - if wide { SPOT.x + 10.0 } else { 0.0 };
+            let width = ui.available_width();
             ui.vertical(|ui| {
                 ui.set_width(width);
                 ui.spacing_mut().item_spacing.y = 4.0;
@@ -396,13 +395,13 @@ impl App {
                         }
                     });
                 }
-            });
-            if wide && let Some((m, pos, p)) = spot {
-                let v = PhotoView::spot(title, if p.text.get().is_empty() { h_text(hint) } else { p.text.get() }, &m.id, pos);
-                if v.thumb_sized(ui, SPOT, images, &maps.data, &live.metas) {
-                    *action = Some(StoryAction::Snippet(v));
+                if let Some((m, pos, p)) = spot {
+                    let v = PhotoView::spot(title, if p.text.get().is_empty() { h.text.get() } else { p.text.get() }, &m.id, pos);
+                    if v.thumb(ui, images, &maps.data, &live.metas) {
+                        *action = Some(StoryAction::Snippet(v));
+                    }
                 }
-            }
+            });
         });
         ui.add_space(if hint.is_some() { 12.0 } else { 4.0 });
         if toggle {
@@ -412,15 +411,9 @@ impl App {
     }
 }
 
-/// Розмір шматка мапи біля цілі.
-const SPOT: egui::Vec2 = egui::vec2(190.0, 108.0);
-
 enum StoryAction {
     Item(String),
     Map { map: String, pin: Option<(Pos, String)> },
     Snippet(PhotoView),
 }
 
-fn h_text(h: Option<&'static story_guide::Hint>) -> &'static str {
-    h.map_or("", |h| h.text.get())
-}

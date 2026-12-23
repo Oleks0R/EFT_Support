@@ -990,6 +990,51 @@ impl MapView {
         }
     }
 
+    /// Уся мапа лише з цими точками; коліщатко наближає, перетягування рухає.
+    /// `camera` — центр і масштаб; `None` — вмістити мапу цілком.
+    pub fn whole(
+        ui: &egui::Ui,
+        resp: &egui::Response,
+        images: &mut ImageCache,
+        meta: &MapMeta,
+        points: &[Pos],
+        camera: &mut Option<(Vec2, f32)>,
+    ) {
+        let rect = resp.rect;
+        let painter = ui.painter_at(rect);
+        painter.rect_filled(rect, 0.0, Color32::from_rgb(18, 20, 24));
+        let Some(img) = meta.image_rect() else {
+            return Self::snippet(ui, rect, images, meta, points);
+        };
+        let fit = (rect.width() / img.width()).min(rect.height() / img.height()) * 0.98;
+        let (center, zoom) = camera.unwrap_or((img.center().to_vec2(), fit));
+        let layer = points.first().and_then(|p| meta.floor_of(*p));
+        let mut view = MapView { center, zoom, layer, ..Default::default() };
+        if resp.dragged() {
+            view.center -= resp.drag_delta() / view.zoom;
+            *camera = Some((view.center, view.zoom));
+        }
+        if let Some(hover) = resp.hover_pos() {
+            let factor = ui.input(|i| (i.smooth_scroll_delta.y * 0.0025).exp() * i.zoom_delta());
+            if (factor - 1.0).abs() > 1e-4 {
+                let before = view.to_world(rect, hover);
+                view.zoom = (view.zoom * factor).clamp(fit, fit * 40.0);
+                view.center = before - (hover - rect.center()) / view.zoom;
+                *camera = Some((view.center, view.zoom));
+            }
+        }
+        if meta.tile_path.is_some() {
+            view.draw_tiles(&painter, rect, images, meta);
+        } else {
+            view.draw_svg(&painter, rect, images, meta, img);
+        }
+        for p in points {
+            let p = view.to_screen(rect, meta.project(*p));
+            painter.circle_stroke(p, 17.0, Stroke::new(2.5, QUEST));
+            painter.circle(p, 7.0, QUEST, Stroke::new(2.0, Color32::BLACK));
+        }
+    }
+
     fn to_screen(&self, rect: Rect, w: Vec2) -> Pos2 {
         rect.center() + (w - self.center) * self.zoom
     }

@@ -24,6 +24,21 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.24",
+        changes: &[
+            (
+                "Клік по місцю в квесті чи сюжеті відкриває всю мапу лише з цією точкою. Її можна наближати й рухати.",
+                "Clicking a place in a quest or the story opens the whole map with only that point. You can zoom and move it.",
+                "Клик по месту в квесте или сюжете открывает всю карту только с этой точкой. Её можно приближать и двигать.",
+            ),
+            (
+                "Мапа й кнопки кроку тепер під його текстом, а не праворуч. Відкрите фото не має блимати на OLED-екранах.",
+                "The map and buttons of a step are now below its text, not on the right. An open photo should no longer flicker on OLED screens.",
+                "Карта и кнопки шага теперь под его текстом, а не справа. Открытое фото не должно мигать на OLED-экранах.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.23",
         changes: &[
             (

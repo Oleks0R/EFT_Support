@@ -11,9 +11,6 @@ use crate::mapview::MapMeta;
 use crate::photos::Index;
 use super::photo_view::PhotoView;
 
-/// Місце для кнопки мапи й фото праворуч від кроку.
-const BUTTONS_W: f32 = 230.0;
-
 pub(super) struct StepCtx<'a> {
     pub photos: &'a Index,
     pub maps: &'a [MapInfo],
@@ -49,6 +46,7 @@ pub(super) fn has_place(o: &Objective, maps: &[&Named]) -> bool {
         || maps.iter().any(|m| !o.points_on(&m.id).is_empty())
 }
 
+/// Кнопки мап і фото під текстом кроку.
 fn step_side(
     ui: &mut egui::Ui,
     images: &mut ImageCache,
@@ -84,6 +82,7 @@ fn step_side(
         *action = Some(StepAction::Photos(v));
     }
 }
+
 /// Список кроків. `only` — лише те, що робиться на цій мапі.
 pub(super) fn steps(
     ui: &mut egui::Ui,
@@ -105,7 +104,6 @@ pub(super) fn steps(
             Some(id) => o.maps.iter().filter(|m| m.id == id).collect(),
             None => o.maps.iter().collect(),
         };
-        let wide = ui.available_width() > 560.0 && maps.len() < 2;
         ui.horizontal_top(|ui| {
             let (rect, _) = ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::hover());
             let color = if o.optional { theme::MUTED } else { GOLD };
@@ -117,7 +115,7 @@ pub(super) fn steps(
                 egui::FontId::new(12.0, theme::semibold()),
                 color,
             );
-            let width = ui.available_width() - if wide { BUTTONS_W } else { 0.0 };
+            let width = ui.available_width();
             ui.vertical(|ui| {
                 ui.set_width(width.max(120.0));
                 ui.spacing_mut().item_spacing.y = 3.0;
@@ -165,13 +163,8 @@ pub(super) fn steps(
                         }
                     });
                 }
-                if !wide {
-                    step_side(ui, images, task, o, &maps, ctx, &mut action);
-                }
+                step_side(ui, images, task, o, &maps, ctx, &mut action);
             });
-            if wide {
-                ui.vertical(|ui| step_side(ui, images, task, o, &maps, ctx, &mut action));
-            }
         });
     }
     action

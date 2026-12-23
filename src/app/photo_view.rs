@@ -27,6 +27,8 @@ pub(super) struct PhotoView {
     map: Option<(String, Vec<Pos>)>,
     /// Скільки фото на вікі і де вони.
     wiki: Option<(usize, String)>,
+    /// Центр і масштаб відкритої мапи; `None` — видно всю.
+    camera: Option<(Vec2, f32)>,
 }
 
 impl PhotoView {
@@ -40,7 +42,7 @@ impl PhotoView {
         if photos.is_empty() && map.is_none() {
             return None;
         }
-        Some(Self { title: task.name.clone(), goal: o.description.clone(), photos, index, map, wiki })
+        Some(Self { title: task.name.clone(), goal: o.description.clone(), photos, index, map, wiki, camera: None })
     }
 
     /// Лише місце на мапі, без фото (цілі сюжету).
@@ -52,6 +54,7 @@ impl PhotoView {
             index: 0,
             map: Some((map.into(), vec![pos])),
             wiki: None,
+            camera: None,
         }
     }
 
@@ -61,18 +64,7 @@ impl PhotoView {
 
     /// Мініатюра біля кроку; `true` — натиснули.
     pub(super) fn thumb(&self, ui: &mut egui::Ui, images: &mut ImageCache, maps: &[MapInfo], metas: &[MapMeta]) -> bool {
-        self.thumb_sized(ui, THUMB, images, maps, metas)
-    }
-
-    pub(super) fn thumb_sized(
-        &self,
-        ui: &mut egui::Ui,
-        size: Vec2,
-        images: &mut ImageCache,
-        maps: &[MapInfo],
-        metas: &[MapMeta],
-    ) -> bool {
-        let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+        let (rect, resp) = ui.allocate_exact_size(THUMB, Sense::click());
         if ui.is_rect_visible(rect) {
             let label = match self.photos.get(self.index) {
                 Some(p) => {
@@ -166,6 +158,11 @@ impl App {
                 step = 1;
             }
         });
+        // На OLED-екранах зі змінною частотою (FreeSync, G-Sync) яскрава картинка блимає, коли кадри
+        // малюються лише під час руху мишки. Поки вікно активне, малюємо їх рівномірно.
+        if ctx.input(|i| i.focused) {
+            ctx.request_repaint();
+        }
         let screen = ctx.content_rect().size();
         let mut close = false;
         let frame = egui::Frame::new()
@@ -186,7 +183,7 @@ impl App {
             });
             ui.add(egui::Label::new(theme::muted(&v.goal)).wrap());
             ui.add_space(6.0);
-            let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h.min(w * 9.0 / 16.0)), Sense::click());
+            let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h.min(w * 9.0 / 16.0)), Sense::click_and_drag());
             ui.painter().rect_filled(rect, 0.0, Color32::BLACK);
             let photo = v.photos.get(v.index).cloned();
             match &photo {
@@ -202,9 +199,15 @@ impl App {
                         ui.painter().text(rect.center(), Align2::CENTER_CENTER, tr("Завантаження…"), font, theme::MUTED);
                     }
                 },
-                None => v.draw_map(ui, rect, &mut self.images, &self.maps.data, &self.live.metas),
+                None => {
+                    if let Some((id, points)) = &v.map
+                        && let Some(meta) = self.maps.data.iter().find(|m| m.id == *id).and_then(|m| mapview::meta_for(&self.live.metas, m))
+                    {
+                        MapView::whole(ui, &resp, &mut self.images, meta, points, &mut v.camera);
+                    }
+                }
             }
-            if n > 1 && resp.clicked() {
+            if n > 1 && photo.is_some() && resp.clicked() {
                 step = 1;
             }
             ui.add_space(8.0);
@@ -235,7 +238,14 @@ impl App {
                 }
             });
             ui.horizontal(|ui| {
-                ui.label(theme::small(if photo.is_some() { SOURCE } else { "tarkov.dev" }));
+                if photo.is_none() {
+                    if ui.button(theme::with_icon(theme::I_FIT, tr("Уся мапа"))).clicked() {
+                        v.camera = None;
+                    }
+                    ui.label(theme::small(tr("Коліщатко — масштаб, перетягування — рух. Мапи: tarkov.dev")));
+                } else {
+                    ui.label(theme::small(SOURCE));
+                }
                 if let Some((total, url)) = &v.wiki
                     && ui.link(theme::small(tf!("Усі фото на вікі ({})", total))).on_hover_text(tr("Відкрити у браузері")).clicked()
                 {
