@@ -42,7 +42,7 @@ impl Default for TreeState {
 
 /// Значок у кутку картки: що відкриває квест (рівень чи сюжет) і чи цього вже досягнуто.
 fn badge(t: &Task, all: &[Task], p: &Progress, st: State, level: i64) -> Option<(String, Color32, Color32)> {
-    let open = matches!(st, State::Done | State::Active);
+    let open = matches!(st, State::Done | State::Active | State::Failed);
     if t.story_gated && !open {
         let text = match quests::gate(t, all, p) {
             Some(quests::Gate::Quests { need, have, .. }) => format!("{}/{need}", have.min(need)),
@@ -175,7 +175,7 @@ impl App {
 
         let mut action = None;
         ui.horizontal_wrapped(|ui| {
-            for st in [State::Available, State::Active, State::Done, State::Locked] {
+            for st in [State::Available, State::Active, State::Done, State::Failed, State::Locked] {
                 let (ic, col, label) = state_look(st);
                 ui.label(RichText::new(theme::with_icon(ic, label)).color(col).size(12.5));
                 ui.add_space(4.0);
@@ -433,6 +433,7 @@ impl App {
                         State::Active => (theme::ACCENT_BG, GOLD),
                         State::Available => (theme::BLUE_BG, theme::BLUE),
                         State::Locked => (theme::CARD, theme::BORDER),
+                        State::Failed => (theme::RED_BG, RED.gamma_multiply(0.55)),
                     };
                     let a = if has_sel && !chain[i] { 0.35 } else { 1.0 };
                     let selected = sel == Some(i);
@@ -465,7 +466,7 @@ impl App {
                         name_w -= br.width() + 6.0;
                     }
 
-                    let name_col = if st == State::Locked { theme::MUTED } else { theme::TEXT };
+                    let name_col = if matches!(st, State::Locked | State::Failed) { theme::MUTED } else { theme::TEXT };
                     let mut job = LayoutJob::single_section(
                         t.name.clone(),
                         TextFormat::simple(FontId::new(13.5, theme::semibold()), name_col.gamma_multiply(a)),

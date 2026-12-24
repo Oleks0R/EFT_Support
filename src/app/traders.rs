@@ -79,7 +79,8 @@ impl App {
                     c.open += 1;
                 }
                 State::Available => c.open += 1,
-                State::Locked => {}
+                State::Failed if t.restartable => c.open += 1,
+                State::Locked | State::Failed => {}
             }
         }
         if cards.is_empty() {

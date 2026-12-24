@@ -127,6 +127,16 @@ pub fn twin(id: &str) -> Option<&'static str> {
     }
 }
 
+/// Квест, здача якого провалює цей, хоч у даних такого зв'язку немає.
+pub fn failed_after(id: &str) -> Option<&'static str> {
+    match id {
+        // «Складний вибір» провалюється від убивства Санітара, а саме його вимагає
+        // «Шлях мисливця. Садист», без якого цей квест і не взяти.
+        "5edac34d0bb72a50635c2bfa" => Some("5edab4b1218d181e29451435"),
+        _ => None,
+    }
+}
+
 pub fn is_removed(id: &str) -> bool {
     REMOVED.contains(&id)
 }

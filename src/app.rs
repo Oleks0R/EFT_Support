@@ -259,7 +259,7 @@ pub struct App {
     /// Коли востаннє просили свіжі дані торговців (щоб після оновлення асортименту взяти новий час).
     traders_asked: f64,
     /// Що бачили востаннє, коли виводили виконані квести з наступних (режим, квестів, виконано, активних).
-    implied_sig: (String, usize, usize, usize),
+    implied_sig: (String, usize, usize, usize, usize),
     /// Значок у треї (поки він живе, його видно).
     tray: Option<crate::tray::Tray>,
     start_hidden: bool,
@@ -620,7 +620,7 @@ impl App {
     fn sync_implied_progress(&mut self) {
         let mode = self.progress.game_mode.clone();
         let count = |m: &BTreeMap<String, BTreeSet<String>>| m.get(&mode).map_or(0, |s| s.len());
-        let sig = (mode.clone(), self.tasks.data.len(), count(&self.progress.completed_tasks), count(&self.progress.active_tasks));
+        let sig = (mode.clone(), self.tasks.data.len(), count(&self.progress.completed_tasks), count(&self.progress.active_tasks), count(&self.progress.failed_tasks));
         if sig == self.implied_sig || self.tasks.data.is_empty() {
             return;
         }
@@ -644,9 +644,11 @@ impl App {
         if !implied.is_empty() || raised {
             self.progress.save();
         }
-        let (done, active) = (count(&self.progress.completed_tasks), count(&self.progress.active_tasks));
+        self.progress.lost_tasks = quests::lost(&self.tasks.data, &self.progress);
+        let p = &self.progress;
+        let (done, active, failed) = (count(&p.completed_tasks), count(&p.active_tasks), count(&p.failed_tasks));
         quests::open_gates(&mut self.tasks.data, &self.progress);
-        self.implied_sig = (mode, self.tasks.data.len(), done, active);
+        self.implied_sig = (mode, self.tasks.data.len(), done, active, failed);
     }
 
     /// Хрестик вікна: згорнути в трей (якщо так налаштовано) або вийти.
@@ -1250,7 +1252,7 @@ impl App {
                 }
             }
         }
-        for t in self.tasks.data.iter().filter(|t| !self.progress.is_done(&t.id)) {
+        for t in self.tasks.data.iter().filter(|t| !quests::closed(t, &self.progress)) {
             for o in &t.objectives {
                 let hit = match o.r#type.as_str() {
                     "giveItem" | "plantItem" => o.items().any(|i| i.id == id),
@@ -1382,7 +1384,7 @@ impl App {
                 });
                 ui.horizontal(|ui| {
                     ui.checkbox(&mut self.kappa_only, tr("Тільки для Kappa"));
-                    if ui.checkbox(&mut self.progress.show_done_quests, tr("Показати виконані")).changed() {
+                    if ui.checkbox(&mut self.progress.show_done_quests, tr("Показати завершені")).changed() {
                         self.progress.save();
                     }
                 });
@@ -1469,6 +1471,7 @@ impl App {
                             State::Done => self.progress.show_done_quests,
                             State::Active | State::Available => true,
                             State::Locked => show_all,
+                            State::Failed => t.restartable || show_all || self.progress.show_done_quests,
                         }
                     })
                     .collect();
@@ -1503,7 +1506,7 @@ impl App {
                                 ui.vertical(|ui| {
                                     ui.spacing_mut().item_spacing.y = 0.0;
                                     let mut name = RichText::new(&t.name);
-                                    if matches!(st, State::Done | State::Locked) {
+                                    if matches!(st, State::Done | State::Locked | State::Failed) {
                                         name = name.color(theme::MUTED);
                                     }
                                     ui.add(egui::Label::new(name).truncate());
@@ -1621,6 +1624,12 @@ impl App {
                 self.progress.set_done(&id, done);
                 self.progress.save();
                 self.tracker_write(ui.ctx(), &id, done);
+            }
+            Some(QuestAction::SetFailed(id, failed)) => {
+                let mode = self.progress.game_mode.clone();
+                self.progress.set_failed_in(&mode, &id, failed);
+                self.progress.save();
+                self.tracker_push(ui.ctx(), &id, if failed { "failed" } else { "uncompleted" });
             }
             Some(QuestAction::TogglePlan(id)) => {
                 if self.progress.raid_picked.contains(&id) {
@@ -1789,6 +1798,8 @@ enum QuestAction {
     SetDone(String, bool),
     /// Кнопка кроку квесту: точки на мапі або фото.
     Step(String, steps::StepAction),
+    /// Позначити квест проваленим або зняти позначку.
+    SetFailed(String, bool),
     /// Додати квест у план рейду або прибрати з нього.
     TogglePlan(String),
 }
@@ -1800,6 +1811,7 @@ fn state_look(st: State) -> (&'static str, Color32, &'static str) {
         State::Active => (theme::I_DOT, GOLD, tr("Прийнято")),
         State::Available => (theme::I_DOT, theme::BLUE, tr("Доступний")),
         State::Locked => (theme::I_LOCK, theme::MUTED, tr("Ще недоступний")),
+        State::Failed => (theme::I_CLOSE, RED, tr("Провалено")),
     }
 }
 
@@ -2004,7 +2016,8 @@ fn price_list(ui: &mut egui::Ui, prices: &[&api::ItemPrice]) {
 }
 
 /// Кнопки квесту: виконано і план рейду.
-fn task_buttons(ui: &mut egui::Ui, task: &Task, done: bool, in_plan: bool, action: &mut Option<QuestAction>) {
+fn task_buttons(ui: &mut egui::Ui, task: &Task, state: State, progress: &Progress, in_plan: bool, action: &mut Option<QuestAction>) {
+    let done = state == State::Done;
     let (label, fill, fg) = if done {
         (theme::with_icon(theme::I_DONE, tr("Виконано")), theme::GREEN_BG, GREEN)
     } else {
@@ -2017,7 +2030,25 @@ fn task_buttons(ui: &mut egui::Ui, task: &Task, done: bool, in_plan: bool, actio
     if ui.add(btn).on_hover_text(hint).clicked() {
         *action = Some(QuestAction::SetDone(task.id.clone(), !done));
     }
-    if !done {
+    // Провал через інший квест рахується сам: тут його не зняти.
+    let recorded = progress.failed_recorded(&task.id);
+    if matches!(state, State::Active | State::Available) || (state == State::Failed && recorded) {
+        let (label, fill, fg) = if recorded {
+            (tr("Провалено"), theme::RED_BG, RED)
+        } else {
+            (tr("Провалено?"), theme::CARD_HI, theme::TEXT)
+        };
+        let b = egui::Button::new(RichText::new(theme::with_icon(theme::I_CLOSE, label)).color(fg)).fill(fill).min_size(egui::vec2(0.0, 32.0));
+        let hint = if recorded {
+            tr("Натисніть, щоб зняти позначку")
+        } else {
+            tr("Позначити проваленим. Гра не завжди пише про провал у логи, тоді квест можна позначити тут.")
+        };
+        if ui.add(b).on_hover_text(hint).clicked() {
+            *action = Some(QuestAction::SetFailed(task.id.clone(), !recorded));
+        }
+    }
+    if !quests::closed(task, progress) {
         let (label, fill, fg) = if in_plan {
             (theme::with_icon(theme::I_DONE, tr("У плані рейду")), theme::ACCENT_BG, GOLD)
         } else {
@@ -2052,6 +2083,8 @@ fn task_details(
     let mut action = None;
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         theme::card(ui, |ui| {
+            // Поруч із назвою всі кнопки вміщаються лише в широкому вікні.
+            let below = compact || ui.available_width() < 900.0;
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.label(theme::title(&task.name));
@@ -2068,15 +2101,15 @@ fn task_details(
                         }
                     });
                 });
-                if !compact {
+                if !below {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        task_buttons(ui, task, done, in_plan, &mut action);
+                        task_buttons(ui, task, state, progress, in_plan, &mut action);
                     });
                 }
             });
-            if compact {
+            if below {
                 ui.add_space(4.0);
-                ui.horizontal_wrapped(|ui| task_buttons(ui, task, done, in_plan, &mut action));
+                ui.horizontal_wrapped(|ui| task_buttons(ui, task, state, progress, in_plan, &mut action));
             }
             if !done || task.kappa_required || task.lightkeeper_required {
             ui.add_space(4.0);
@@ -2092,6 +2125,14 @@ fn task_details(
                         let chip = theme::chip(ui, theme::with_icon(theme::I_LOCK, tr("Ще недоступний")), theme::MUTED, theme::CARD_HI);
                         if let Some((text, _)) = quests::gate_text(task, all, progress) {
                             chip.on_hover_text(format!("{text}\n{}", tr("Він стане доступним тут, щойно ви візьмете його в грі.")));
+                        }
+                    }
+                    State::Failed => {
+                        theme::chip(ui, theme::with_icon(theme::I_CLOSE, tr("Провалено")), RED, theme::RED_BG);
+                        if task.restartable {
+                            ui.label(theme::small(tr("можна взяти ще раз у торговця")));
+                        } else if let Some(quests::Gate::Closed(name)) = quests::gate(task, all, progress) {
+                            ui.label(theme::small(tf!("бо виконано «{}»", name)));
                         }
                     }
                     State::Done => {}

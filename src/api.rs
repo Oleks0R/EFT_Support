@@ -499,6 +499,9 @@ pub struct Task {
     /// Квести, після здачі яких цей уже не взяти (взаємовиключні).
     #[serde(default, deserialize_with = "nn")]
     pub excluded_by: Vec<String>,
+    /// Після провалу квест можна взяти ще раз.
+    #[serde(default, deserialize_with = "nn")]
+    pub restartable: bool,
     /// Лічильник квестів уже набрано (рахує застосунок з прогресу гравця).
     #[serde(skip)]
     pub gate_open: bool,

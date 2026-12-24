@@ -220,18 +220,21 @@ impl App {
                         let ids: BTreeSet<String> = m
                             .tasks_progress
                             .iter()
-                            .filter(|t| t.complete)
+                            .filter(|t| t.complete && !t.failed)
                             .map(|t| t.id.clone())
                             .collect();
+                        let failed: BTreeSet<String> =
+                            m.tasks_progress.iter().filter(|t| t.failed).map(|t| t.id.clone()).collect();
                         let n = ids.len();
                         let active: BTreeSet<String> = m
                             .tasks_progress
                             .iter()
-                            .filter(|t| t.active && !t.complete)
+                            .filter(|t| t.active && !t.complete && !t.failed)
                             .map(|t| t.id.clone())
                             .collect();
                         self.progress.replace_done(ids);
                         self.progress.replace_active(active);
+                        self.progress.replace_failed(failed);
                         if m.player_level > 0 {
                             self.progress.set_level(m.player_level);
                         }

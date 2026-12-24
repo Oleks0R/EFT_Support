@@ -416,11 +416,13 @@ fn tasks(mode: &str, lang: &str) -> Result<Value, String> {
                 "storyGated": !other.is_empty() || !extra.is_empty() || prestige > 0 || bad_karma,
                 "extra": extra,
                 "prestige": prestige,
+                "restartable": t["restartable"],
                 "excludedBy": arr(&t["failConditions"])
                     .iter()
                     .filter(|f| f["type"] == "taskStatus" && arr(&f["status"]).iter().any(|s| s == "complete"))
                     .filter_map(|f| f["task"].as_str())
                     .chain(tiers::twin(t["id"].as_str().unwrap_or_default()))
+                    .chain(tiers::failed_after(t["id"].as_str().unwrap_or_default()))
                     .collect::<Vec<_>>(),
                 "talkTo": other
                     .iter()

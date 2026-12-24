@@ -239,7 +239,7 @@ impl App {
                 .iter()
                 .filter(|t| {
                     quests::for_faction(t, &self.progress)
-                        && !self.progress.is_done(&t.id)
+                        && !quests::closed(t, &self.progress)
                         && t.objectives.iter().any(|o| o.key_options().any(|opt| opt.iter().any(|k| k.id == r.id)))
                 })
                 .count();

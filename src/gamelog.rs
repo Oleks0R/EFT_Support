@@ -2,7 +2,7 @@
 //!
 //! Гра пише у `<папка гри>/Logs/log_<дата>/… push-notifications_000.log` повідомлення торговців.
 //! Для квестів `templateId` має вигляд `<id квесту> description` (прийнято),
-//! `<id> successMessageText` (виконано) або `<id> failMessageText` (провалено).
+//! `<id> successMessageText` (виконано) або `<id> failMessageText` (провалено; надійніша ознака — `"type": 11`).
 //! Режим сесії (PvP/PvE) береться з рядка `Session mode: …` у `application_*.log` тієї ж папки.
 
 use std::collections::{BTreeMap, HashMap};
@@ -79,6 +79,40 @@ pub fn find_game_dir(custom: &str) -> Option<PathBuf> {
         .find(|p| p.join("Logs").is_dir())
 }
 
+/// Тип повідомлення «квест провалено» (10 — взято, 12 — здано).
+const TYPE_FAILED: &str = "11";
+
+/// Впізнає події квестів у push-лозі рядок за рядком: тип повідомлення йде перед `templateId`.
+pub(crate) struct QuestLines {
+    re_type: Regex,
+    re_task: Regex,
+}
+
+impl QuestLines {
+    pub fn new() -> Self {
+        Self {
+            re_type: Regex::new(r#""type"\s*:\s*(\d+)"#).unwrap(),
+            re_task: Regex::new(r#""templateId"\s*:\s*"([0-9a-f]{24}) (\w+)"#).unwrap(),
+        }
+    }
+
+    /// `kind` — тип останнього повідомлення; між рядками його зберігає той, хто викликає.
+    pub fn read(&self, line: &str, kind: &mut String) -> Option<(String, QuestEvent)> {
+        if let Some(c) = self.re_type.captures(line) {
+            *kind = c[1].to_string();
+        }
+        let c = self.re_task.captures(line)?;
+        let event = match &c[2] {
+            _ if kind == TYPE_FAILED => QuestEvent::Failed,
+            "failMessageText" => QuestEvent::Failed,
+            "description" => QuestEvent::Started,
+            "successMessageText" => QuestEvent::Finished,
+            _ => return None,
+        };
+        Some((c[1].to_string(), event))
+    }
+}
+
 pub(crate) fn normalize_mode(raw: &str) -> String {
     let m = raw.to_lowercase();
     if m.contains("pve") {
@@ -134,7 +168,7 @@ fn read_new(path: &Path, offset: u64) -> Option<(String, u64)> {
 
 struct Watcher {
     re_folder: Regex,
-    re_task: Regex,
+    quests: QuestLines,
     re_mode: Regex,
     re_loc: Regex,
     re_account: Regex,
@@ -148,10 +182,7 @@ impl Watcher {
     fn new() -> Self {
         Self {
             re_folder: Regex::new(r"log_(\d+)\.(\d+)\.(\d+)_(\d+)-(\d+)-(\d+)").unwrap(),
-            re_task: Regex::new(
-                r#""templateId"\s*:\s*"([0-9a-f]{24}) (description|successMessageText|failMessageText)""#,
-            )
-            .unwrap(),
+            quests: QuestLines::new(),
             re_mode: Regex::new(r"Session mode:\s*(\w+)").unwrap(),
             re_loc: Regex::new(r"Location:\s*(\w+)").unwrap(),
             re_account: Regex::new(r"AccountId:\s*(\d+)").unwrap(),
@@ -232,18 +263,8 @@ impl Watcher {
                 let Some((text, new_off)) = read_new(&file, off) else {
                     continue;
                 };
-                let found: Vec<(String, QuestEvent)> = self
-                    .re_task
-                    .captures_iter(&text)
-                    .map(|c| {
-                        let kind = match &c[2] {
-                            "description" => QuestEvent::Started,
-                            "successMessageText" => QuestEvent::Finished,
-                            _ => QuestEvent::Failed,
-                        };
-                        (c[1].to_string(), kind)
-                    })
-                    .collect();
+                let mut kind = String::new();
+                let found: Vec<(String, QuestEvent)> = text.lines().filter_map(|l| self.quests.read(l, &mut kind)).collect();
                 if !found.is_empty() {
                     let mode = match self.folder_mode(dir) {
                         Some(m) => m,
@@ -372,11 +393,23 @@ mod tests {
     "templateId": "63a5cf262964a7488f5243ce description",
     "type": 12,
     "templateId": "59674cd986f7744ab26e32f2 successMessageText",
-    "templateId": "5ac23c6186f7741247042bad 0","#;
-        let got: Vec<_> = w.re_task.captures_iter(text).map(|c| (c[1].to_string(), c[2].to_string())).collect();
-        assert_eq!(got.len(), 2);
-        assert_eq!(got[0].0, "63a5cf262964a7488f5243ce");
-        assert_eq!(got[1].1, "successMessageText");
+    "templateId": "5ac23c6186f7741247042bad 0",
+    "type": 11,
+    "templateId": "5a27d2af86f7744e1115b323 0",
+    "type": 4,
+    "templateId": "5bdabfb886f7743e152e867e 0","#;
+        let mut kind = String::new();
+        let got: Vec<_> = text.lines().filter_map(|l| w.quests.read(l, &mut kind)).collect();
+        let want = |id: &str, e: QuestEvent| (id.to_string(), e);
+        assert_eq!(
+            got,
+            [
+                want("63a5cf262964a7488f5243ce", QuestEvent::Started),
+                want("59674cd986f7744ab26e32f2", QuestEvent::Finished),
+                want("5a27d2af86f7744e1115b323", QuestEvent::Failed),
+            ],
+            "провал впізнаємо за типом повідомлення"
+        );
 
         let a = folder_key("log_2026.12.05_9-05-08_1.3.5", &w.re_folder);
         let b = folder_key("log_2026.12.05_11-56-19_1.3.5", &w.re_folder);

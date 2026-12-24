@@ -112,6 +112,12 @@ pub struct Progress {
     pub raid_picked: Vec<String>,
     /// Квести, про які гравець підтвердив: вони справді ще не виконані.
     pub seen_quests: BTreeMap<String, BTreeSet<String>>,
+    /// Провалені квести: з логів гри, TarkovTracker або позначені вручну.
+    pub failed_tasks: BTreeMap<String, BTreeSet<String>>,
+    /// Провалені, бо здано взаємовиключний квест (поточний режим). Не зберігається:
+    /// рахується заново з виконаних, тож зняли позначку там — зник провал і тут.
+    #[serde(skip)]
+    pub lost_tasks: BTreeSet<String>,
     /// Масштаб інтерфейсу (0.8–1.5).
     pub ui_zoom: f32,
     /// Коли починається рейд, відкривати екран рейду.
@@ -165,6 +171,8 @@ impl Default for Progress {
             overlay_recent: Vec::new(),
             raid_picked: Vec::new(),
             seen_quests: BTreeMap::new(),
+            failed_tasks: BTreeMap::new(),
+            lost_tasks: BTreeSet::new(),
             ui_zoom: 1.0,
             auto_raid_screen: true,
             onboarded: false,
@@ -196,10 +204,38 @@ impl Progress {
 
     pub fn set_active_in(&mut self, mode: &str, task_id: &str, on: bool) {
         set_flag(&mut self.active_tasks, mode, task_id, on);
+        if on {
+            // Проваленим квестом гра дає зайнятися знову — тоді це вже не провал.
+            set_flag(&mut self.failed_tasks, mode, task_id, false);
+        }
     }
 
     pub fn set_done_in(&mut self, mode: &str, task_id: &str, on: bool) {
         set_flag(&mut self.completed_tasks, mode, task_id, on);
+        if on {
+            set_flag(&mut self.failed_tasks, mode, task_id, false);
+        }
+    }
+
+    pub fn set_failed_in(&mut self, mode: &str, task_id: &str, on: bool) {
+        set_flag(&mut self.failed_tasks, mode, task_id, on);
+        if on {
+            set_flag(&mut self.active_tasks, mode, task_id, false);
+            set_flag(&mut self.completed_tasks, mode, task_id, false);
+        }
+    }
+
+    /// Провал записано (з логів, TarkovTracker чи вручну), а не виведено з іншого квесту.
+    pub fn failed_recorded(&self, task_id: &str) -> bool {
+        self.failed_tasks.get(&self.game_mode).is_some_and(|s| s.contains(task_id))
+    }
+
+    pub fn is_failed(&self, task_id: &str) -> bool {
+        !self.is_done(task_id) && (self.failed_recorded(task_id) || self.lost_tasks.contains(task_id))
+    }
+
+    pub fn replace_failed(&mut self, ids: BTreeSet<String>) {
+        self.failed_tasks.insert(self.game_mode.clone(), ids);
     }
 
     pub fn is_seen(&self, task_id: &str) -> bool {
@@ -268,15 +304,8 @@ impl Progress {
     }
 
     pub fn set_done(&mut self, task_id: &str, done: bool) {
-        let set = self
-            .completed_tasks
-            .entry(self.game_mode.clone())
-            .or_default();
-        if done {
-            set.insert(task_id.to_string());
-        } else {
-            set.remove(task_id);
-        }
+        let mode = self.game_mode.clone();
+        self.set_done_in(&mode, task_id, done);
     }
 
     pub fn story_done(&self, objective_id: &str) -> bool {

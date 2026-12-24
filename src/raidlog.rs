@@ -14,7 +14,7 @@ use std::path::Path;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
-use crate::gamelog::{files_with, normalize_mode};
+use crate::gamelog::{QuestEvent, QuestLines, files_with, normalize_mode};
 use crate::store;
 
 const FILE: &str = "raids.json";
@@ -189,7 +189,7 @@ fn server_name(sid: &str) -> String {
 struct Parser {
     re_status: Regex,
     re_real: Regex,
-    re_task: Regex,
+    quests: QuestLines,
     re_sale: Regex,
     re_insurance: Regex,
 }
@@ -199,7 +199,7 @@ impl Parser {
         Self {
             re_status: Regex::new(r"Profileid:\s*(\w+).*?Location:\s*(\w+),\s*Sid:\s*([^,']+)").unwrap(),
             re_real: Regex::new(r"real:\s*([\d.]+)").unwrap(),
-            re_task: Regex::new(r#""templateId"\s*:\s*"([0-9a-f]{24}) (description|successMessageText|failMessageText)""#).unwrap(),
+            quests: QuestLines::new(),
             re_sale: Regex::new(
                 r#"(?s)"dt":\s*(\d+).{0,400}?"soldItem":\s*"([0-9a-f]{24})",\s*"itemCount":\s*(\d+).{0,800}?"_tpl":\s*"([0-9a-f]{24})".{0,300}?"StackObjectsCount":\s*(\d+)"#,
             )
@@ -268,17 +268,18 @@ impl Parser {
 
     fn notifications(&self, text: &str, mode: &str, offset: i64, out: &mut RaidLog) {
         let mut ts = 0u64;
+        let mut msg_type = String::new();
         for line in text.lines() {
             if let Some(t) = line_time(line, offset) {
                 ts = t;
             }
-            if let Some(c) = self.re_task.captures(line) {
-                let kind = match &c[2] {
-                    "description" => 0,
-                    "successMessageText" => 1,
-                    _ => 2,
+            if let Some((task, event)) = self.quests.read(line, &mut msg_type) {
+                let kind = match event {
+                    QuestEvent::Started => 0,
+                    QuestEvent::Finished => 1,
+                    QuestEvent::Failed => 2,
                 };
-                let ev = QuestEv { at: ts, mode: mode.to_string(), task: c[1].to_string(), kind };
+                let ev = QuestEv { at: ts, mode: mode.to_string(), task, kind };
                 if !out.quests.iter().any(|o| o.task == ev.task && o.kind == ev.kind && o.at.abs_diff(ev.at) < 120) {
                     out.quests.push(ev);
                 }

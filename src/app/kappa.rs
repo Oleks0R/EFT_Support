@@ -51,6 +51,9 @@ impl App {
                         why.push(text);
                     }
                 }
+                if state == State::Failed {
+                    why.push(if t.restartable { tr("можна взяти ще раз у торговця").to_string() } else { tr("провалено").to_string() });
+                }
                 Step {
                     id: t.id.clone(),
                     name: t.name.clone(),
@@ -107,7 +110,7 @@ impl App {
 
             // Спершу те, що можна робити зараз, — від квесту, який відкриває найбільше.
             let mut now: Vec<&Step> = steps.iter().filter(|s| s.state != State::Done && s.next).collect();
-            now.sort_by_key(|s| (s.state == State::Locked, std::cmp::Reverse(s.blocks)));
+            now.sort_by_key(|s| (matches!(s.state, State::Locked | State::Failed), std::cmp::Reverse(s.blocks)));
             let later: Vec<&Step> = steps.iter().filter(|s| s.state != State::Done && !s.next).collect();
             for (icon, head, list) in [
                 (theme::I_QUESTS, tr("Що робити далі"), &now),

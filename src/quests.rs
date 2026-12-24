@@ -13,6 +13,8 @@ pub enum State {
     /// Можна взяти: попередні квести виконано й рівня вистачає.
     Available,
     Locked,
+    /// Провалено в грі або закрито іншим квестом.
+    Failed,
 }
 
 /// Чи виконано одну умову «попередній квест».
@@ -27,9 +29,40 @@ pub fn requirement_met(r: &TaskRequirement, p: &Progress) -> bool {
     r.status.iter().any(|s| match s.as_str() {
         "complete" => done,
         "active" => done || p.is_active(&r.task.id),
-        // Про провалені квести ми не знаємо — така гілка лишається закритою.
+        "failed" => p.is_failed(&r.task.id),
         _ => false,
     })
+}
+
+/// Квест більше не робити: виконано або провалено без права взяти ще раз.
+pub fn closed(t: &Task, p: &Progress) -> bool {
+    p.is_done(&t.id) || (p.is_failed(&t.id) && !t.restartable)
+}
+
+/// Квести, які гра провалила мовчки: здано взаємовиключний з ними (у логах про це нічого немає).
+/// Лише ті, до яких гравець уже дійшов; інший варіант того самого квесту — не провал.
+pub fn lost(tasks: &[Task], p: &Progress) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    let rivals: Vec<&Task> = tasks
+        .iter()
+        .filter(|t| !p.is_done(&t.id))
+        .filter(|t| t.excluded_by.iter().any(|x| p.is_done(x) && crate::tiers::twin(&t.id) != Some(x.as_str())))
+        .collect();
+    // Попередник міг і сам провалитися через той самий вибір, тому йдемо, поки щось додається.
+    loop {
+        let before = out.len();
+        for t in &rivals {
+            let reached = |r: &TaskRequirement| {
+                requirement_met(r, p) || (out.contains(&r.task.id) && r.status.iter().any(|s| s != "complete"))
+            };
+            if p.is_active(&t.id) || t.task_requirements.iter().all(reached) {
+                out.insert(t.id.clone());
+            }
+        }
+        if out.len() == before {
+            return out;
+        }
+    }
 }
 
 /// Чи стосується квест фракції гравця (квести іншої фракції не показуємо зовсім).
@@ -42,6 +75,8 @@ pub fn for_faction(t: &Task, p: &Progress) -> bool {
 pub fn state(t: &Task, p: &Progress, level: i64) -> State {
     if p.is_done(&t.id) {
         State::Done
+    } else if p.is_failed(&t.id) {
+        State::Failed
     } else if p.is_active(&t.id) {
         State::Active
     } else if (t.story_gated && !t.gate_open)
@@ -173,7 +208,8 @@ pub fn gate_helpers<'a>(t: &Task, all: &'a [Task], p: &Progress, level: i64) -> 
             State::Active => Some((0, x)),
             State::Available => Some((1, x)),
             State::Locked => Some((2, x)),
-            State::Done => None,
+            State::Failed if x.restartable => Some((1, x)),
+            State::Done | State::Failed => None,
         })
         .collect();
     out.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.name.cmp(&b.1.name)));
@@ -211,7 +247,7 @@ pub fn implied_done(tasks: &[Task], p: &Progress) -> Vec<String> {
 pub fn unsure<'a>(tasks: &'a [Task], p: &Progress, level: i64) -> (Vec<&'a Task>, Vec<&'a Task>) {
     tasks
         .iter()
-        .filter(|t| for_faction(t, p) && !p.is_done(&t.id) && !p.is_active(&t.id) && !p.is_seen(&t.id))
+        .filter(|t| for_faction(t, p) && !p.is_done(&t.id) && !p.is_failed(&t.id) && !p.is_active(&t.id) && !p.is_seen(&t.id))
         .filter(|t| level <= 0 || t.min_player_level <= level)
         .filter(|t| t.task_requirements.iter().all(|r| requirement_met(r, p)) && !t.excluded_by.iter().any(|x| p.is_done(x)))
         .partition(|t| (!t.story_gated || t.gate_open) && t.trader_requirements.is_empty())
@@ -494,6 +530,58 @@ mod tests {
         p.set_active_in(&mode, &bear.id, true);
         assert_eq!(implied_faction(&[a.clone(), bear.clone()], &p), Some("BEAR"));
         assert!(for_faction(&a, &p));
+    }
+
+    #[test]
+    fn failed_quests() {
+        let mut p = Progress::default();
+        let mode = p.game_mode.clone();
+        let a = task("a", 1, &[]);
+        let only_failed = task("f", 1, &[("a", &["failed"])]);
+        let any_end = task("e", 1, &[("a", &["complete", "failed"])]);
+        let only_done = task("d", 1, &[("a", &["complete"])]);
+        p.set_active_in(&mode, "a", true);
+        p.set_failed_in(&mode, "a", true);
+        assert_eq!(state(&a, &p, 0), State::Failed);
+        assert!(!p.is_active("a") && closed(&a, &p));
+        assert_eq!(state(&only_failed, &p, 0), State::Available, "провал відкриває наступний квест");
+        assert_eq!(state(&any_end, &p, 0), State::Available);
+        assert_eq!(state(&only_done, &p, 0), State::Locked);
+        assert!(unsure(std::slice::from_ref(&a), &p, 0).0.is_empty(), "про провалений не питаємо");
+        // Узяли знову або здали — провал знято.
+        p.set_active_in(&mode, "a", true);
+        assert_eq!(state(&a, &p, 0), State::Active);
+        p.set_failed_in(&mode, "a", true);
+        p.set_done("a", true);
+        assert_eq!(state(&a, &p, 0), State::Done);
+        let again = Task { restartable: true, ..task("r", 1, &[]) };
+        p.set_failed_in(&mode, "r", true);
+        assert!(!closed(&again, &p), "такий квест можна взяти ще раз");
+    }
+
+    #[test]
+    fn rival_quest_fails_silently() {
+        let rival = |id: &str, by: &str, reqs: &[(&str, &[&str])]| Task { excluded_by: vec![by.into()], ..task(id, 1, reqs) };
+        let tasks = vec![
+            task("root", 1, &[]),
+            task("won", 1, &[("root", &["complete"])]),
+            rival("lose", "won", &[("root", &["complete"])]),
+            rival("far", "won", &[("never", &["complete"])]),
+            rival("also", "won", &[("lose", &["active"])]),
+            // Два варіанти «Тарковського стрільця 5»: гра дає один, другий — не провал.
+            rival("5bc4826c86f774106d22d88b", "5bc4836986f7740c0152911c", &[]),
+        ];
+        let mut p = Progress::default();
+        for id in ["root", "won", "5bc4836986f7740c0152911c"] {
+            p.set_done(id, true);
+        }
+        p.lost_tasks = lost(&tasks, &p);
+        assert_eq!(p.lost_tasks.iter().map(String::as_str).collect::<Vec<_>>(), ["also", "lose"]);
+        assert_eq!(state(&tasks[2], &p, 0), State::Failed);
+        assert_eq!(state(&tasks[3], &p, 0), State::Locked);
+        assert_eq!(state(&tasks[5], &p, 0), State::Locked);
+        p.set_done("won", false);
+        assert!(lost(&tasks, &p).is_empty(), "зняли позначку — провалу немає");
     }
 
     #[test]

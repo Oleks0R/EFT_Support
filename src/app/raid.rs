@@ -214,7 +214,7 @@ impl App {
                     self.progress.set_done_in(&e.mode, &e.task_id, true);
                     self.progress.set_active_in(&e.mode, &e.task_id, false);
                 }
-                QuestEvent::Failed => self.progress.set_active_in(&e.mode, &e.task_id, false),
+                QuestEvent::Failed => self.progress.set_failed_in(&e.mode, &e.task_id, true),
             }
             if u.live {
                 let name = self
@@ -255,7 +255,7 @@ impl App {
         self.tasks
             .data
             .iter()
-            .filter(|t| !self.progress.is_done(&t.id))
+            .filter(|t| !quests::closed(t, &self.progress))
             .filter(|t| self.raid.source == Source::Picked || !self.raid.kappa_only || t.kappa_required)
             .filter(|t| match self.raid.source {
                 Source::Picked => self.progress.raid_picked.contains(&t.id),
@@ -485,7 +485,7 @@ impl App {
                 .tasks
                 .data
                 .iter()
-                .filter(|t| quests::for_faction(t, &self.progress) && !self.progress.is_done(&t.id))
+                .filter(|t| quests::for_faction(t, &self.progress) && !quests::closed(t, &self.progress))
                 .filter(|t| !self.progress.raid_picked.contains(&t.id))
                 .filter(|t| name_matches(&q, &t.id, &t.name, "", &self.alt_tasks))
                 .collect();
@@ -509,6 +509,7 @@ impl App {
                         let s = match st {
                             State::Active => tr("прийнято"),
                             State::Available => tr("доступний"),
+                            State::Failed => tr("провалено"),
                             _ => tr("ще недоступний"),
                         };
                         ui.label(theme::small(format!("{} · {}", t.trader.name, s)));

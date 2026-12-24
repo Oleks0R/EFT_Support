@@ -78,15 +78,16 @@ pub enum TaskStatus {
 impl Member {
     pub fn status(&self, task_id: &str) -> TaskStatus {
         match self.tasks_progress.iter().find(|t| t.id == task_id) {
-            Some(t) if t.complete => TaskStatus::Done,
+            // Провалений квест може бути позначений ще й завершеним — провал головніший.
             Some(t) if t.failed => TaskStatus::Failed,
+            Some(t) if t.complete => TaskStatus::Done,
             Some(t) if t.active => TaskStatus::Active,
             _ => TaskStatus::None,
         }
     }
 
     pub fn completed_count(&self) -> usize {
-        self.tasks_progress.iter().filter(|t| t.complete).count()
+        self.tasks_progress.iter().filter(|t| t.complete && !t.failed).count()
     }
 
     pub fn name(&self) -> &str {
@@ -222,7 +223,7 @@ mod tests {
     #[test]
     fn parses_team() {
         let json = r#"{"success":true,"data":[{"tasksProgress":[{"id":"t1","complete":true},
-            {"id":"t2","complete":false,"active":true}],"taskObjectivesProgress":[],"hideoutModulesProgress":[],
+            {"id":"t2","complete":false,"active":true},{"id":"t4","complete":true,"failed":true}],"taskObjectivesProgress":[],"hideoutModulesProgress":[],
             "hideoutPartsProgress":[],"tradersProgress":[],"displayName":"Rat","userId":"u1","playerLevel":20,
             "gameEdition":1,"pmcFaction":"USEC"}],"meta":{"self":"u1","hiddenTeammates":[]}}"#;
         let env: Envelope<Vec<Member>> = serde_json::from_str(json).unwrap();
@@ -230,6 +231,8 @@ mod tests {
         assert_eq!(m.status("t1"), TaskStatus::Done);
         assert_eq!(m.status("t2"), TaskStatus::Active);
         assert_eq!(m.status("t3"), TaskStatus::None);
+        assert_eq!(m.status("t4"), TaskStatus::Failed);
+        assert_eq!(m.completed_count(), 1);
         assert_eq!(env.meta.unwrap()["self"], "u1");
     }
 
