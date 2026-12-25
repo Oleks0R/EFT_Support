@@ -25,11 +25,18 @@ impl Release {
 const RELEASES: &[Release] = &[
     Release {
         version: "0.4.26",
-        changes: &[(
-            "На «Мапах» та екрані рейду видно всі квести локації, навіть без точок на мапі (напр., «убити ЧВК на Маяку»).",
-            "«Maps» and the raid screen now list every quest of the location, even those without points on the map (e.g. «kill PMCs on Lighthouse»).",
-            "На «Картах» и экране рейда видны все квесты локации, даже без точек на карте (напр., «убить ЧВК на Маяке»).",
-        )],
+        changes: &[
+            (
+                "На «Мапах» та екрані рейду видно всі квести локації, навіть без точок на мапі (напр., «убити ЧВК на Маяку»).",
+                "«Maps» and the raid screen now list every quest of the location, even those without points on the map (e.g. «kill PMCs on Lighthouse»).",
+                "На «Картах» и экране рейда видны все квесты локации, даже без точек на карте (напр., «убить ЧВК на Маяке»).",
+            ),
+            (
+                "План рейду показує й квести, які ви могли взяти до появи логів. Кнопка «Позначити прийнятим» додає квест і його предмети в план.",
+                "The raid plan also shows quests you may have accepted before the logs began. «Mark as accepted» adds the quest and its items to the plan.",
+                "План рейда показывает и квесты, которые вы могли взять до появления логов. Кнопка «Отметить принятым» добавляет квест и его предметы в план.",
+            ),
+        ],
     },
     Release {
         version: "0.4.25",

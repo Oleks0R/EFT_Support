@@ -301,7 +301,7 @@ impl App {
                         ui.set_max_width(ui.available_width() - 34.0);
                         ui.add(egui::Label::new(&t.name).truncate());
                         let pts = if *n > 0 { tf!("точок: {}", n) } else { tr("без точок на мапі").into() };
-                        ui.label(theme::small(format!("{} · {}", t.trader.name, pts)));
+                        ui.add(egui::Label::new(theme::small(format!("{} · {}", t.trader.name, pts))).truncate());
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if theme::icon_button(ui, theme::I_CHECK, tr("Позначити виконаним")).clicked() {
@@ -380,6 +380,14 @@ impl App {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             self.mode_warning(ui);
             theme::section(ui, theme::I_QUESTS, tr("Ваші квести тут"), |ui| self.map_quest_rows(ui, map, true));
+            let doubt = self.maybe_taken(&map.id);
+            if !doubt.is_empty() {
+                ui.add_space(8.0);
+            }
+            if let Some(id) = raid::doubt_list(ui, &doubt) {
+                let ctx = ui.ctx().clone();
+                self.set_taken(&ctx, &id, true);
+            }
             if !need.keys.is_empty() || !farm.is_empty() {
                 ui.add_space(8.0);
                 theme::section(ui, theme::I_KEY, tr("Ключі"), |ui| {

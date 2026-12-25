@@ -251,6 +251,32 @@ impl App {
         }
     }
 
+    /// Квести мапи, які могли бути взяті ще до найдавніших логів: гра вже дає їх узяти,
+    /// а запису «прийнято» немає. Без них план рейду мовчки пропускав би справжні завдання.
+    pub(super) fn maybe_taken(&self, map_id: &str) -> Vec<Task> {
+        let level = self.progress.level();
+        let mut out: Vec<Task> = self
+            .tasks
+            .data
+            .iter()
+            .filter(|t| quests::for_faction(t, &self.progress) && touches(t, map_id))
+            .filter(|t| quests::state(t, &self.progress, level) == State::Available)
+            .cloned()
+            .collect();
+        // Спершу ті, що мають точне місце: туди треба йти й, можливо, щось нести.
+        let vague = |t: &Task| t.objectives.iter().all(|o| o.points_on(map_id).is_empty());
+        out.sort_by(|a, b| vague(a).cmp(&vague(b)).then(a.name.cmp(&b.name)));
+        out
+    }
+
+    /// Гравець підтвердив, що квест узято (або що це не так).
+    pub(super) fn set_taken(&mut self, ctx: &egui::Context, id: &str, on: bool) {
+        let mode = self.progress.game_mode.clone();
+        self.progress.set_active_in(&mode, id, on);
+        self.progress.save();
+        self.tracker_push(ctx, id, if on { "active" } else { "uncompleted" });
+    }
+
     fn plan_tasks(&self) -> Vec<&Task> {
         self.tasks
             .data
@@ -408,7 +434,7 @@ impl App {
                     );
                     return;
                 }
-                self.raid_plan(ui, None, tasks, &mut actions);
+                self.raid_plan(ui, None, tasks, Vec::new(), &mut actions);
                 return;
             }
             let Some(map) = self
@@ -422,7 +448,8 @@ impl App {
                 return;
             };
             let tasks: Vec<Task> = self.plan_tasks().into_iter().filter(|t| touches(t, &map.id)).cloned().collect();
-            self.raid_plan(ui, Some(&map), tasks, &mut actions);
+            let doubt = if self.raid.source == Source::Active { self.maybe_taken(&map.id) } else { Vec::new() };
+            self.raid_plan(ui, Some(&map), tasks, doubt, &mut actions);
         });
 
         for a in actions {
@@ -433,6 +460,10 @@ impl App {
                 }
                 RaidAction::OpenMap(id) => self.open_live_map(&id),
                 RaidAction::Step(id, a) => self.step_action(&id, a),
+                RaidAction::Take(id) => {
+                    let ctx = ui.ctx().clone();
+                    self.set_taken(&ctx, &id, true);
+                }
                 RaidAction::Pick(id) => {
                     if !self.progress.raid_picked.contains(&id) {
                         self.progress.raid_picked.push(id);
@@ -668,7 +699,7 @@ impl App {
     }
 
     /// План рейду: для однієї мапи або (`map` = `None`) для вибраних квестів на всіх мапах.
-    fn raid_plan(&mut self, ui: &mut egui::Ui, map: Option<&MapInfo>, tasks: Vec<Task>, actions: &mut Vec<RaidAction>) {
+    fn raid_plan(&mut self, ui: &mut egui::Ui, map: Option<&MapInfo>, tasks: Vec<Task>, doubt: Vec<Task>, actions: &mut Vec<RaidAction>) {
         let on = |o: &Objective| map.is_none_or(|m| o.on_map(&m.id));
         let picked = map.is_none();
         // Мапи плану: на них шукаємо ключі для фарму.
@@ -754,6 +785,9 @@ impl App {
         let missing = keys.values().filter(|k| !owned(k)).count();
         let todo = tf!("Що зробити ({})", tasks.len());
         let take = if missing > 0 { tf!("Що взяти · бракує ключів: {}", missing) } else { tr("Що взяти").to_string() };
+        if let Some(id) = doubt_list(ui, &doubt) {
+            actions.push(RaidAction::Take(id));
+        }
         theme::segmented(ui, &mut self.raid.plan_view, &[(PlanView::Todo, todo.as_str()), (PlanView::Bring, take.as_str())]);
         ui.add_space(8.0);
         if self.raid.plan_view == PlanView::Todo {
@@ -920,12 +954,40 @@ impl App {
         });
     }
 }
+
+/// Згортний список квестів, які могли бути взяті до появи логів. Повертає підтверджений.
+pub(super) fn doubt_list(ui: &mut egui::Ui, doubt: &[Task]) -> Option<String> {
+    if doubt.is_empty() {
+        return None;
+    }
+    let mut take = None;
+    let head = RichText::new(tf!("Можливо, ви їх уже взяли ({})", doubt.len())).color(GOLD);
+    egui::CollapsingHeader::new(head).id_salt("doubt_quests").default_open(true).show(ui, |ui| {
+        ui.add(egui::Label::new(theme::small(tr("У логах гри немає запису, що ці квести прийнято: можливо, ви взяли їх раніше, ніж почалися логи. Позначте взяті — вони та їхні предмети з'являться в плані."))).wrap());
+        egui::ScrollArea::vertical().id_salt("doubt_scroll").max_height(180.0).auto_shrink([false, true]).show(ui, |ui| {
+            for t in doubt {
+                ui.horizontal(|ui| {
+                    if theme::icon_button(ui, theme::I_CHECK, tr("Позначити прийнятим")).clicked() {
+                        take = Some(t.id.clone());
+                    }
+                    let goals: Vec<String> = t.objectives.iter().map(|o| format!("• {}", o.description)).collect();
+                    ui.add(egui::Label::new(format!("{} · {}", t.name, t.trader.name)).truncate()).on_hover_text(goals.join("\n"));
+                });
+            }
+        });
+    });
+    ui.add_space(6.0);
+    take
+}
+
 enum RaidAction {
     /// Кнопка кроку квесту: (квест, що зробити).
     Step(String, StepAction),
     OpenTask(String),
     OpenMap(String),
     Pick(String),
+    /// Квест уже прийнято в грі, хоч у логах цього немає.
+    Take(String),
     Unpick(String),
     ClearPicked,
     SetKey(String, bool),

@@ -1625,6 +1625,10 @@ impl App {
                 self.progress.save();
                 self.tracker_write(ui.ctx(), &id, done);
             }
+            Some(QuestAction::SetActive(id, on)) => {
+                let ctx = ui.ctx().clone();
+                self.set_taken(&ctx, &id, on);
+            }
             Some(QuestAction::SetFailed(id, failed)) => {
                 let mode = self.progress.game_mode.clone();
                 self.progress.set_failed_in(&mode, &id, failed);
@@ -1798,6 +1802,8 @@ enum QuestAction {
     SetDone(String, bool),
     /// Кнопка кроку квесту: точки на мапі або фото.
     Step(String, steps::StepAction),
+    /// Позначити квест прийнятим або зняти позначку.
+    SetActive(String, bool),
     /// Позначити квест проваленим або зняти позначку.
     SetFailed(String, bool),
     /// Додати квест у план рейду або прибрати з нього.
@@ -2030,6 +2036,18 @@ fn task_buttons(ui: &mut egui::Ui, task: &Task, state: State, progress: &Progres
     if ui.add(btn).on_hover_text(hint).clicked() {
         *action = Some(QuestAction::SetDone(task.id.clone(), !done));
     }
+    if matches!(state, State::Active | State::Available) {
+        let on = state == State::Active;
+        let (label, fill, fg, hint) = if on {
+            (tr("Прийнято"), theme::ACCENT_BG, GOLD, tr("Натисніть, щоб зняти позначку"))
+        } else {
+            (tr("Позначити прийнятим"), theme::CARD_HI, theme::TEXT, tr("Квест уже взято в грі, але в логах цього немає"))
+        };
+        let b = egui::Button::new(RichText::new(theme::with_icon(theme::I_DOT, label)).color(fg)).fill(fill).min_size(egui::vec2(0.0, 32.0));
+        if ui.add(b).on_hover_text(hint).clicked() {
+            *action = Some(QuestAction::SetActive(task.id.clone(), !on));
+        }
+    }
     // Провал через інший квест рахується сам: тут його не зняти.
     let recorded = progress.failed_recorded(&task.id);
     if matches!(state, State::Active | State::Available) || (state == State::Failed && recorded) {
@@ -2079,12 +2097,11 @@ fn task_details(
     // Вузька панель у дереві: кнопки під назвою, ланцюжок видно на самому дереві.
     compact: bool,
 ) -> Option<QuestAction> {
-    let done = state == State::Done;
     let mut action = None;
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         theme::card(ui, |ui| {
             // Поруч із назвою всі кнопки вміщаються лише в широкому вікні.
-            let below = compact || ui.available_width() < 900.0;
+            let below = compact || ui.available_width() < 1100.0;
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.label(theme::title(&task.name));
@@ -2111,13 +2128,11 @@ fn task_details(
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| task_buttons(ui, task, state, progress, in_plan, &mut action));
             }
-            if !done || task.kappa_required || task.lightkeeper_required {
+            if !matches!(state, State::Done | State::Active) || task.kappa_required || task.lightkeeper_required {
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
                 match state {
-                    State::Active => {
-                        theme::chip(ui, theme::with_icon(theme::I_DOT, tr("Прийнято")), GOLD, theme::ACCENT_BG);
-                    }
+                    State::Active => {}
                     State::Available => {
                         theme::chip(ui, theme::with_icon(theme::I_DOT, tr("Доступний")), theme::BLUE, theme::BLUE_BG);
                     }
