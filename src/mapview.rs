@@ -503,7 +503,7 @@ impl MapView {
                 let mut opts: Vec<(Option<usize>, &str)> = vec![(None, tr("Основний"))];
                 for (i, l) in meta.layers.iter().enumerate() {
                     if !l.name.is_empty() {
-                        opts.push((Some(i), l.name.as_str()));
+                        opts.push((Some(i), crate::place_notes::floor_name(&meta.key, &l.name)));
                     }
                 }
                 theme::segmented(ui, &mut self.layer, &opts);

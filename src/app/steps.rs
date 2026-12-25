@@ -7,8 +7,9 @@ use super::{App, GOLD, GREEN, RED, collect, fmt_count, theme};
 use crate::api::{ItemRef, MapInfo, Named, Objective, Task};
 use crate::i18n::tr;
 use crate::images::ImageCache;
-use crate::mapview::MapMeta;
+use crate::mapview::{self, MapMeta};
 use crate::photos::Index;
+use crate::place_notes;
 use super::photo_view::PhotoView;
 
 pub(super) struct StepCtx<'a> {
@@ -48,6 +49,56 @@ pub(super) fn has_place(o: &Objective, maps: &[&Named]) -> bool {
         || maps.iter().any(|m| !o.points_on(&m.id).is_empty())
 }
 
+/// Де саме місце: підказка (будівля, поверх, кімната) або хоча б поверх з координат.
+fn place(task: &Task, number: usize, o: &Objective, maps: &[&Named], ctx: &StepCtx) -> Option<String> {
+    if let Some(n) = place_notes::note(&task.id, number) {
+        return Some(n.into());
+    }
+    let [m] = maps else { return None };
+    floor(o, ctx.maps.iter().find(|i| i.id == m.id)?, ctx.metas).map(Into::into)
+}
+
+/// Поверх, якщо всі точки кроку на ньому.
+fn floor<'a>(o: &Objective, map: &MapInfo, metas: &'a [MapMeta]) -> Option<&'a str> {
+    let meta = mapview::meta_for(metas, map)?;
+    let mut floors = o.points_on(&map.id).into_iter().map(|p| meta.floor_of(p));
+    let first = floors.next()??;
+    let name = meta.layers[first].name.as_str();
+    (floors.all(|f| f == Some(first)) && !name.is_empty()).then(|| place_notes::floor_name(&meta.key, name))
+}
+
+/// Рядок «де саме» під кроком; клік відкриває сторінку квесту у вікі.
+fn place_row(ui: &mut egui::Ui, task: &Task, number: usize, text: &str) {
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        ui.label(RichText::new(theme::I_PIN).size(13.0).color(GOLD));
+        let label = egui::Label::new(RichText::new(text).size(13.0).color(GOLD)).wrap();
+        let link = task.wiki_link.as_deref().filter(|_| place_notes::note(&task.id, number).is_some());
+        let Some(link) = link else {
+            ui.add(label);
+            return;
+        };
+        let r = ui.add(label.sense(egui::Sense::click())).on_hover_cursor(egui::CursorIcon::PointingHand);
+        if r.on_hover_text(tr("За Escape from Tarkov Wiki (CC BY-NC-SA). Клік — відкрити сторінку квесту.")).clicked() {
+            let _ = open::that(link);
+        }
+    });
+}
+
+/// Те саме для екрана рейду: крок на відомій мапі.
+pub(super) fn place_on(ui: &mut egui::Ui, task: &Task, o: &Objective, map: &MapInfo, metas: &[MapMeta]) {
+    let number = number(task, o);
+    let text = place_notes::note(&task.id, number).or_else(|| floor(o, map, metas));
+    if let Some(t) = text {
+        place_row(ui, task, number, t);
+    }
+}
+
+/// Номер кроку у квесті: у списку можуть бути не всі кроки.
+fn number(task: &Task, o: &Objective) -> usize {
+    task.objectives.iter().position(|x| std::ptr::eq(x, o)).unwrap_or(0)
+}
+
 /// Кнопки мап і фото під текстом кроку.
 fn step_side(
     ui: &mut egui::Ui,
@@ -58,7 +109,7 @@ fn step_side(
     ctx: &StepCtx,
     action: &mut Option<StepAction>,
 ) {
-    let number = task.objectives.iter().position(|x| std::ptr::eq(x, o)).unwrap_or(0);
+    let number = number(task, o);
     ui.horizontal_wrapped(|ui| {
         for m in maps {
             let n = o.points_on(&m.id).len();
@@ -132,6 +183,10 @@ pub(super) fn steps(
                 }
                 if !meta.is_empty() {
                     ui.label(theme::small(meta.join(" · ")));
+                }
+                let number = number(task, o);
+                if let Some(t) = place(task, number, o, &maps, ctx) {
+                    place_row(ui, task, number, &t);
                 }
                 if let Some((item, count, what, alts)) = step_item(o) {
                     ui.horizontal_wrapped(|ui| {

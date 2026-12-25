@@ -1,0 +1,240 @@
+# Де саме місце кроку: будівля, поверх, кімната. Переказ за Escape from Tarkov Wiki (CC BY-NC-SA).
+# id квесту | кроки (з 1) | українською | English | по-русски
+# --- Таможня
+5936da9e86f7742d65037edf|1|Бензовоз на будові, двері водія (потрібен ключ). Ключ: 3-поверховий гуртожиток, 2 поверх, кімната 205, сині куртки|Fuel tanker at the construction site, driver’s door (key needed). The key: three-story dorms, 2nd floor, room 205, blue jackets|Бензовоз на стройке, дверь водителя (нужен ключ). Ключ: 3-этажное общежитие, 2 этаж, комната 205, синие куртки
+59674eb386f774539f14813a|1|Червоний склад на сході, кабінет угорі металевих сходів, друга кімната (двері вибити), стіл|Red warehouse in the east, office up the metal stairs, second room (breach the door), desk|Красный склад на востоке, кабинет наверху металлической лестницы, вторая комната (дверь выбить), стол
+5967725e86f774601a446662|1|3-поверховий гуртожиток, 2 поверх, кімната 203, під ліжком|Three-story dorms, 2nd floor, room 203, under the bed|3-этажное общежитие, 2 этаж, комната 203, под кроватью
+59689fbd86f7740d137ebfc4|1|2-поверховий гуртожиток, 2 поверх, кімната 206|Two-story dorms, 2nd floor, room 206|2-этажное общежитие, 2 этаж, комната 206
+5969f9e986f7741dde183a50|1,3|2-поверховий гуртожиток, 1 поверх, кімната 114, кейс на сейфі|Two-story dorms, 1st floor, room 114, the case is on the safe|2-этажное общежитие, 1 этаж, комната 114, кейс на сейфе
+5979eee086f774311955e614|1|3-поверховий гуртожиток, 3 поверх, кімната 303, на столі|Three-story dorms, 3rd floor, room 303, on the desk|3-этажное общежитие, 3 этаж, комната 303, на столе
+5979eee086f774311955e614|3|3-поверховий гуртожиток, 3 поверх, кімната 303, те саме місце|Three-story dorms, 3rd floor, room 303, the same spot|3-этажное общежитие, 3 этаж, комната 303, то же место
+5979f9ba86f7740f6c3fe9f2|1,2|Залізничний вагон на заході мапи, біля піддонів у кутках|Train car in the west of the map, by the pallets in the corners|Железнодорожный вагон на западе карты, у поддонов в углах
+597a0b2986f77426d66c0633|1,2|3-поверховий гуртожиток, 2 поверх, кімната 220: флешка в ноутбуці на столі, лист між теками на полиці|Three-story dorms, 2nd floor, room 220: flash drive in the laptop on the desk, letter between the binders on the shelf|3-этажное общежитие, 2 этаж, комната 220: флешка в ноутбуке на столе, письмо между папками на полке
+5a27bafb86f7741c73584017|1|Лабораторія, 2 поверх, зона дослідів, будь-який стіл|Laboratory, 2nd floor, experiments area, any table|Лаборатория, 2 этаж, зона опытов, любой стол
+5ac3462b86f7741d6118b983|1,2|Червоний склад, кабінет директора, друга кімната (двері вибити)|Red warehouse, director’s office, second room (breach the door)|Красный склад, кабинет директора, вторая комната (дверь выбить)
+5b478ff486f7744d184ecbbf|5|Лабораторія, 2 поверх, зона дослідів, столи в кутках|Laboratory, 2nd floor, experiments area, corner tables|Лаборатория, 2 этаж, зона опытов, столы в углах
+5b4795fb86f7745876267770|1|3-поверховий гуртожиток, 3 поверх, кухня (велика кімната без дверей), відкрита мікрохвильовка|Three-story dorms, 3rd floor, kitchen (big room without a door), open microwave|3-этажное общежитие, 3 этаж, кухня (большая комната без двери), открытая микроволновка
+5b4795fb86f7745876267770|2|Лісопилка, дерев’яна часівка №2, ліжко біля сейфа|Lumber yard, wooden cabin no. 2, the bed next to the safe|Лесопилка, деревянная времянка №2, кровать рядом с сейфом
+66058cb22cee99303f1ba067|1|База Диких (вихід ZB-1013), 1 поверх, одне з п’яти ліжок|Scav base (ZB-1013 extraction), 1st floor, one of the five beds|База Диких (выход ZB-1013), 1 этаж, одна из пяти кроватей
+66058ccbc7f3584787181478|1|3-поверховий гуртожиток, 2 поверх, двері між кімнатами 209 і 211 (потрібен ключ)|Three-story dorms, 2nd floor, the door between rooms 209 and 211 (key needed)|3-этажное общежитие, 2 этаж, дверь между комнатами 209 и 211 (нужен ключ)
+66058ccbc7f3584787181478|3|Та сама кімната: калюжа крові біля шафи|The same room: the puddle of blood next to the wardrobe|Та же комната: лужа крови у шкафа
+66058ccf06ef1d50a60c1f48|1|3-поверховий гуртожиток, 2 поверх, двері між кімнатами 209 і 211 (потрібен ключ)|Three-story dorms, 2nd floor, the door between rooms 209 and 211 (key needed)|3-этажное общежитие, 2 этаж, дверь между комнатами 209 и 211 (нужен ключ)
+66058ccf06ef1d50a60c1f48|2|Та сама кімната: на підлозі в калюжі крові біля шафи|The same room: on the floor in the puddle of blood next to the wardrobe|Та же комната: на полу в луже крови у шкафа
+66058cd19f59e625462acc90|1|3-поверховий гуртожиток, 2 поверх, двері між 209 і 211 (потрібен ключ), на підлозі біля шафи|Three-story dorms, 2nd floor, the door between 209 and 211 (key needed), on the floor next to the wardrobe|3-этажное общежитие, 2 этаж, дверь между 209 и 211 (нужен ключ), на полу у шкафа
+67e993b1ac26bf29380a320b|1|3-поверховий гуртожиток, 2 поверх, двері між кімнатами 209 і 211 (потрібен ключ)|Three-story dorms, 2nd floor, the door between rooms 209 and 211 (key needed)|3-этажное общежитие, 2 этаж, дверь между комнатами 209 и 211 (нужен ключ)
+67e993b1ac26bf29380a320b|2|Та сама кімната: на підлозі в калюжі крові біля шафи|The same room: on the floor in the puddle of blood next to the wardrobe|Та же комната: на полу в луже крови у шкафа
+6744af0969a58fceba101fed|1|Промзона, північний корпус, 3 поверх, офіс|Industrial plant, northern building, 3rd floor, office|Промзона, северный корпус, 3 этаж, офис
+6744af0969a58fceba101fed|3|Штаб («чорний слон»), 3 поверх|Military headquarters (Black Bishop), 3rd floor|Штаб («черный слон»), 3 этаж
+6745cbee909d2013670a4a55|1|Промзона, північний корпус, 3 поверх, офіс|Industrial plant, northern building, 3rd floor, office|Промзона, северный корпус, 3 этаж, офис
+6745cbee909d2013670a4a55|3|Штаб («чорний слон»), 3 поверх|Military headquarters (Black Bishop), 3rd floor|Штаб («черный слон»), 3 этаж
+675c047fa46173572a0bd878|1|Котельня, 2 поверх, кімната директора (потрібен ключ): полиці, стіл або підлога|Boiler building, 2nd floor, director’s room (key needed): shelves, desk or floor|Котельная, 2 этаж, комната директора (нужен ключ): полки, стол или пол
+675c085d59b0575973005f52|1|Південний корпус промзони, риштування, 4 поверх, ящики в дальньому кутку|Southern plant building, scaffolding, 4th floor, crates in the far corner|Южный корпус промзоны, леса, 4 этаж, ящики в дальнем углу
+675c085d59b0575973005f52|2|Південний корпус промзони, риштування, 3 поверх, розбитий ящик|Southern plant building, scaffolding, 3rd floor, broken crate|Южный корпус промзоны, леса, 3 этаж, разбитый ящик
+675c085d59b0575973005f52|3|Південний корпус промзони, риштування, 2 поверх, ящики в дальньому кутку|Southern plant building, scaffolding, 2nd floor, crates in the far corner|Южный корпус промзоны, леса, 2 этаж, ящики в дальнем углу
+675c085d59b0575973005f52|4|Південний корпус промзони, риштування, 4 поверх, ящики біля сходів|Southern plant building, scaffolding, 4th floor, crates next to the stairs|Южный корпус промзоны, леса, 4 этаж, ящики у лестницы
+675c15fbf7da9792a4059871|1|Північний корпус, 3 поверх, три сині бочки найдалі від сходів|Northern building, 3rd floor, the three blue barrels farthest from the stairs|Северный корпус, 3 этаж, три синие бочки дальше всего от лестницы
+675c15fbf7da9792a4059871|2|Північний корпус, 1 поверх, піддони з цеглою|Northern building, 1st floor, brick pallets|Северный корпус, 1 этаж, поддоны с кирпичом
+675c15fbf7da9792a4059871|3|Південний корпус, 2 поверх, біля труб|Southern building, 2nd floor, by the pipes|Южный корпус, 2 этаж, у труб
+675c15fbf7da9792a4059871|4|Гараж, 1 поверх, бочки перед вантажівкою|Garage, 1st floor, the barrels in front of the truck|Гараж, 1 этаж, бочки перед грузовиком
+675c3582f6ddc329a90f9c6d|1|Склад 17, вхід з півдня, кімната на 2 поверсі: підлога, стіл або за телевізором|Warehouse 17, southern entrance, room on the 2nd floor: floor, table or behind the TV|Склад 17, вход с юга, комната на 2 этаже: пол, стол или за телевизором
+# --- Завод
+59674eb386f774539f14813a|2|2 поверх біля воріт 3|2nd floor near Gate 3|2 этаж у ворот 3
+59689ee586f7740d1570bbd5|2,3|Лабораторія, 2 поверх, вікно другої кімнати|Laboratory, 2nd floor, the window of the second room|Лаборатория, 2 этаж, окно второй комнаты
+597a0e5786f77426d66c0636|1|Офіси, 3 поверх, кімната, двері якої треба вибити: полиця, підлога або шафа|Offices, 3rd floor, the room with a door to breach: shelf, floor or filing cabinet|Офисы, 3 этаж, комната, дверь которой надо выбить: полка, пол или шкаф
+5a68669a86f774255929b4d4|1,2|Офіси, 3 поверх, кімната, двері якої треба вибити|Offices, 3rd floor, the room with a door to breach|Офисы, 3 этаж, комната, дверь которой надо выбить
+5b478eca86f7744642012254|1|Лабораторія, 2 поверх|Laboratory, 2nd floor|Лаборатория, 2 этаж
+666314bd920800278d0f6748|1|Офіси, верх сходів з боку воріт 3, стіна біля зламаного стільця|Offices, top of the stairs on the Gate 3 side, the wall next to a broken chair|Офисы, верх лестницы со стороны ворот 3, стена у сломанного стула
+666314c3acf8442f8b0531a3|3|Офіси, верх сходів з боку воріт 3, навпроти дверей на місток|Offices, top of the stairs on the Gate 3 side, opposite the catwalk door|Офисы, верх лестницы со стороны ворот 3, напротив двери на мостик
+669fa38fad7f1eac2607ed46|1|Лабораторія, 2 поверх, одна з двох кімнат: візок, комод, полиця, холодильник або стіл|Laboratory, 2nd floor, either room: trolley, drawers, shelf, small fridge or desk|Лаборатория, 2 этаж, одна из двух комнат: тележка, комод, полка, холодильник или стол
+669fa38fad7f1eac2607ed46|2|Стара лісопилка на сході, всередині будинку|Old sawmill in the east, inside the house|Старая лесопилка на востоке, внутри дома
+669fa39b91b0a8c9680fc467|1|Підземні тунелі, один із трьох теплообмінників; перший навпроти виходу Диких «Camera Bunker Door»|Underground tunnels, any of three heat exchangers; the first is opposite the «Camera Bunker Door» Scav exit|Подземные туннели, один из трёх теплообменников; первый напротив выхода Диких «Camera Bunker Door»
+669fa3a08b4a64b332041ff7|1|Підземні тунелі, склад TerraGroup біля виходу «Camera Bunker Door» (потрібна картка)|Underground tunnels, TerraGroup storage next to the «Camera Bunker Door» exit (keycard needed)|Подземные туннели, склад TerraGroup у выхода «Camera Bunker Door» (нужна карта)
+669fa3a3ad7f1eac2607ed48|1|Усередині виходу «Med Tent Gate» (потрібен ключ від аварійного виходу)|Inside the «Med Tent Gate» extraction (emergency exit key needed)|Внутри выхода «Med Tent Gate» (нужен ключ от аварийного выхода)
+669fa3a3ad7f1eac2607ed48|3|2 поверх, кімната Санітара навпроти лабораторного блоку G22 (потрібна картка з синьою міткою)|2nd floor, Sanitar’s room opposite the laboratory block G22 (blue-marked keycard needed)|2 этаж, комната Санитара напротив лабораторного блока G22 (нужна карта с синей меткой)
+66aa74571e5e199ecd094f18|2|Лабораторія, 2 поверх: склад або зона дослідів|Laboratory, 2nd floor: storage room or experiments area|Лаборатория, 2 этаж: склад или зона опытов
+66aa74571e5e199ecd094f18|3|Комора під лабораторією|The storage room below the laboratory|Подсобка под лабораторией
+66b38e144f2ab7cc530c3fe7|1|Офіси, 3 поверх, кімната, двері якої треба вибити|Offices, 3rd floor, the room with a door to breach|Офисы, 3 этаж, комната, дверь которой надо выбить
+66b38e144f2ab7cc530c3fe7|2|3-поверховий гуртожиток, внутрішні сходи між 1 і 2 поверхом|Three-story dorms, inner stairs between the 1st and 2nd floor|3-этажное общежитие, внутренняя лестница между 1 и 2 этажом
+# --- Берег
+5a03296886f774569778596a|1|Східне крило, 2 поверх, кімната 220 (завжди відчинена)|East wing, 2nd floor, room 220 (always open)|Восточное крыло, 2 этаж, комната 220 (всегда открыта)
+5a03296886f774569778596a|3|Західне крило, 2 поверх, кімната 219; можна зазирнути з балкона кімнати 220|West wing, 2nd floor, room 219; you can also look in from the balcony of room 220|Западное крыло, 2 этаж, комната 219; можно заглянуть с балкона комнаты 220
+5a27ba1c86f77461ea5a3c56|3|Санаторій, східне крило, 3 поверх, кімната 321|Health resort, east wing, 3rd floor, room 321|Санаторий, восточное крыло, 3 этаж, комната 321
+5a27bb1e86f7741f27621b7e|1|Східне крило, 3 поверх, кімната 306, ноутбук на стільці (ключ від 306, або від 308 через балкон)|East wing, 3rd floor, room 306, laptop on the chair (key to 306, or to 308 via the balcony)|Восточное крыло, 3 этаж, комната 306, ноутбук на стуле (ключ от 306 или от 308 через балкон)
+5a27bb3d86f77411ea361a21|1,2|Східне крило, 1 поверх, кімната 108, на синіх бочках|East wing, 1st floor, room 108, on top of the blue barrels|Восточное крыло, 1 этаж, комната 108, на синих бочках
+5a27bb3d86f77411ea361a21|4|Західне крило, підвал, біля басейну|West wing, basement, near the pool|Западное крыло, подвал, у бассейна
+5a27bc3686f7741c73584026|1|Адміністративний корпус (театр), верхній поверх, офіс зі східного боку, на столі|Administration part (theatre wing), top floor, office on the eastern side, on the desk|Административный корпус (театр), верхний этаж, офис с восточной стороны, на столе
+5a27bc6986f7741c7358402b|1|Східне крило, 3 поверх, кімната 328 (потрібен ключ), на комп’ютері під телевізором|East wing, 3rd floor, room 328 (key needed), on top of the PC below the TV|Восточное крыло, 3 этаж, комната 328 (нужен ключ), на компьютере под телевизором
+5a68663e86f774501078f78a|1|Західне крило, 3 поверх, кімната 306, підвіконня|West wing, 3rd floor, room 306, windowsill|Западное крыло, 3 этаж, комната 306, подоконник
+5ac3467986f7741d6224abc2|1,2|Дах західного крила санаторію|Roof of the health resort west wing|Крыша западного крыла санатория
+5ac3467986f7741d6224abc2|3,4|Метеостанція|Weather station|Метеостанция
+5d25e4ad86f77443e625e387|1,2|Західне крило, 3 поверх, кімната 303 (завжди відчинена), нижня шухляда тумбочки|West wing, 3rd floor, room 303 (always open), bottom drawer of the nightstand|Западное крыло, 3 этаж, комната 303 (всегда открыта), нижний ящик тумбочки
+5eda19f0edce541157209cee|1|Біля швидкої перед санаторієм|Next to the ambulance at the health resort|У скорой возле санатория
+5eda19f0edce541157209cee|2|Задній двір зачиненого котеджу|Backyard of the locked cottage|Задний двор закрытого коттеджа
+5eda19f0edce541157209cee|3|Перед офісом на пірсі|In front of the office building at the pier|Перед офисом на пирсе
+5edab736cc183c769d778bc2|1|Під хвостом гелікоптера перед санаторієм|Under the tail of the helicopter in front of the resort|Под хвостом вертолёта перед санаторием
+5edab736cc183c769d778bc2|2|Перед офісом на пірсі|In front of the office building at the pier|Перед офисом на пирсе
+5edab736cc183c769d778bc2|3|Задній двір зачиненого котеджу|Backyard of the locked cottage|Задний двор закрытого коттеджа
+5edaba7c0c502106f869bc02|1|Офіс на пірсі, 2 поверх, на шафі|Office building at the pier, 2nd floor, on top of the wardrobe|Офис на пирсе, 2 этаж, на шкафу
+5edaba7c0c502106f869bc02|3|Зачинена вілла на заході (ключ від задніх дверей), 2 поверх, кімната ліворуч, вазон на столі|Locked villa in the west (back door key), 2nd floor, left room, potted plant on the table|Закрытая вилла на западе (ключ от задней двери), 2 этаж, комната слева, горшок с цветком на столе
+5edabd13218d181e29451442|1|Біля швидкої перед санаторієм|Next to the ambulance at the health resort|У скорой возле санатория
+5edabd13218d181e29451442|2|Задній двір зачиненого котеджу|Backyard of the locked cottage|Задний двор закрытого коттеджа
+5edabd13218d181e29451442|3|Перед офісом на пірсі|In front of the office building at the pier|Перед офисом на пирсе
+5f04886a3937dc337a6b8238|1|Східне крило, 1 поверх, кімната 110 (потрібен ключ із синьою міткою)|East wing, 1st floor, room 110 (blue-taped key needed)|Восточное крыло, 1 этаж, комната 110 (нужен ключ с синей меткой)
+665eeca45d86b6c8aa03c79d|1,2|Санаторій, західне крило, підвал, кімната біля басейну: підлога, холодильник або шафка|Health resort, west wing, basement, room near the pool: floor, fridge or locker|Санаторий, западное крыло, подвал, комната у бассейна: пол, холодильник или шкафчик
+66631493312343839d032d22|1|Церква в селі на болоті, біля столу|The church in the swamp village, at the table|Церковь в деревне на болоте, у стола
+66631493312343839d032d22|2|Санаторій, східне крило, 3 поверх, кімната 321, ванна|Health resort, east wing, 3rd floor, room 321, bathtub|Санаторий, восточное крыло, 3 этаж, комната 321, ванна
+666314bd920800278d0f6748|3|Верх маяка біля пірса|Top of the lighthouse near the pier|Верх маяка у пирса
+666314c3acf8442f8b0531a3|2|Верх маяка біля пірса|Top of the lighthouse near the pier|Верх маяка у пирса
+6740a15566e6a521aa051b15|1|Офіс на пірсі, 1 або 2 поверх (кілька можливих місць)|Office building at the pier, 1st or 2nd floor (several possible spots)|Офис на пирсе, 1 или 2 этаж (несколько возможных мест)
+67a096577e86e067eb045733|1,2|Санаторій, західне крило, підвал, двері переходу в Лабіринт (потрібен ключ)|Health resort, west wing, basement, the door of the transit to The Labyrinth (key needed)|Санаторий, западное крыло, подвал, дверь перехода в Лабиринт (нужен ключ)
+67a0970744893b9f3f0d9b68|1|Санаторій, західне крило, підвал (потрібні ключ від дверей і картка доступу)|Health resort, west wing, basement (door key and access keycard needed)|Санаторий, западное крыло, подвал (нужны ключ от двери и карта доступа)
+# --- Развязка
+5ae4493d86f7744b8e15aa8f|1|ТРЦ ULTRA, 1 поверх, офіс логістики OLI (потрібен ключ), полиця ліворуч|ULTRA mall, 1st floor, OLI logistics office (key needed), shelf on the left|ТРЦ ULTRA, 1 этаж, офис логистики OLI (нужен ключ), полка слева
+5ae448e586f7744dcf0c2a67|1,2,3,4,5|ТРЦ ULTRA, 1 поверх|ULTRA mall, 1st floor|ТРЦ ULTRA, 1 этаж
+5ae4493486f7744efa289417|1|Коридор на північ від Goshan, комп’ютерна кімната|Corridor north of Goshan, computer room|Коридор к северу от Goshan, компьютерная комната
+5ae4493486f7744efa289417|3|Офіс IDEA ліворуч одразу за головним входом, комп’ютерна кімната, стіл у центрі|IDEA office on the left right after the main entrance, computer room, center desk|Офис IDEA слева сразу за главным входом, компьютерная комната, стол в центре
+5ae4498786f7744bde357695|1|2 поверх, магазин «Музей истории», купа книжок на підлозі|2nd floor, «Museum of History» store, pile of books on the floor|2 этаж, магазин «Музей истории», стопка книг на полу
+5ae4498786f7744bde357695|2|1 поверх, книгарня, середній стелаж, нижній ряд із книжками|1st floor, book store, middle shelf, the lowest row with books|1 этаж, книжный магазин, средний стеллаж, нижний ряд с книгами
+5b478b1886f7744d1b23c57d|1,2|Магазин «Avokado», купа сміття|«Avokado» store, garbage pile|Магазин «Avokado», куча мусора
+5b478b1886f7744d1b23c57d|3|Надворі, купа сміття біля сцени перед входом ULTRA|Outside, garbage pile next to the stage in front of ULTRA|Снаружи, куча мусора у сцены перед входом ULTRA
+63966ff54c3ef01b6f3ffad8|2|1 поверх, Kiba Arms, ящик за ґратами (потрібні світло й два ключі)|1st floor, Kiba Arms, crate behind the grate (power and two keys needed)|1 этаж, Kiba Arms, ящик за решёткой (нужны свет и два ключа)
+63966ff54c3ef01b6f3ffad8|3|Усередині виходу «Saferoom Exfil», на дивані|Inside the «Saferoom Exfil» extraction, on the couch|Внутри выхода «Saferoom Exfil», на диване
+666314bc1d3ec95634095e77|1|ТРЦ ULTRA, 2 поверх, магазин «Музей истории» (кілька можливих місць)|ULTRA mall, 2nd floor, «Museum of History» store (several possible spots)|ТРЦ ULTRA, 2 этаж, магазин «Музей истории» (несколько возможных мест)
+# --- Резерв
+5d25e4d586f77443e625e388|1|Північно-західний підземний склад із літерою «Д», клітки з ящиками праворуч|North-western underground warehouse marked «Д», the cages with crates on the right|Северо-западный подземный склад с буквой «Д», клетки с ящиками справа
+5ede55112c95834b583f052a|2|Центр підземного бункера|The center of the underground bunker|Центр подземного бункера
+6086c852c945025d41566124|1,5|Біля виходу «Scav Lands»|Near the «Scav Lands» extraction|У выхода «Scav Lands»
+6086c852c945025d41566124|2,6|Усередині ремонтного корпусу («білий кінь»)|Inside the repair building (White Knight)|Внутри ремонтного корпуса («белый конь»)
+6086c852c945025d41566124|3,7|Зачинена кімната RB-ST (потрібен ключ)|The locked RB-ST room (key needed)|Закрытая комната RB-ST (нужен ключ)
+6086c852c945025d41566124|4,8|Біля виходу Диких «Checkpoint Fence»|Next to the «Checkpoint Fence» Scav exit|У выхода Диких «Checkpoint Fence»
+60896888e4a85c72ef3fa300|1|Підземна майстерня по дорозі до виходу D-2, за розібраною іржавою трубою|Underground workshop on the way to the D-2 exit, behind the dismantled rusty pipe|Подземная мастерская по пути к выходу D-2, за разобранной ржавой трубой
+60896b7bfa70fc097863b8f5|1,2,3|Командна частина бункера: стіл за склом, полиця в сусідній кімнаті, шафа у великому центральному коридорі|Command part of the bunker: desk in the glassed-in room, shelf in the room next to it, wardrobe in the large central hallway|Командная часть бункера: стол за стеклом, полка в соседней комнате, шкаф в большом центральном коридоре
+60896e28e4a85c72ef3fa301|1|Госпіталь («білий слон»), 2 поверх, кімната RB-KSM, шафа ліворуч, нижня права секція|Hospital (White Bishop), 2nd floor, RB-KSM room, left cabinet, bottom right section|Госпиталь («белый слон»), 2 этаж, комната RB-KSM, шкаф слева, нижняя правая секция
+60896e28e4a85c72ef3fa301|2|Госпіталь («білий слон»), 2 поверх, кімната RB-SMP, підлога між полицями праворуч|Hospital (White Bishop), 2nd floor, RB-SMP room, floor between the right shelves|Госпиталь («белый слон»), 2 этаж, комната RB-SMP, пол между полками справа
+6089732b59b92115597ad789|1|Ремонтний центр («білий кінь»), більший гараж, кімната RB-ST (потрібен ключ), ящик у лівому дальньому кутку|Repair center (White Knight), the bigger garage, RB-ST room (key needed), crate in the back left|Ремонтный центр («белый конь»), большой гараж, комната RB-ST (нужен ключ), ящик в левом дальнем углу
+608974af4b05530f55550c21|1|«Чорна пішка», 4 поверх, ґрати з боку «чорного слона» (завжди відчинено)|Black Pawn, 4th floor, grate door on the Black Bishop side (always open)|«Черная пешка», 4 этаж, решётка со стороны «черного слона» (всегда открыто)
+608974af4b05530f55550c21|2|«Чорна пішка», 3 поверх, кімната RB-OB з боку «чорного слона»|Black Pawn, 3rd floor, RB-OB room on the Black Bishop side|«Черная пешка», 3 этаж, комната RB-OB со стороны «черного слона»
+608974af4b05530f55550c21|3|«Чорна пішка», 2 поверх, ґрати RB-ORB3 з боку «чорного слона»|Black Pawn, 2nd floor, RB-ORB3 grate door on the Black Bishop side|«Черная пешка», 2 этаж, решётка RB-ORB3 со стороны «черного слона»
+608974af4b05530f55550c21|4|«Біла пішка», 4 поверх, ґрати RB-ORB1 з боку «чорної пішки»|White Pawn, 4th floor, RB-ORB1 grate door on the Black Pawn side|«Белая пешка», 4 этаж, решётка RB-ORB1 со стороны «черной пешки»
+608974af4b05530f55550c21|5|«Біла пішка», 2 поверх|White Pawn, 2nd floor|«Белая пешка», 2 этаж
+66ab970848ddbe9d4a0c49a8|1|Камінь біля виходу «RUAF Gate»|The rock next to the «RUAF Gate» extraction|Камень у выхода «RUAF Gate»
+66ab970848ddbe9d4a0c49a8|3|Мішки з піском на даху східного складу з літерою «Д»|Sandbags on top of the eastern warehouse marked «Д»|Мешки с песком на крыше восточного склада с буквой «Д»
+673f61a066e6a521aa04b62b|1|Центр керування польотами («білий король»), 1 поверх, склад: за зеленими ящиками, під столом або в ящику|Airspace control center (White King), 1st floor, storage room: behind the green crates, under the table or in a crate|Центр управления полётами («белый король»), 1 этаж, склад: за зелёными ящиками, под столом или в ящике
+684009026ceedc792c09b2a7|1,2|Сховища з літерою «К», будівля №6 або №4, столи з інструментом|Storage buildings marked «K», no. 6 or no. 4, the workbenches|Хранилища с буквой «К», здание №6 или №4, столы с инструментом
+684009026ceedc792c09b2a7|3,4|Вежа військового КПП на Таможні, 2 поверх, на кріслі|Military checkpoint tower on Customs, 2nd floor, on the armchair|Башня военного КПП на Таможне, 2 этаж, на кресле
+# --- Маяк
+6179ad56c760af5ad2053587|1|Західний будинок біля берега, 2 поверх, перша кімната ліворуч від містка, під ліжком біля вікна|Western house at the shore, 2nd floor, first room on the left from the little bridge, under the bed by the window|Западный дом у берега, 2 этаж, первая комната слева от мостика, под кроватью у окна
+6179b3bdc7560e13d23eeb8d|1|Водоочисна станція, північний корпус №2, лівий офіс нагорі, на столі|Water treatment plant, northern building no. 2, left upstairs office, on the desk|Водоочистная станция, северный корпус №2, левый офис наверху, на столе
+6179b3bdc7560e13d23eeb8d|2|Водоочисна станція, західний корпус №1, лівий офіс нагорі, полиця внизу праворуч|Water treatment plant, western building no. 1, left upstairs office, lower right of the shelf|Водоочистная станция, западный корпус №1, левый офис наверху, полка внизу справа
+6179b4f16e9dd54ac275e407|1|Шале на пагорбі, 1 поверх, стіл праворуч від входу, чорна тека|Chalet on the hill, 1st floor, desk to the right of the entrance, black folder|Шале на холме, 1 этаж, стол справа от входа, чёрная папка
+626bd75c71bd851e971b82a5|1|Дах будь-якого з трьох офісів станції, зовнішні сходи, підійти до драбини|Roof of any of the plant’s three office buildings, outside stairs, walk up to the ladder|Крыша любого из трёх офисов станции, наружная лестница, подойти к пожарной лестнице
+626bd75d5bef5d7d590bd415|1|Станція РЛС на півострові, 1 поверх, двері з червоною табличкою (потрібен ключ)|Radar station on the peninsula, 1st floor, the door with a red sign (key needed)|Станция РЛС на полуострове, 1 этаж, дверь с красной табличкой (нужен ключ)
+626bd75d5bef5d7d590bd415|2|У тому самому кабінеті, на столі в глибині кімнати|In the same office, on the desk at the back of the room|В том же кабинете, на столе в глубине комнаты
+626bd75e47ea7f506e5493c5|1,2|Офісний корпус №1 водоочисної станції, 1 поверх, північно-східний кут (потрібен ключ від операційної)|Water treatment plant office building no. 1, 1st floor, northeast corner (operating room key needed)|Офисный корпус №1 водоочистной станции, 1 этаж, северо-восточный угол (нужен ключ от операционной)
+63966fccac6f8f3c677b9d89|2|Біля західного входу станції: зелений контейнер або синій (на дивані)|Near the plant’s western entrance: the green container or the blue one (on the couch)|У западного входа станции: зелёный контейнер или синий (на диване)
+6a7ae35b2dbf91eb050af95a|5|Верхнє шале, підвал|Upper chalet, basement|Верхнее шале, подвал
+6a7ae35b2dbf91eb050af95a|6|Верхнє шале, 1 поверх, біля головного входу|Upper chalet, 1st floor, next to the main entrance|Верхнее шале, 1 этаж, у главного входа
+6a7ae35b2dbf91eb050af95a|7|Нижнє шале, 1 поверх, їдальня навпроти каміна|Lower chalet, 1st floor, dining area opposite the fireplace|Нижнее шале, 1 этаж, столовая напротив камина
+6a7aef2360157cb5e3029a5f|2|Чорне (південне) шале, підвал, під зеленим металевим столом|Black (southern) chalet, basement, under the green metal table|Чёрное (южное) шале, подвал, под зелёным металлическим столом
+# --- Лабораторія
+5edac63b930f5454f51e128b|1,2|2 поверх, кімната навпроти блоку G22 (потрібна картка з синьою міткою), ноутбук на столі ліворуч|2nd floor, the room opposite block G22 (blue-marked keycard needed), laptop on the left desk|2 этаж, комната напротив блока G22 (нужна карта с синей меткой), ноутбук на столе слева
+639670029113f06a7c3b2377|2,3|1 поверх|1st floor|1 этаж
+66aba85403e0ee3101042877|2|1 рівень, поруч із кімнатою керування|First level, adjacent to the control room|1 уровень, рядом с комнатой управления
+66aba85403e0ee3101042877|3|Підземний вхід перед Климова 16А, малюнок з космонавтом (потрібна картка лабораторії)|Underground entrance in front of Klimova 16A with the cosmonaut painting (Labs keycard needed)|Подземный вход перед Климова 16А, рисунок с космонавтом (нужна карта лаборатории)
+66aba85403e0ee3101042877|5|1 рівень, головна робоча зона|First level, main working area|1 уровень, главная рабочая зона
+66aba85403e0ee3101042877|6|2 рівень, біля виходу «Hangar Gate»|Second level, near the «Hangar Gate» extraction|2 уровень, у выхода «Hangar Gate»
+# --- Улицы Таркова
+638fcd23dc65553116701d33|1|Будівля «ФИНАНС», 2 поверх, перший офіс праворуч, червона тека на підлозі|«ФИНАНС» (FINANCE) building, 2nd floor, first office on the right, red folder on the floor|Здание «ФИНАНС», 2 этаж, первый офис справа, красная папка на полу
+639135534b15ca31f76bc317|1|Автосалон LexOs, 2 поверх, зачинена секція, кабінет директора (два ключі), на столі. Обережно: міни|LexOs dealership, 2nd floor, closed section, director’s office (two keys), on the desk. Beware of mines|Автосалон LexOs, 2 этаж, закрытая секция, кабинет директора (два ключа), на столе. Осторожно: мины
+639135a7e705511c8a4a1b78|1|Приморський 48, 4 поверх, квартира 10; вхід через місток із під’їзду Приморського 46 (потрібен ключ)|Primorsky 48, 4th floor, apartment 10; enter via the skybridge from the Primorsky 46 staircase (key needed)|Приморский 48, 4 этаж, квартира 10; вход через мостик из подъезда Приморского 46 (нужен ключ)
+639135bbc115f907b14700a6|1|Приморський 48, 4 поверх, квартира 10, музична кімната; вхід через місток із Приморського 46 (потрібен ключ)|Primorsky 48, 4th floor, apartment 10, music room; enter via the skybridge from Primorsky 46 (key needed)|Приморский 48, 4 этаж, квартира 10, музыкальная комната; вход через мостик из Приморского 46 (нужен ключ)
+639135bbc115f907b14700a6|2|Музична кімната або сусідня спальня. Темно, а предмет малий: візьміть ліхтарик|Music room or the bedroom next to it. It is dark and the item is small: bring a flashlight|Музыкальная комната или соседняя спальня. Темно, а предмет мелкий: возьмите фонарик
+639135c3744e452011470807|1|Чеканна 15, 3 поверх, камера №1; лише західними сходами (потрібен ключ від ґрат)|Chekannaya 15, 3rd floor, cell no. 1; only via the western staircase (iron gate key needed)|Чеканная 15, 3 этаж, камера №1; только по западной лестнице (нужен ключ от решётки)
+639135c3744e452011470807|2|Готель Pinewood, північний корпус, 2 поверх, кімната 206 (без ключа)|Pinewood hotel, northern building, 2nd floor, room 206 (no key)|Отель Pinewood, северный корпус, 2 этаж, комната 206 (без ключа)
+639135d89444fb141f4e6eea|1|Житловий відділ, 1 або 2 поверх, офіси чи стійка (кілька можливих місць)|Housing department, 1st or 2nd floor, offices or reception (several possible spots)|Жилищный отдел, 1 или 2 этаж, офисы или стойка (несколько возможных мест)
+639135e0fa894f0a866afde6|1|Гараж в автомайстерні LexOs. Обережно: міни|Garage at the LexOs car workshop. Beware of mines|Гараж в автомастерской LexOs. Осторожно: мины
+639135e0fa894f0a866afde6|2|Той самий гараж: під ліжками, на полицях, під візком або в правому дальньому кутку|The same garage: under the beds, on the shelves, under the trolley or in the back right corner|Тот же гараж: под кроватями, на полках, под тележкой или в правом дальнем углу
+639135e8c115f907b14700aa|1|ЖК «Конкордія», підземна парковка, кімната охорони (потрібен ключ); вхід сходами будинку №1|Concordia, basement parking garage, security room (key needed); via the house no. 1 staircase|ЖК «Конкордия», подземная парковка, комната охраны (нужен ключ); вход по лестнице дома №1
+6391359b9444fb141f4e6ee6|1|Пошта: за стійкою (шухляда, підлога, полиця) або склад поруч|Post office: behind the counter (drawer, floor, shelf) or the storage room next to it|Почта: за стойкой (ящик, пол, полка) или склад рядом
+639136fa9444fb141f4e6eee|1|Готель Pinewood, північний корпус, 2 поверх, кімната 215 (потрібен ключ)|Pinewood hotel, northern building, 2nd floor, room 215 (key needed)|Отель Pinewood, северный корпус, 2 этаж, комната 215 (нужен ключ)
+639136fa9444fb141f4e6eee|2|У кімнаті 215: підвіконня біля книжки або комод|In room 215: the window sill next to the book or the chest of drawers|В комнате 215: подоконник у книги или комод
+6391372c8ba6894d155e77d7|1|Закинута фабрика, північний корпус, 3 поверх, мічена кімната|Abandoned factory, northern building, 3rd floor, marked room|Заброшенная фабрика, северный корпус, 3 этаж, меченая комната
+63913715f8e5dd32bf4e3aaa|1|Магазин Sparja на Приморському проспекті|The Sparja store on Primorsky ave|Магазин Sparja на Приморском проспекте
+63966fbeea19ac7ed845db2e|1|Усередині сходів кінотеатру (ключ у спортивній сумці, електрощитова за малим кінотеатром)|Inside the cinema stairs (the key is in the sports bag, electrical room behind the small cinema)|Внутри лестницы кинотеатра (ключ в спортивной сумке, электрощитовая за малым кинотеатром)
+6396700fea19ac7ed845db32|1,2|ЖК «Конкордія», 3 поверх, квартира 8, кухня, червоний стіл; сходи будинку №1|Concordia, 3rd floor, apartment 8, kitchen, red table; house no. 1 staircase|ЖК «Конкордия», 3 этаж, квартира 8, кухня, красный стол; лестница дома №1
+6396700fea19ac7ed845db32|3,4|Приморський 48, 4 поверх, квартира 10, спальня, біля ліжка|Primorsky 48, 4th floor, apartment 10, bedroom, at the bed|Приморский 48, 4 этаж, квартира 10, спальня, у кровати
+639dbaf17c898a131e1cffff|1|Готель Pinewood, північний корпус, 2 поверх, кімната 206 (без ключа)|Pinewood hotel, northern building, 2nd floor, room 206 (no key)|Отель Pinewood, северный корпус, 2 этаж, комната 206 (без ключа)
+639dbaf17c898a131e1cffff|2|Чеканна 15, 2 поверх, найсхідніша квартира (потрібен ключ): західні сходи, 3 поверх, діра в підлозі камери №5|Chekannaya 15, 2nd floor, the easternmost apartment (key needed): western stairs, 3rd floor, hole in the floor of cell no. 5|Чеканная 15, 2 этаж, самая восточная квартира (нужен ключ): западная лестница, 3 этаж, дыра в полу камеры №5
+64ee99639878a0569d6ec8c9|2,3|Чеканна 13, 1 поверх, мічена кімната (потрібен ключ): вікно з двору, друга кімната ліворуч, діра в стіні спальні, вниз сходами|Chekannaya 13, 1st floor, marked room (key needed): window from the courtyard, second room on the left, hole in the bedroom wall, downstairs|Чеканная 13, 1 этаж, меченая комната (нужен ключ): окно со двора, вторая комната слева, дыра в стене спальни, вниз по лестнице
+64ee9df4496db64f9b7a4432|1|Климова 16А, 4 поверх, зачинені двері (потрібен іржавий закривавлений ключ)|Klimova 16A, 4th floor, the locked door (rusted bloody key needed)|Климова 16А, 4 этаж, запертая дверь (нужен ржавый окровавленный ключ)
+64ee9df4496db64f9b7a4432|2|Климова 16А, 4 поверх, за зачиненими дверима, батарея біля дверей на ланцюгу|Klimova 16A, 4th floor, behind the locked door, the heater next to the chained door|Климова 16А, 4 этаж, за запертой дверью, батарея у двери на цепи
+64ee9df4496db64f9b7a4432|3|Климова 16А, 4 поверх, сміттєві мішки перед зачиненими дверима|Klimova 16A, 4th floor, the trash bags in front of the locked door|Климова 16А, 4 этаж, мусорные мешки перед запертой дверью
+64f3176921045e77405d63b5|1|Одна з восьми швидких на мапі: підлога чи сидіння пасажира, земля поруч або кузов|One of eight ambulances: passenger footwell or seat, the ground next to it or the back|Одна из восьми скорых на карте: пол или сиденье пассажира, земля рядом или кузов
+64f5aac4b63b74469b6c14c2|1|Будівля музею, 2 поверх|The museum building, 2nd floor|Здание музея, 2 этаж
+64f5aac4b63b74469b6c14c2|3|Музей, 2 поверх: шухляда кухні, крісло за ведмедиком, скляна шафа або книжкова полиця|Museum, 2nd floor: kitchen drawer, chair behind the teddy bear, glass cabinet or bookshelf|Музей, 2 этаж: ящик кухни, кресло за мишкой, стеклянный шкаф или книжная полка
+64f5e20652fc01298e2c61e3|1|Ресторан «Белуга»: 2 поверх, овальний бар, або 3 поверх (бар, кухня, кабінет директора)|Beluga restaurant: 2nd floor, oval bar, or 3rd floor (bar, kitchen, director’s room)|Ресторан «Белуга»: 2 этаж, овальный бар, или 3 этаж (бар, кухня, кабинет директора)
+64f6aafd67e11a7c6206e0d0|1|Пост охорони TerraGroup або офіс TerraGroup (п’ять можливих місць, не всі потребують ключа)|TerraGroup security post or TerraGroup office (five possible spots, not all need a key)|Пост охраны TerraGroup или офис TerraGroup (пять возможных мест, не все требуют ключа)
+64f731ab83cfca080a361e42|1|Ветклініка, 2 поверх, кімната з клітками|Vet clinic, 2nd floor, the pen area|Ветклиника, 2 этаж, комната с клетками
+64f731ab83cfca080a361e42|2|Дитяча поліклініка: нагору, ліві двері, другі двері в коридорі, за рентген-кабінетом|Children’s polyclinic: upstairs, left door, second door in the corridor, behind the x-ray room|Детская поликлиника: наверх, левая дверь, вторая дверь в коридоре, за рентген-кабинетом
+64f731ab83cfca080a361e42|3|Приморський проспект, навпроти готелю Pinewood|Primorsky Ave, across the street from the Pinewood hotel|Приморский проспект, напротив отеля Pinewood
+64f731ab83cfca080a361e42|4|Приморський проспект, навпроти автосалону LexOs|Primorsky Ave, across the street from LexOs|Приморский проспект, напротив автосалона LexOs
+64f731ab83cfca080a361e42|5|Будівля супермаркету 24/7 на північ від ЖК «Кардинал»|The 24/7 supermarket building north of the Cardinal complex|Здание супермаркета 24/7 к северу от ЖК «Кардинал»
+65733403eefc2c312a759ddb|1|Змеїний провулок, будинок 6|Zmeisky alley, house no. 6|Змейский переулок, дом 6
+65733403eefc2c312a759ddb|2|Кімната перемовин у південному кінці будівлі (потрібен ключ)|The negotiation room at the south end of the building (key needed)|Переговорная в южном конце здания (нужен ключ)
+6573382e557ff128bf3da536|1|Малевича 5, кальянна «Hive» (потрібен ключ від кімнати відпочинку)|Malevicha street 5, the «Hive» hookah lounge (relaxation room key needed)|Малевича 5, кальянная «Hive» (нужен ключ от комнаты отдыха)
+6573397ef3f8344c4575cd87|2|1 поверх: офіс ліворуч. 2 поверх: офіс праворуч або зачинений ліворуч (потрібен ключ)|1st floor: left office. 2nd floor: right office or the locked left one (key needed)|1 этаж: офис слева. 2 этаж: офис справа или запертый слева (нужен ключ)
+65734c186dc1e402c80dc19e|2,3|Барбершоп у ЖК «Конкордія»: стіл або крісла ліворуч|Barber shop at the Concordia complex: the table or the chairs on the left|Барбершоп в ЖК «Конкордия»: стол или кресла слева
+666314c5a9290f9e0806cca5|1|Музей: вітрини на 1 поверсі або 2 поверх (коридор, стіл біля кухні, книжкова полиця)|Museum: display cases on the 1st floor, or the 2nd floor (hallway, desk by the kitchen, bookshelf)|Музей: витрины на 1 этаже или 2 этаж (коридор, стол у кухни, книжная полка)
+67a09673972c11a3f507731d|1|Підземна частина, причіп вантажівки: туша свині, мішок зі сміттям або свиняча голова|Underground, truck trailer: pig carcass, trash bag or pig head|Подземная часть, прицеп грузовика: туша свиньи, мешок с мусором или свиная голова
+67a09673972c11a3f507731d|2|Перед академією міністерства внутрішніх справ|In front of the ministry of the interior academy|Перед академией министерства внутренних дел
+# --- Эпицентр
+657315df034d76585f032e01|1|Будівля Tarbank, 3 поверх (позначений як 5), офіс|Tarbank building, 3rd floor (labeled 5), office|Здание Tarbank, 3 этаж (обозначен как 5), офис
+657315df034d76585f032e01|2|Будівля Capital Insight, 3 поверх, дальній офіс|Capital Insight building, 3rd floor, back office|Здание Capital Insight, 3 этаж, дальний офис
+657315e1dccd301f1301416a|1|Магазин «ASAP winery» навпроти комплексу TerraGroup|«ASAP winery» store across the street from TerraGroup|Магазин «ASAP winery» напротив комплекса TerraGroup
+657315e1dccd301f1301416a|2|Полиці біля барної стійки або склад за нею|Shelves by the bar counter or the storage room behind it|Полки у барной стойки или склад за ней
+657315e4a6af4ab4b50f3459|1,4|Комплекс TerraGroup, 2 поверх, офіс №4 (ключ у тілі лаборанта)|TerraGroup complex, 2nd floor, office no. 4 (the key is on the scientist’s body)|Комплекс TerraGroup, 2 этаж, офис №4 (ключ в теле лаборанта)
+657315e4a6af4ab4b50f3459|3|Коридор за великою вивіскою TerraGroup у вестибюлі, під уламками|The hallway behind the big TerraGroup sign in the entrance hall, under the rubble|Коридор за большой вывеской TerraGroup в вестибюле, под обломками
+66058cbd9f59e625462acc8e|1|Ресторан «Olive», 2 поверх|«Olive» restaurant, 2nd floor|Ресторан «Olive», 2 этаж
+# --- Лес
+665eec4a4dfc83b0ed0a9dca|1,3|Бункер Диких|The Scav bunker|Бункер Диких
+665eec4a4dfc83b0ed0a9dca|2,4|Підсобка магазину|The backroom of the store|Подсобка магазина
+674602307e3818d5bb069489|1|Бункер, табурет у коридорі|Bunker, the stool in the hallway|Бункер, табурет в коридоре
+674602307e3818d5bb069489|2|Бункер, стіл із переносною плиткою в коридорі|Bunker, the table with the portable stove in the hallway|Бункер, стол с переносной плиткой в коридоре
+674602307e3818d5bb069489|4|Бункер, дальня права кімната з нарами, стілець|Bunker, the back right room with the bunks, chair|Бункер, дальняя правая комната с нарами, стул
+6752f6d83038f7df520c83e8|1|Депо, північно-західна будівля: під столом біля ліжка або стіл у дальньому офісі. Їхати на БТР|Train depot, northwest building: under the table by the bed or the desk in the back office. Take the BTR|Депо, северо-западное здание: под столом у кровати или стол в дальнем офисе. Ехать на БТР
+68400953506db3b4db0700e7|2,3|Стара лісопилка на сході, сарай: шафка на 1 поверсі або лещата чи стіл із рацією на 2 поверсі|Old sawmill in the east, barn: locker on the 1st floor, or the vice or radio desk on the 2nd floor|Старая лесопилка на востоке, сарай: шкафчик на 1 этаже или тиски либо стол с рацией на 2 этаже
+# --- Лабиринт и Ледокол
+67a0972e77dd677f600804bd|2|Біля кімнати тортур: під дверима, у стіні навпроти, у руці мертвого Дикого або на закривавлених бочках|Near the torture room: under the door, in the opposite wall, in a dead Scav’s hand or on the bloody barrels|У комнаты пыток: под дверью, в стене напротив, в руке мёртвого Дикого или на окровавленных бочках
+67a09761e720611a6a01f288|1,2|Святилище Мінотавра|The Minotaur shrine|Святилище Минотавра
+67a09761e720611a6a01f288|3|Кімната з трупами (потрібен ключ)|The corpse room (key needed)|Комната с трупами (нужен ключ)
+69ce1f84ebbdbf36a200627c|1|Центральний пост (рівень 0), кабіна в машинному відділенні (−2) або автоматика під ним (−3, потрібен код)|Central control station (level 0), cabin in the engine room (−2) or the automation room below it (−3, code needed)|Центральный пост (уровень 0), кабина в машинном отделении (−2) или автоматика под ним (−3, нужен код)
+69e5583240c3e6c8ba0edbd5|1,3|Рівень 0|Level 0|Уровень 0
+69e5583240c3e6c8ba0edbd5|2|Рівень −3 (потрібен код)|Level −3 (code needed)|Уровень −3 (нужен код)
+69e5583240c3e6c8ba0edbd5|4|Центральний пост керування, рівень 0|Central control station room, level 0|Центральный пост управления, уровень 0
+# --- Камери: «Is This a Reference?»
+66d9cbb67b491f9d5304f6e6|1|Чеканна 13, біля міченої кімнати|Chekannaya 13, near the marked room|Чеканная 13, у меченой комнаты
+66d9cbb67b491f9d5304f6e6|2|Біля виходу «Sewer River», тримайтеся лівої стіни, щоб не вийти з рейду|At the «Sewer River» extraction, stay close to the left wall so you don’t extract|У выхода «Sewer River», держитесь левой стены, чтобы не выйти из рейда
+66d9cbb67b491f9d5304f6e6|3|Чеканна 13, ванна праворуч від входу|Chekannaya 13, the bathroom to the right after entering|Чеканная 13, ванная справа от входа
+66d9cbb67b491f9d5304f6e6|4|Дитяча поліклініка, 2 поверх|Children’s polyclinic, 2nd floor|Детская поликлиника, 2 этаж
+66d9cbb67b491f9d5304f6e6|5|Будівля Nakatani, за стійкою рецепції|Nakatani building, behind the reception desk|Здание Nakatani, за стойкой рецепции
+66d9cbb67b491f9d5304f6e6|6|Будівля Fusion, південна частина, 1 поверх, офіс Kyshperski, скляна кімната з лісовими шпалерами|Fusion building, southern part, 1st floor, Kyshperski office, glass room with the forest wallpaper|Здание Fusion, южная часть, 1 этаж, офис Kyshperski, стеклянная комната с лесными обоями
+66d9cbb67b491f9d5304f6e6|7|Будівля Tarbank, 3 поверх (позначений як 5), конференц-зал|Tarbank building, 3rd floor (labeled 5), conference room|Здание Tarbank, 3 этаж (обозначен как 5), конференц-зал
+66d9cbb67b491f9d5304f6e6|8|Біля західних будинків на березі|Near the western houses at the shore|У западных домов на берегу
+66d9cbb67b491f9d5304f6e6|9|На схід від західних будинків на березі|East of the western houses at the shore|К востоку от западных домов на берегу
+66d9cbb67b491f9d5304f6e6|10|Північ, біля будівельних вагончиків уздовж головної дороги|North, next to the construction cabins along the main road|Север, у строительных вагончиков вдоль главной дороги
+66d9cbb67b491f9d5304f6e6|12|Плац біля казарм, південно-західний кут|Parade ground at the barracks, southwest corner|Плац у казарм, юго-западный угол
+66d9cbb67b491f9d5304f6e6|13|Біля вежі поруч із депо|Next to the watch tower near the train depot|У вышки рядом с депо
+66d9cbb67b491f9d5304f6e6|14|Госпіталь («білий слон»), південна стіна|Hospital (White Bishop), southern wall|Госпиталь («белый слон»), южная стена
+66d9cbb67b491f9d5304f6e6|15|Склад №6, 2 поверх, південна частина, туалет|Warehouse no. 6, 2nd floor, southern part, bathroom|Склад №6, 2 этаж, южная часть, туалет
+66d9cbb67b491f9d5304f6e6|16|Склад №6, 2 поверх, північна частина|Warehouse no. 6, 2nd floor, northern part|Склад №6, 2 этаж, северная часть
+66d9cbb67b491f9d5304f6e6|17|3-поверховий гуртожиток, 2 поверх, кімната 212|Three-story dorms, 2nd floor, room 212|3-этажное общежитие, 2 этаж, комната 212
+66d9cbb67b491f9d5304f6e6|18|Офіси, 1 поверх|Offices, 1st floor|Офисы, 1 этаж
+66d9cbb67b491f9d5304f6e6|19|Підземелля, біля цистерн|Underground, next to the tank containers|Подземелье, у цистерн
+66d9cbb67b491f9d5304f6e6|20|Роздягальня біля воріт 0|The locker room next to Gate 0|Раздевалка у ворот 0
+66d9cbb67b491f9d5304f6e6|21|Офіси, 3 поверх, зачинена кімната (потрібен ключ від аварійного виходу)|Offices, 3rd floor, the locked room (emergency exit key needed)|Офисы, 3 этаж, запертая комната (нужен ключ от аварийного выхода)
+66d9cbb67b491f9d5304f6e6|22|Біля воріт 2|Next to Gate 2|У ворот 2
+66d9cbb67b491f9d5304f6e6|23|Лабораторія, 2 поверх, друга кімната|Laboratory, 2nd floor, second room|Лаборатория, 2 этаж, вторая комната
+66d9cbb67b491f9d5304f6e6|24|Усередині виходу «Gate 3»|Inside the «Gate 3» extraction|Внутри выхода «Gate 3»
+66d9cbb67b491f9d5304f6e6|25|На південь від покинутого села на півночі, під лініями електропередач|South of the dilapidated village in the north, below the power lines|К югу от заброшенной деревни на севере, под линиями электропередач
+66d9cbb67b491f9d5304f6e6|26|Західне село, східна частина, будинок №1, кімната (двері вибити)|West village, eastern part, house no. 1, a room (breach the door)|Западная деревня, восточная часть, дом №1, комната (дверь выбить)
+66d9cbb67b491f9d5304f6e6|27|Офіс на пірсі, туалет|Office building at the pier, bathroom|Офис на пирсе, туалет

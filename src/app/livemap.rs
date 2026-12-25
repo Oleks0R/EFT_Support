@@ -331,6 +331,10 @@ impl App {
                             let text = RichText::new(&o.description).size(13.0);
                             ui.add(egui::Label::new(if o.optional { text.color(theme::MUTED) } else { text }).wrap());
                         });
+                        ui.horizontal_top(|ui| {
+                            ui.add_space(34.0);
+                            super::steps::place_on(ui, t, o, map, &self.live.metas);
+                        });
                         if super::steps::has_place(o, &o.maps.iter().collect::<Vec<_>>())
                             && let Some(r) = PhotoView::new(t, o, &self.photos, Some(map), &[&map.id])
                             && r.count() > 0

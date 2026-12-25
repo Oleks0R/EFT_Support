@@ -36,6 +36,8 @@ pub(super) struct PhotoView {
     site: Option<String>,
     /// id квесту: для вибору кроку.
     task: String,
+    /// Під кроком уже написано, де місце: поверх на мініатюрі зайвий (мапа рахує поверхи інакше).
+    noted: bool,
 }
 
 impl PhotoView {
@@ -57,7 +59,7 @@ impl PhotoView {
         if photos.is_empty() && map.is_none() {
             return None;
         }
-        Some(Self { title: task.name.clone(), goal: o.description.clone(), photos, index, map, wiki, camera: None, site: page, task: task.id.clone() })
+        Some(Self { title: task.name.clone(), goal: o.description.clone(), photos, index, map, wiki, camera: None, site: page, task: task.id.clone(), noted: crate::place_notes::note(&task.id, number).is_some() })
     }
 
     /// Лише місце на мапі, без фото (цілі сюжету).
@@ -72,6 +74,7 @@ impl PhotoView {
             camera: None,
             site: None,
             task: String::new(),
+            noted: false,
         }
     }
 
@@ -87,6 +90,7 @@ impl PhotoView {
             camera: None,
             site: Some(photos::site_url(task)),
             task: task.id.clone(),
+            noted: false,
         }
     }
 
@@ -124,9 +128,12 @@ impl PhotoView {
 
     /// Назва поверху, якщо місце не на основному рівні.
     fn floor<'a>(&self, map: &MapInfo, metas: &'a [MapMeta]) -> Option<&'a str> {
+        if self.noted {
+            return None;
+        }
         let p = self.map.as_ref()?.1.first()?;
         let meta = mapview::meta_for(metas, map)?;
-        Some(meta.layers[meta.floor_of(*p)?].name.as_str()).filter(|n| !n.is_empty())
+        Some(meta.layers[meta.floor_of(*p)?].name.as_str()).filter(|n| !n.is_empty()).map(|n| crate::place_notes::floor_name(&meta.key, n))
     }
 
     fn draw_map(&self, ui: &egui::Ui, rect: Rect, images: &mut ImageCache, maps: &[MapInfo], metas: &[MapMeta]) {
