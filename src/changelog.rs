@@ -24,6 +24,26 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.28",
+        changes: &[
+            (
+                "Під кроками квестів написано, де саме місце: будівля, поверх, кімната. Підказки є для 125 квестів, за даними Escape from Tarkov Wiki.",
+                "Quest steps now say where exactly the place is: building, floor, room. Hints cover 125 quests and are based on the Escape from Tarkov Wiki.",
+                "Под шагами квестов написано, где именно место: здание, этаж, комната. Подсказки есть для 125 квестов, по данным Escape from Tarkov Wiki.",
+            ),
+            (
+                "Фото з eft.su показуються біля свого кроку. Якщо крок невідомий, відкрийте фото й виберіть його самі.",
+                "Photos from eft.su appear next to their step. If the step is unknown, open the photo and choose it yourself.",
+                "Фото с eft.su показываются у своего шага. Если шаг неизвестен, откройте фото и выберите его сами.",
+            ),
+            (
+                "Виправлено посилання на eft.su для 29 квестів і назви поверхів на мапі «Развязки».",
+                "Fixed eft.su links for 29 quests and the floor names on the Interchange map.",
+                "Исправлены ссылки на eft.su для 29 квестов и названия этажей на карте «Развязки».",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.27",
         changes: &[
             (
