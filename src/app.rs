@@ -1758,6 +1758,8 @@ impl eframe::App for App {
             let _ = tx.send(Msg { tag: String::new(), payload: Payload::Photos(pages) });
             c.request_repaint();
         });
+        self.photos.site.enabled = self.progress.site_photos;
+        self.photos.site.tick(&ctx);
         self.refresh_goons_if_stale(&ctx);
         self.take_screenshot(&ctx);
         self.session_tick(&ctx);
@@ -2173,6 +2175,11 @@ fn task_details(
             }
         });
 
+        if ctx.photos.site.enabled
+            && let Some(a) = photo_view::site_section(ui, images, task, ctx.photos)
+        {
+            action = Some(QuestAction::Step(task.id.clone(), a));
+        }
         ui.add_space(8.0);
         theme::section(ui, theme::I_TARGET, tr("Що зробити"), |ui| {
             if let Some(a) = steps::steps(ui, images, task, None, ctx) {

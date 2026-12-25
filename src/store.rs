@@ -122,6 +122,8 @@ pub struct Progress {
     pub ui_zoom: f32,
     /// Коли починається рейд, відкривати екран рейду.
     pub auto_raid_screen: bool,
+    /// Завантажувати фото місць з eft.su для відкритого квесту.
+    pub site_photos: bool,
     /// Кроки першого запуску пройдено або пропущено.
     pub onboarded: bool,
     /// Версія, зміни якої користувач уже бачив.
@@ -175,6 +177,7 @@ impl Default for Progress {
             lost_tasks: BTreeSet::new(),
             ui_zoom: 1.0,
             auto_raid_screen: true,
+            site_photos: false,
             onboarded: false,
             last_version: String::new(),
             faction: String::new(),

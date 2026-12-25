@@ -12,6 +12,8 @@ use crate::i18n::tr;
 use crate::images::ImageCache;
 use crate::mapview::{self, MapMeta, MapView};
 use crate::photos::{self, Found, Shown, Wanted};
+use crate::sitephotos::Status;
+use super::steps::StepAction;
 
 const THUMB: Vec2 = Vec2::new(214.0, 120.0);
 const SOURCE: &str = "Escape from Tarkov Wiki · CC BY-NC-SA";
@@ -29,6 +31,8 @@ pub(super) struct PhotoView {
     wiki: Option<(usize, String)>,
     /// Центр і масштаб відкритої мапи; `None` — видно всю.
     camera: Option<(Vec2, f32)>,
+    /// Сторінка eft.su, якщо фото звідти.
+    site: Option<String>,
 }
 
 impl PhotoView {
@@ -42,7 +46,7 @@ impl PhotoView {
         if photos.is_empty() && map.is_none() {
             return None;
         }
-        Some(Self { title: task.name.clone(), goal: o.description.clone(), photos, index, map, wiki, camera: None })
+        Some(Self { title: task.name.clone(), goal: o.description.clone(), photos, index, map, wiki, camera: None, site: None })
     }
 
     /// Лише місце на мапі, без фото (цілі сюжету).
@@ -55,6 +59,21 @@ impl PhotoView {
             map: Some((map.into(), vec![pos])),
             wiki: None,
             camera: None,
+            site: None,
+        }
+    }
+
+    /// Фото з eft.su: вони стосуються квесту загалом, а не окремого кроку.
+    fn from_site(task: &Task, photos: &[Shown], index: usize) -> Self {
+        Self {
+            title: task.name.clone(),
+            goal: tr("Фото місць").into(),
+            photos: photos.to_vec(),
+            index,
+            map: None,
+            wiki: None,
+            camera: None,
+            site: Some(photos::site_url(task)),
         }
     }
 
@@ -105,6 +124,63 @@ impl PhotoView {
     }
 }
 
+/// Фото з eft.su над кроками квесту: один рядок, який гортається вбік.
+pub(super) fn site_section(ui: &mut egui::Ui, images: &mut ImageCache, task: &Task, index: &photos::Index) -> Option<StepAction> {
+    // Квест щойно відкрили, до черги він ще не потрапив: для людини це вже завантаження.
+    let waiting = Status { loading: true, ..Default::default() };
+    let st = index.site.get(&task.id).unwrap_or(&waiting);
+    let mut action = None;
+    ui.add_space(8.0);
+    // Фото немає — кажемо про це одним рядком, щоб не здавалося, що вони не завантажились.
+    if st.photos.is_empty() && !st.loading && st.error.is_none() {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(theme::small(theme::with_icon(theme::I_PHOTO, tr("На eft.su немає фото для цього квесту."))));
+            if let Some(f) = index.find(task, None, "")
+                && ui.link(theme::small(tf!("Усі фото на вікі ({})", f.total))).on_hover_text(tr("Відкрити у браузері")).clicked()
+            {
+                let _ = open::that(&f.url);
+            }
+        });
+        return None;
+    }
+    theme::section(ui, theme::I_PHOTO, tr("Фото місць"), |ui| {
+        egui::ScrollArea::horizontal().id_salt("site_photos").show(ui, |ui| ui.horizontal(|ui| {
+            for (i, p) in st.photos.iter().enumerate() {
+                let (rect, resp) = ui.allocate_exact_size(THUMB, Sense::click());
+                if ui.is_rect_visible(rect) {
+                    ui.painter().rect_filled(rect, theme::R, theme::CARD_HI);
+                    if let Some(tex) = images.get_file(&p.path, 480) {
+                        cover(ui, rect, &tex);
+                    }
+                    let edge = if resp.hovered() { GOLD } else { theme::BORDER };
+                    ui.painter().rect_stroke(rect, theme::R, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+                }
+                if resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tr("Клік — збільшити")).clicked() {
+                    action = Some(StepAction::Photos(PhotoView::from_site(task, &st.photos, i)));
+                }
+            }
+        }));
+        if st.loading {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(theme::muted(tr("Завантаження…")));
+            });
+        }
+        if let Some(e) = &st.error {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(theme::muted(tf!("Не вдалося завантажити фото: {}", e)));
+                if ui.button(tr("Повторити")).clicked() {
+                    action = Some(StepAction::RetrySite);
+                }
+            });
+        }
+        if ui.link(theme::small(tr("Джерело: eft.su"))).on_hover_text(tr("Відкрити у браузері")).clicked() {
+            let _ = open::that(photos::site_url(task));
+        }
+    });
+    action
+}
+
 /// Картинка на весь прямокутник, зайве по краях обрізано.
 fn cover(ui: &egui::Ui, rect: Rect, tex: &egui::TextureHandle) {
     let (s, r) = (tex.size_vec2(), rect.size());
@@ -135,6 +211,15 @@ impl App {
         let mut args = std::env::args().skip_while(|a| a != "--photo").skip(1);
         let Some(n) = args.next().and_then(|n| n.parse::<usize>().ok()) else { return };
         let Some(t) = self.selected_task.as_ref().and_then(|id| self.tasks.data.iter().find(|t| t.id == *id)) else { return };
+        // `--site` — фото з eft.su, а не кроку.
+        if std::env::args().any(|a| a == "--site") {
+            let list = self.photos.site.get(&t.id).filter(|s| !s.loading).map_or(&[][..], |s| &s.photos);
+            if n > 0 && n <= list.len() {
+                self.photo_view = Some(PhotoView::from_site(t, list, n - 1));
+                self.photo_args_done = true;
+            }
+            return;
+        }
         let Some(o) = t.objectives.get(n.saturating_sub(1)) else { return };
         let map = o.maps.first().and_then(|m| self.maps.data.iter().find(|i| i.id == m.id));
         let ids: Vec<&str> = o.maps.iter().map(|m| m.id.as_str()).collect();
@@ -243,6 +328,10 @@ impl App {
                         v.camera = None;
                     }
                     ui.label(theme::small(tr("Коліщатко — масштаб, перетягування — рух. Мапи: tarkov.dev")));
+                } else if let Some(url) = &v.site {
+                    if ui.link(theme::small(tr("Джерело: eft.su"))).on_hover_text(tr("Відкрити у браузері")).clicked() {
+                        let _ = open::that(url);
+                    }
                 } else {
                     ui.label(theme::small(SOURCE));
                 }

@@ -41,6 +41,8 @@ pub struct Index {
     /// Збережені фото: ключ (назва файлу на вікі) → файл на диску.
     pub have: HashMap<String, PathBuf>,
     asked: bool,
+    /// Фото з eft.su для квесту загалом.
+    pub site: crate::sitephotos::Site,
 }
 
 /// Збережене фото кроку.
@@ -120,14 +122,14 @@ pub fn recognize<'a>(list: &'a [Wanted], file: &str, opened: Option<&str>) -> Op
     list.iter().find(|w| plain_name(&w.key) == name).or_else(|| list.iter().find(|w| Some(w.key.as_str()) == opened))
 }
 
-/// Перевірити картинку і покласти в папку фото; завелику — зменшити.
-pub fn save(key: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+/// Перевірити картинку, завелику — зменшити. Повертає дані для запису й розширення.
+pub fn prepare(bytes: &[u8]) -> Result<(Vec<u8>, &'static str), String> {
     let img = image::load_from_memory(bytes).map_err(|e| e.to_string())?;
     if img.width() < MIN_WIDTH {
         return Err(tf!("картинка замала: {}×{}", img.width(), img.height()));
     }
     let raw = image::guess_format(bytes).ok().and_then(|f| f.extensions_str().first().copied());
-    let (data, ext) = match raw {
+    Ok(match raw {
         Some(ext) if img.width() <= MAX_WIDTH && bytes.len() <= 500_000 => (bytes.to_vec(), ext),
         _ => {
             let img = if img.width() > MAX_WIDTH { img.resize(MAX_WIDTH, u32::MAX, image::imageops::FilterType::Triangle) } else { img };
@@ -137,7 +139,12 @@ pub fn save(key: &str, bytes: &[u8]) -> Result<PathBuf, String> {
                 .map_err(|e| e.to_string())?;
             (out, "jpg")
         }
-    };
+    })
+}
+
+/// Перевірити картинку і покласти в папку фото.
+pub fn save(key: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    let (data, ext) = prepare(bytes)?;
     std::fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
     let path = dir().join(format!("{key}.{ext}"));
     std::fs::write(&path, data).map_err(|e| e.to_string())?;
@@ -169,7 +176,7 @@ pub fn watch(found: impl Fn(PathBuf) -> bool + Send + 'static) {
     });
 }
 
-fn is_image(p: &Path) -> bool {
+pub fn is_image(p: &Path) -> bool {
     let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
     ["png", "jpg", "jpeg", "webp"].contains(&ext.as_str())
 }
@@ -206,6 +213,20 @@ fn encode(s: &str) -> String {
         }
     }
     out
+}
+
+/// Сторінка квесту на eft.su. Адреси там — англійські назви: `Hot Delivery` → `hot-delivery`.
+pub fn site_url(task: &Task) -> String {
+    let title = task.wiki_link.as_deref().and_then(page_title).unwrap_or_default();
+    let title = title.split(" (").next().unwrap_or("").to_lowercase();
+    let plain: String = title.chars().filter(|c| c.is_ascii_alphanumeric() || " -".contains(*c)).collect();
+    let mut slug = plain.split([' ', '-']).filter(|w| !w.is_empty()).collect::<Vec<_>>().join("-");
+    // Однакові квести різних фракцій там мають окремі сторінки.
+    let side = task.faction_name.to_lowercase();
+    if !slug.is_empty() && matches!(side.as_str(), "bear" | "usec") && !slug.ends_with(&side) {
+        slug = format!("{slug}-{side}");
+    }
+    if slug.is_empty() { "https://eft.su/quests".into() } else { format!("https://eft.su/q/{slug}") }
 }
 
 fn page_url(title: &str) -> String {
@@ -504,6 +525,19 @@ mod tests {
         let r = ix.find(&task, Some(&map("reserve")), "Stash it at the old sawmill").unwrap();
         assert_eq!((r.photos.len(), r.index, r.total), (2, 1, 4));
         assert!(ix.find(&Task::default(), None, "").is_none());
+    }
+
+    #[test]
+    fn site_page_address() {
+        let task = |wiki: &str, side: &str| Task {
+            wiki_link: Some(format!("https://escapefromtarkov.fandom.com/wiki/{wiki}")),
+            faction_name: side.into(),
+            ..Default::default()
+        };
+        assert_eq!(site_url(&task("Broadcast_-_Part_1", "Any")), "https://eft.su/q/broadcast-part-1");
+        assert_eq!(site_url(&task("Oil_Run", "BEAR")), "https://eft.su/q/oil-run-bear");
+        assert_eq!(site_url(&task("Textile_-_Part_1_(BEAR)", "BEAR")), "https://eft.su/q/textile-part-1-bear");
+        assert_eq!(site_url(&Task::default()), "https://eft.su/quests");
     }
 
     #[test]

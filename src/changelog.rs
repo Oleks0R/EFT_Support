@@ -24,6 +24,21 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.27",
+        changes: &[
+            (
+                "Фото місць в описі квесту з сайту eft.su. Увімкніть у «Налаштування» → «Дані»: фото завантажуються, коли ви відкриваєте квест, і зберігаються на вашому комп’ютері.",
+                "Place photos from eft.su in the quest description. Turn them on in «Settings» → «Data»: photos are downloaded when you open a quest and stay on your computer.",
+                "Фото мест в описании квеста с сайта eft.su. Включите в «Настройки» → «Данные»: фото загружаются, когда вы открываете квест, и хранятся на вашем компьютере.",
+            ),
+            (
+                "Якщо для квесту на eft.su немає фото, застосунок про це скаже й дасть посилання на фото з вікі, коли вони там є.",
+                "If eft.su has no photos for a quest, the app says so and links to the wiki photos when there are any.",
+                "Если для квеста на eft.su нет фото, приложение скажет об этом и даст ссылку на фото с вики, когда они там есть.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.26",
         changes: &[
             (

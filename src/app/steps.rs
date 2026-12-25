@@ -22,6 +22,8 @@ pub(super) enum StepAction {
     /// Показати ціль квесту на мапі: (id мапи, номер цілі).
     Map(String, usize),
     Photos(PhotoView),
+    /// Ще раз завантажити фото квесту з eft.su.
+    RetrySite,
 }
 
 /// Предмет кроку: (предмет, скільки, що з ним зробити, скільки ще варіантів).
@@ -183,6 +185,7 @@ impl App {
         match a {
             StepAction::Map(map, objective) => self.show_task_on_map(task, &map, objective),
             StepAction::Photos(v) => self.photo_view = Some(v),
+            StepAction::RetrySite => self.photos.site.retry(task),
         }
     }
 }

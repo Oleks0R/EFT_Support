@@ -29,7 +29,7 @@
 
 ## Чи це безпечно?
 
-Програма не читає пам'ять гри й не змінює її файлів. Вона лише читає логи, які гра сама записує на диск, і бере відкриті дані з [tarkov.dev](https://tarkov.dev). Ваш прогрес зберігається на вашому комп'ютері в папці `eft_data`. Якщо підключити TarkovTracker, прогрес квестів синхронізується і з ним.
+Програма не читає пам'ять гри й не змінює її файлів. Вона лише читає логи, які гра сама записує на диск, і бере відкриті дані з [tarkov.dev](https://tarkov.dev). Якщо ввімкнути в налаштуваннях фото місць, вони завантажуються з [eft.su](https://eft.su). Ваш прогрес зберігається на вашому комп'ютері в папці `eft_data`. Якщо підключити TarkovTracker, прогрес квестів синхронізується і з ним.
 
 ## Збірка з коду
 
@@ -43,4 +43,4 @@ cargo run --release
 
 **English:** a free Windows companion for Escape from Tarkov with quests synced from game logs, maps, prices and raid planning. [Download](https://github.com/Oleks0R/EFT_Support/releases/latest).
 
-Не пов'язано з Battlestate Games. Дані: [tarkov.dev](https://tarkov.dev), [tarkov-data-overlay](https://github.com/Wilsman/tarkov-data-overlay).
+Не пов'язано з Battlestate Games. Дані: [tarkov.dev](https://tarkov.dev), [tarkov-data-overlay](https://github.com/Wilsman/tarkov-data-overlay). Фото місць: [eft.su](https://eft.su).

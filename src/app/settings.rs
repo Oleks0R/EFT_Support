@@ -276,6 +276,10 @@ impl App {
                     self.refresh(ctx);
                 }
             });
+            if ui.checkbox(&mut self.progress.site_photos, tr("Показувати фото місць з eft.su (тест)")).changed() {
+                self.progress.save();
+            }
+            ui.add(egui::Label::new(theme::small(tr("Фото завантажуються, коли ви відкриваєте квест, і зберігаються на цьому комп’ютері."))).wrap());
         });
     }
 }
