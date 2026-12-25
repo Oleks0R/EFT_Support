@@ -24,6 +24,14 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.26",
+        changes: &[(
+            "На «Мапах» та екрані рейду видно всі квести локації, навіть без точок на мапі (напр., «убити ЧВК на Маяку»).",
+            "«Maps» and the raid screen now list every quest of the location, even those without points on the map (e.g. «kill PMCs on Lighthouse»).",
+            "На «Картах» и экране рейда видны все квесты локации, даже без точек на карте (напр., «убить ЧВК на Маяке»).",
+        )],
+    },
+    Release {
         version: "0.4.25",
         changes: &[
             (

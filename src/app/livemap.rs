@@ -244,13 +244,15 @@ impl App {
             })
             .filter_map(|t| {
                 let n: usize = t.objectives.iter().map(|o| o.points_on(&map.id).len()).sum();
-                let here = n > 0 || t.map.as_ref().is_some_and(|m| m.id == map.id);
+                // Ціль «убити на цій локації» точок не має, але виконують її саме тут.
+                let here = n > 0 || raid::touches(t, &map.id);
                 here.then_some((t, n))
             })
             .collect();
         out.sort_by(|a, b| {
             let active = |t: &Task| !self.progress.is_active(&t.id);
-            active(a.0).cmp(&active(b.0)).then(a.0.name.cmp(&b.0.name))
+            // Квести з точками — вище: їх видно на мапі.
+            active(a.0).cmp(&active(b.0)).then((a.1 == 0).cmp(&(b.1 == 0))).then(a.0.name.cmp(&b.0.name))
         });
         out
     }
