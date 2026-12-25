@@ -24,6 +24,21 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.29",
+        changes: &[
+            (
+                "Клік по виходу або переходу на мапі показує умови: хто може вийти, які ключі, предмети чи гроші потрібні, які рубильники ввімкнути. За даними Escape from Tarkov Wiki і tarkov.dev.",
+                "Click an exit or a transit on the map to see its conditions: who can leave, which keys, items or money are needed, which levers to turn on. Based on the Escape from Tarkov Wiki and tarkov.dev.",
+                "Клик по выходу или переходу на карте показывает условия: кто может выйти, какие ключи, предметы или деньги нужны, какие рубильники включить. По данным Escape from Tarkov Wiki и tarkov.dev.",
+            ),
+            (
+                "Ті самі умови видно на вкладці «Інформація» мапи, якщо навести мишку на назву виходу.",
+                "The same conditions appear on the map's «Information» tab when you hover over an exit name.",
+                "Те же условия видны на вкладке «Информация» карты, если навести мышь на название выхода.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.28",
         changes: &[
             (
