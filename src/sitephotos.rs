@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::tr;
+use crate::api::Task;
+use crate::photo_steps::{self, Links};
 use crate::photos::{self, Shown};
 use crate::store::{self, Cached};
 
@@ -61,6 +63,8 @@ struct Update {
 #[derive(Default)]
 pub struct Site {
     pub enabled: bool,
+    scanned: bool,
+    pub links: Links,
     list: HashMap<String, Status>,
     /// Квест, який зараз на екрані, і відколи.
     want: RefCell<Option<(String, Instant)>>,
@@ -89,7 +93,7 @@ fn order(mut rows: Vec<Row>) -> Vec<Row> {
 
 fn shown(dir: &Path, list: &[Saved]) -> Vec<Shown> {
     list.iter()
-        .map(|s| Shown { path: dir.join(&s.file), caption: s.caption.clone(), group: String::new() })
+        .map(|s| Shown { path: dir.join(&s.file), caption: s.caption.clone(), group: String::new(), site: true })
         .filter(|s| s.path.is_file())
         .collect()
 }
@@ -186,6 +190,25 @@ impl Site {
         self.list.get(task)
     }
 
+    /// Уже готові фото кроку, без запиту до сайту.
+    pub fn of_step(&self, task: &Task, step: usize) -> Vec<Shown> {
+        let all = self.list.get(&task.id).filter(|_| self.enabled).map_or(&[][..], |s| &s.photos);
+        all.iter().filter(|p| self.links.steps(task, photo_steps::key(&p.path)).contains(&step)).cloned().collect()
+    }
+
+    /// Раніше збережене — у пам'ять, щоб фото були й у плані рейду, а не лише у відкритому квесті.
+    fn scan(&mut self) {
+        self.links = Links::load();
+        for e in std::fs::read_dir(store::data_dir().join("photos_site")).into_iter().flatten().flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            let Some(dir) = folder(&name) else { continue };
+            // Застаріле пропускаємо: коли квест відкриють, список оновиться.
+            if let Some(c) = read_saved(&dir).filter(|c| store::now().saturating_sub(c.fetched_at) < FRESH) {
+                self.list.insert(name, Status { photos: shown(&dir, &c.data), ..Default::default() });
+            }
+        }
+    }
+
     pub fn retry(&mut self, task: &str) {
         self.list.remove(task);
     }
@@ -205,6 +228,9 @@ impl Site {
         }
         if !self.enabled {
             return;
+        }
+        if !std::mem::replace(&mut self.scanned, true) {
+            self.scan();
         }
         let Some((task, since)) = self.want.borrow().clone() else { return };
         let Some(dir) = folder(&task) else { return };

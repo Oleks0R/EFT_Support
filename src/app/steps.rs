@@ -78,7 +78,7 @@ fn step_side(
         _ => None,
     };
     let ids: Vec<&str> = maps.iter().map(|m| m.id.as_str()).collect();
-    if let Some(v) = PhotoView::new(task, o, ctx.photos.find(task, map, &o.description), &ids)
+    if let Some(v) = PhotoView::new(task, o, ctx.photos, map, &ids)
         && v.thumb(ui, images, ctx.maps, ctx.metas)
     {
         *action = Some(StepAction::Photos(v));

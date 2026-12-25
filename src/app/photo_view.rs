@@ -12,6 +12,7 @@ use crate::i18n::tr;
 use crate::images::ImageCache;
 use crate::mapview::{self, MapMeta, MapView};
 use crate::photos::{self, Found, Shown, Wanted};
+use crate::photo_steps;
 use crate::sitephotos::Status;
 use super::steps::StepAction;
 
@@ -33,20 +34,30 @@ pub(super) struct PhotoView {
     camera: Option<(Vec2, f32)>,
     /// Сторінка eft.su, якщо фото звідти.
     site: Option<String>,
+    /// id квесту: для вибору кроку.
+    task: String,
 }
 
 impl PhotoView {
     /// `None` — показати нічого: ні фото, ні точок на мапі.
-    pub(super) fn new(task: &Task, o: &Objective, found: Option<Found>, map_ids: &[&str]) -> Option<Self> {
+    pub(super) fn new(task: &Task, o: &Objective, index: &photos::Index, map_info: Option<&MapInfo>, map_ids: &[&str]) -> Option<Self> {
+        let found: Option<Found> = index.find(task, map_info, &o.description);
+        let number = task.objectives.iter().position(|x| std::ptr::eq(x, o)).unwrap_or(usize::MAX);
+        let mut site = index.site.of_step(task, number);
         let map = map_ids.iter().map(|id| (id.to_string(), o.points_on(id))).find(|(_, p)| !p.is_empty());
         let (photos, index, wiki) = match found {
             Some(f) => (f.photos, f.index, Some((f.total, f.url))),
             None => (Vec::new(), 0, None),
         };
+        // Спершу фото з eft.su, за ними — збережені з вікі.
+        let page = (!site.is_empty()).then(|| photos::site_url(task));
+        let index = if site.is_empty() { index } else { 0 };
+        site.extend(photos);
+        let photos = site;
         if photos.is_empty() && map.is_none() {
             return None;
         }
-        Some(Self { title: task.name.clone(), goal: o.description.clone(), photos, index, map, wiki, camera: None, site: None })
+        Some(Self { title: task.name.clone(), goal: o.description.clone(), photos, index, map, wiki, camera: None, site: page, task: task.id.clone() })
     }
 
     /// Лише місце на мапі, без фото (цілі сюжету).
@@ -60,6 +71,7 @@ impl PhotoView {
             wiki: None,
             camera: None,
             site: None,
+            task: String::new(),
         }
     }
 
@@ -74,6 +86,7 @@ impl PhotoView {
             wiki: None,
             camera: None,
             site: Some(photos::site_url(task)),
+            task: task.id.clone(),
         }
     }
 
@@ -124,11 +137,47 @@ impl PhotoView {
     }
 }
 
-/// Фото з eft.su над кроками квесту: один рядок, який гортається вбік.
+/// Вибір кроку для фото з eft.su: сайт не каже, про який воно крок.
+fn step_picker(ui: &mut egui::Ui, task: &Task, path: &std::path::Path, links: &mut photo_steps::Links) {
+    let choices = photo_steps::place_steps(task);
+    if choices.is_empty() {
+        return;
+    }
+    let key = photo_steps::key(path);
+    let now = links.steps(task, key);
+    let name = |i: usize| format!("{}. {}", i + 1, task.objectives[i].description);
+    let text = match now[..] {
+        [] => tr("квест загалом").to_string(),
+        [i] => name(i),
+        _ => tf!("кроки {}", now.iter().map(|i| (i + 1).to_string()).collect::<Vec<_>>().join(", ")),
+    };
+    ui.horizontal(|ui| {
+        ui.label(theme::small(tr("Це фото про")));
+        let width = (ui.available_width() - 20.0).min(560.0);
+        egui::ComboBox::from_id_salt("photo_step").width(width).truncate().selected_text(text).show_ui(ui, |ui| {
+            if ui.selectable_label(now.is_empty(), tr("квест загалом")).clicked() {
+                links.set(key, None);
+            }
+            for i in choices {
+                if ui.selectable_label(now == [i], name(i)).clicked() {
+                    links.set(key, Some(i));
+                }
+            }
+        });
+    });
+}
+
+/// Фото з eft.su, про які невідомо, до якого вони кроку: один рядок, який гортається вбік.
 pub(super) fn site_section(ui: &mut egui::Ui, images: &mut ImageCache, task: &Task, index: &photos::Index) -> Option<StepAction> {
     // Квест щойно відкрили, до черги він ще не потрапив: для людини це вже завантаження.
     let waiting = Status { loading: true, ..Default::default() };
     let st = index.site.get(&task.id).unwrap_or(&waiting);
+    let rest: Vec<Shown> =
+        st.photos.iter().filter(|p| index.site.links.steps(task, photo_steps::key(&p.path)).is_empty()).cloned().collect();
+    // Усі фото вже стоять біля своїх кроків.
+    if rest.is_empty() && !st.photos.is_empty() && !st.loading && st.error.is_none() {
+        return None;
+    }
     let mut action = None;
     ui.add_space(8.0);
     // Фото немає — кажемо про це одним рядком, щоб не здавалося, що вони не завантажились.
@@ -145,7 +194,7 @@ pub(super) fn site_section(ui: &mut egui::Ui, images: &mut ImageCache, task: &Ta
     }
     theme::section(ui, theme::I_PHOTO, tr("Фото місць"), |ui| {
         egui::ScrollArea::horizontal().id_salt("site_photos").show(ui, |ui| ui.horizontal(|ui| {
-            for (i, p) in st.photos.iter().enumerate() {
+            for (i, p) in rest.iter().enumerate() {
                 let (rect, resp) = ui.allocate_exact_size(THUMB, Sense::click());
                 if ui.is_rect_visible(rect) {
                     ui.painter().rect_filled(rect, theme::R, theme::CARD_HI);
@@ -156,10 +205,13 @@ pub(super) fn site_section(ui: &mut egui::Ui, images: &mut ImageCache, task: &Ta
                     ui.painter().rect_stroke(rect, theme::R, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
                 }
                 if resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tr("Клік — збільшити")).clicked() {
-                    action = Some(StepAction::Photos(PhotoView::from_site(task, &st.photos, i)));
+                    action = Some(StepAction::Photos(PhotoView::from_site(task, &rest, i)));
                 }
             }
         }));
+        if !rest.is_empty() && !photo_steps::place_steps(task).is_empty() {
+            ui.add(egui::Label::new(theme::small(tr("До якого кроку ці фото, невідомо. Відкрийте фото, і крок можна вибрати під ним."))).wrap());
+        }
         if st.loading {
             ui.horizontal(|ui| {
                 ui.spinner();
@@ -223,7 +275,7 @@ impl App {
         let Some(o) = t.objectives.get(n.saturating_sub(1)) else { return };
         let map = o.maps.first().and_then(|m| self.maps.data.iter().find(|i| i.id == m.id));
         let ids: Vec<&str> = o.maps.iter().map(|m| m.id.as_str()).collect();
-        self.photo_view = PhotoView::new(t, o, self.photos.find(t, map, &o.description), &ids);
+        self.photo_view = PhotoView::new(t, o, &self.photos, map, &ids);
         self.photo_args_done = self.photo_view.is_some();
     }
 
@@ -322,13 +374,18 @@ impl App {
                     _ => {}
                 }
             });
+            if let Some(p) = photo.as_ref().filter(|p| p.site)
+                && let Some(t) = self.tasks.data.iter().find(|t| t.id == v.task)
+            {
+                step_picker(ui, t, &p.path, &mut self.photos.site.links);
+            }
             ui.horizontal(|ui| {
                 if photo.is_none() {
                     if ui.button(theme::with_icon(theme::I_FIT, tr("Уся мапа"))).clicked() {
                         v.camera = None;
                     }
                     ui.label(theme::small(tr("Коліщатко — масштаб, перетягування — рух. Мапи: tarkov.dev")));
-                } else if let Some(url) = &v.site {
+                } else if let Some(url) = v.site.as_ref().filter(|_| photo.as_ref().is_some_and(|p| p.site)) {
                     if ui.link(theme::small(tr("Джерело: eft.su"))).on_hover_text(tr("Відкрити у браузері")).clicked() {
                         let _ = open::that(url);
                     }

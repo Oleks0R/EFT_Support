@@ -51,6 +51,8 @@ pub struct Shown {
     pub path: PathBuf,
     pub caption: String,
     pub group: String,
+    /// З eft.su, а не з вікі.
+    pub site: bool,
 }
 
 /// Фото кроку квесту: що вже збережено і скільки їх усього на вікі.
@@ -215,8 +217,44 @@ fn encode(s: &str) -> String {
     out
 }
 
+/// Квести, адреса яких на eft.su відрізняється від англійської назви.
+const SITE_PAGES: &[(&str, &str)] = &[
+    ("5bc4836986f7740c0152911c", "the-tarkov-shooter-part-5-2"),
+    ("66058cb22cee99303f1ba067", "easy-money-part-1-pvp-zone"),
+    ("66058cb5ae4719735349b9e8", "easy-money-part-2-pvp-zone"),
+    ("66058cb7c7f3584787181476", "balancing-part-1-pvp-zone"),
+    ("66058cb9e8e4f17985230805", "balancing-part-2-pvp-zone"),
+    ("66058cbb06ef1d50a60c1f46", "surprise-pvp-zone"),
+    ("66058cbd9f59e625462acc8e", "create-a-distraction-part-1-pvp-zone"),
+    ("66058cbf2f19c31a5a1337ec", "create-a-distraction-part-2-pvp-zone"),
+    ("66058cc1da30b620a34e6e86", "to-great-heights-part-1-pvp-zone"),
+    ("66058cc208308761cf390993", "to-great-heights-part-2-pvp-zone"),
+    ("66058cc5bb83da7ba474aba9", "to-great-heights-part-3-pvp-zone"),
+    ("66058cc72cee99303f1ba069", "to-great-heights-part-4-pvp-zone"),
+    ("66058cc9ae4719735349b9ea", "to-great-heights-part-5-pvp-zone"),
+    ("66058ccbc7f3584787181478", "against-the-conscience-part-1-pvp-zone"),
+    ("66058ccde8e4f17985230807", "against-the-conscience-part-2-pvp-zone"),
+    ("66058ccf06ef1d50a60c1f48", "between-two-fires-pvp-zone"),
+    ("66058cd19f59e625462acc90", "decisions-decisions-pvp-zone"),
+    ("6744a9dfef61d56e020b5c4a", "battery-change-2"),
+    ("6745cbee909d2013670a4a55", "the-price-of-independence-2"),
+    ("6761ff17cdc36bd66102e9d0", "new-beginning-2"),
+    ("67e993b1ac26bf29380a320b", "surprise-gift-pvp-zone"),
+    ("67e993f5ed537409f009da75", "postponed-reward-pvp-zone"),
+    ("6848100b00afffa81f09e365", "new-beginning-3"),
+    ("68481881f43abfdda2058369", "new-beginning-4"),
+    ("697877e0c639962b2e0cf24f", "arena-business-pvp-zone"),
+    ("69788c2bac719606e40b4e77", "professional-fitness-part-1-pvp-zone"),
+    ("69788db3878a4385d10c0718", "professional-fitness-part-2-pvp-zone"),
+    ("69789418b2187365e70bb947", "to-great-heights-part-6-pvp-zone"),
+    ("697895b6c639962b2e0cf268", "hold-the-lead-pvp-zone"),
+];
+
 /// Сторінка квесту на eft.su. Адреси там — англійські назви: `Hot Delivery` → `hot-delivery`.
 pub fn site_url(task: &Task) -> String {
+    if let Some((_, page)) = SITE_PAGES.iter().find(|p| p.0 == task.id) {
+        return format!("https://eft.su/q/{page}");
+    }
     let title = task.wiki_link.as_deref().and_then(page_title).unwrap_or_default();
     let title = title.split(" (").next().unwrap_or("").to_lowercase();
     let plain: String = title.chars().filter(|c| c.is_ascii_alphanumeric() || " -".contains(*c)).collect();
@@ -477,7 +515,7 @@ impl Index {
                 found.index = found.photos.len();
             }
             found.photos.extend(g.photos.iter().filter_map(|p| {
-                Some(Shown { path: self.have.get(&key_of(&p.file))?.clone(), caption: p.caption.clone(), group: g.title.clone() })
+                Some(Shown { path: self.have.get(&key_of(&p.file))?.clone(), caption: p.caption.clone(), group: g.title.clone(), site: false })
             }));
         }
         if found.index >= found.photos.len() {
@@ -537,6 +575,8 @@ mod tests {
         assert_eq!(site_url(&task("Broadcast_-_Part_1", "Any")), "https://eft.su/q/broadcast-part-1");
         assert_eq!(site_url(&task("Oil_Run", "BEAR")), "https://eft.su/q/oil-run-bear");
         assert_eq!(site_url(&task("Textile_-_Part_1_(BEAR)", "BEAR")), "https://eft.su/q/textile-part-1-bear");
+        let new = Task { id: "6761ff17cdc36bd66102e9d0".into(), ..task("New_Beginning", "Any") };
+        assert_eq!(site_url(&new), "https://eft.su/q/new-beginning-2");
         assert_eq!(site_url(&Task::default()), "https://eft.su/quests");
     }
 

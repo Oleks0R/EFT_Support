@@ -17,6 +17,7 @@ mod installer;
 mod mapview;
 mod photos;
 mod sitephotos;
+mod photo_steps;
 mod market;
 mod tray;
 mod quests;

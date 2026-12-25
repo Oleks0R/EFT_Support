@@ -332,7 +332,7 @@ impl App {
                             ui.add(egui::Label::new(if o.optional { text.color(theme::MUTED) } else { text }).wrap());
                         });
                         if super::steps::has_place(o, &o.maps.iter().collect::<Vec<_>>())
-                            && let Some(r) = PhotoView::new(t, o, self.photos.find(t, Some(map), &o.description), &[&map.id])
+                            && let Some(r) = PhotoView::new(t, o, &self.photos, Some(map), &[&map.id])
                             && r.count() > 0
                         {
                             ui.horizontal(|ui| {
