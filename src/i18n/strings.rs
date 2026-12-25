@@ -226,6 +226,11 @@ pub const STRINGS: &[(&str, &str, &str)] = &[
     ("Вихід: {}", "Extract: {}", "Выход: {}"),
     ("Перехід", "Transit", "Переход"),
     ("Перехід на іншу локацію", "Transit to another location", "Переход на другую локацию"),
+    ("Клік — умови виходу", "Click for the exit conditions", "Клик — условия выхода"),
+    ("Вихід", "Exit", "Выход"),
+    ("Умови невідомі: цього виходу немає на вікі. Можливо, у грі його вже прибрали.", "Conditions are unknown: the wiki does not list this exit. It may have been removed from the game.", "Условия неизвестны: этого выхода нет на вики. Возможно, в игре его уже убрали."),
+    ("Які виходи доступні саме вам, гра показує в рейді: двічі натисніть «O».", "The game shows which exits are available to you in the raid: press “O” twice.", "Какие выходы доступны именно вам, игра показывает в рейде: дважды нажмите «O»."),
+    ("За Escape from Tarkov Wiki (CC BY-NC-SA) і tarkov.dev", "Based on the Escape from Tarkov Wiki (CC BY-NC-SA) and tarkov.dev", "По Escape from Tarkov Wiki (CC BY-NC-SA) и tarkov.dev"),
     // ------------------------------------------------------------ збір
     ("Мінус один", "Minus one", "Минус один"),
     ("Плюс один", "Plus one", "Плюс один"),

@@ -1,0 +1,170 @@
+# Умови виходів і переходів. Переказ за Escape from Tarkov Wiki (CC BY-NC-SA) і даними tarkov.dev.
+# Шаблон: @назва|українською|English|по-русски. Кілька умов розділяє « // ».
+@free|Без умов: просто дійдіть і дочекайтеся відліку|No conditions: just get there and wait for the countdown|Без условий: просто дойдите и дождитесь отсчёта
+@coop|Потрібні ЧВК і Дикий разом: обоє живі й стоять у зоні виходу // Поодинці не вийти|A PMC and a Scav are needed together, both alive and inside the exit zone // You cannot leave alone|Нужны ЧВК и Дикий вместе: оба живы и стоят в зоне выхода // В одиночку не выйти
+@flare|Зелена сигнальна ракета: ручна РСП-30 або патрон 26x75 із ракетниці // Стріляйте в небо, стоячи в зоні сигналу; якщо ракета не набере висоти, вихід не відкриється // Групі з лобі досить однієї ракети|A green signal flare: handheld RSP-30 or a 26x75 round from a signal pistol // Shoot into the sky while inside the signal area; if the flare stays low, the exit will not open // One flare is enough for a lobby group|Зелёная сигнальная ракета: ручная РСП-30 или патрон 26x75 из ракетницы // Стреляйте в небо, стоя в зоне сигнала; если ракета не наберёт высоты, выход не откроется // Группе из лобби хватит одной ракеты
+@light|Відкритий не в кожному рейді // Дивіться здалеку: горить зелений вогонь — вихід відкрито, не горить — закрито|Not open in every raid // Check from afar: a green light means the exit is open, no light means closed|Открыт не в каждом рейде // Смотрите издалека: горит зелёный огонь — выход открыт, не горит — закрыт
+@car4|Є не в кожному рейді: машина має стояти на місці // Платний: базово 20 000 ₽ з гравця, ціна залежить від карми Дикого // До 4 гравців, спрацьовує один раз за рейд|Not there in every raid: the car must be in place // Paid: 20,000 ₽ per player as a base, the price depends on Scav karma // Up to 4 players, works once per raid|Есть не в каждом рейде: машина должна стоять на месте // Платный: базово 20 000 ₽ с игрока, цена зависит от кармы Дикого // До 4 игроков, срабатывает один раз за рейд
+@car5|Є не в кожному рейді: машина має стояти на місці // Платний: базово 20 000 ₽ з гравця, ціна залежить від карми Дикого // До 5 гравців, спрацьовує один раз за рейд|Not there in every raid: the car must be in place // Paid: 20,000 ₽ per player as a base, the price depends on Scav karma // Up to 5 players, works once per raid|Есть не в каждом рейде: машина должна стоять на месте // Платный: базово 20 000 ₽ с игрока, цена зависит от кармы Дикого // До 5 игроков, срабатывает один раз за рейд
+@climb|Ледоруб Red Rebel і моток паракорду мають бути з вами // Без бронежилета|Bring the Red Rebel ice pick and Paracord // No armor vest equipped|Ледоруб Red Rebel и моток паракорда должны быть с вами // Без бронежилета
+@transit|Відкривається за 1 хвилину після початку рейду|Opens 1 minute after the raid starts|Открывается через 1 минуту после начала рейда
+@nobag|Без рюкзака: зніміть його перед виходом|No backpack: take it off before leaving|Без рюкзака: снимите его перед выходом
+# мапа|сторона|назва англійською|назва російською|@шаблон або три тексти
+# --- factory
+factory|pmc|Cellars|Подвалы|Двері замкнено: потрібен «Ключ от выхода с Завода»|The door is locked: Factory emergency exit key needed|Дверь заперта: нужен «Ключ от выхода с Завода»
+factory|pmc|Med Tent Gate|Ворота у медицинской палатки|Двері замкнено: потрібен «Ключ от выхода с Завода»|The door is locked: Factory emergency exit key needed|Дверь заперта: нужен «Ключ от выхода с Завода»
+factory|any|Gate 0|Ворота 0|@free
+factory|any|Gate 3|Ворота 3|@free
+factory|any|Courtyard Gate|Ворота во дворе|@free
+factory|scav|Camera Bunker Door|Бункерная дверь с камерой|@free
+factory|scav|Office Window|Офисное окно|@free
+factory|any|Smugglers' Passage|Проход Контрабандистов|Потрібна «Записка с кодовым словом Ковчег»|Note with code word Ark needed|Нужна «Записка с кодовым словом Ковчег»
+factory|transit|Transit to Woods|Переход на Лес|@transit
+factory|transit|Transit to Customs|Переход на Таможню|@transit
+factory|transit|Transit to The Lab|Переход на Лабораторию|Лише для ЧВК, через 1 хвилину після початку рейду // «Ключ-карта доступа в TerraGroup Labs» для кожного гравця // Каналізаційний тунель біля затопленої частини|PMC only, 1 minute after the raid starts // TerraGroup Labs access keycard for each player // Sewer tunnel next to the flooded area|Только для ЧВК, через 1 минуту после начала рейда // «Ключ-карта доступа в TerraGroup Labs» для каждого игрока // Канализационный туннель у затопленной части
+# --- customs
+customs|scav|Administration Gate|Административные ворота|@free
+customs|any|Boiler Room Basement (Co-op)|Подвал котельной (Совм.)|@coop
+customs|any|Crossroads|Перекресток|@free
+customs|pmc|Dorms V-Ex|А-Выход у общаги|@car4
+customs|scav|Gate Near Medblock|Ворота у медблока|@free
+customs|pmc|Old Gas Station|Старая заправка|@light
+customs|scav|Old Gas Station|Старая заправка|@free
+customs|pmc|Railroad Passage (Flare)|Проход через ЖД пути (Сигнал)|@flare
+customs|scav|Railroad to Port|ЖД к порту|@free
+customs|any|Railroad to Reserve|ЖД к Резерву|@free
+customs|scav|Railroad to Tarkov|ЖД до Таркова|@free
+customs|scav|Reserve Checkpoint|КПП к Резерву|@free
+customs|any|Smugglers' Boat|Лодка Контрабандистов|Потрібна «Записка с кодовым словом Ворон»|Note with code word Voron needed|Нужна «Записка с кодовым словом Ворон»
+customs|any|Smugglers' Bunker (ZB-1012)|Бункер Контрабандистов (ЗБ-1012)|Потрібна «Записка с кодовым словом Ворон»|Note with code word Voron needed|Нужна «Записка с кодовым словом Ворон»
+customs|any|Trailer Park|Трейлерный парк|@free
+customs|any|ZB-1011|ЗБ-1011|@free
+customs|pmc|ZB-1013|ЗБ-1013|Увімкніть рубильник на складі №4 біля кранів // Двері замкнено: потрібен «Ключ ЗБ-1013» // Вихід у підвалі бази Диких|Turn on the lever in warehouse no. 4 at the crane yard // The door is locked: ZB-1013 key needed // The exit is in the basement of the Scav base|Включите рубильник на складе №4 у кранов // Дверь заперта: нужен «Ключ ЗБ-1013» // Выход в подвале базы Диких
+customs|transit|Transit to Reserve|Переход на Резерв|@transit
+customs|transit|Transit to Factory|Переход на Завод|@transit
+customs|transit|Transit to Interchange|Переход на Развязку|@transit
+customs|transit|Transit to Shoreline|Переход на Берег|@transit
+# --- woods
+woods|scav|Boat|Лодка|@free
+woods|pmc|Bridge V-Ex|А-Выход на мосту|@car4
+woods|scav|Dead Man's Place|Убежище мертвеца|@free
+woods|scav|Eastern Rocks|Восточные скалы|@free
+woods|any|Friendship Bridge (Co-Op)|Мост дружбы (Совм.)|@coop
+woods|scav|Mountain Stash|Горный тайник|@free
+woods|pmc|Northern UN Roadblock|Северный пост ООН|Без умов // За воротами стріляють снайпери: не заходьте далі|No conditions // Border snipers shoot beyond the gate: do not go further|Без условий // За воротами стреляют снайперы: не заходите дальше
+woods|scav|Old Railway Depot|Старое депо|@free
+woods|any|Outskirts|Окраины|@free
+woods|pmc|Power Line Passage (Flare)|Проход у ЛЭП (Сигнал)|@flare
+woods|any|Railway Bridge to Tarkov|ЖД-мост к Таркову|Потрібна «Карта минных полей (Лес)»|Minefield map (Woods) needed|Нужна «Карта минных полей (Лес)»
+woods|pmc|RUAF Gate|Ворота ВС РФ|@light
+woods|scav|RUAF Roadblock|Блокпост ВС РФ|@free
+woods|scav|Scav Bunker|Бункер Диких|@free
+woods|scav|Scav House|Изба Диких|@free
+woods|any|UN Roadblock|Южный пост ООН|Без умов // За контейнерами стріляють снайпери: не заходьте далі|No conditions // Border snipers shoot beyond the containers: do not go further|Без условий // За контейнерами стреляют снайперы: не заходите дальше
+woods|pmc|ZB-014|ЗБ-014|@light
+woods|pmc|ZB-016|ЗБ-016|@light
+woods|transit|Transit to Factory|Переход на Завод|@transit
+woods|transit|Transit to Reserve|Переход на Резерв|@transit
+woods|transit|Transit to Lighthouse|Переход на Маяк|@transit
+woods|transit|Transit to Customs|Переход на Таможню|@transit
+# --- lighthouse
+lighthouse|any|Armored Train|Бронепоезд|Прибуває, коли до кінця рейду лишається 20–15 хвилин // Двічі гуде, коли прибуває; стоїть 7 хвилин; гуде за хвилину до відправлення // Займіть місце у вагоні й чекайте, поки зачиняться двері|Arrives with 20–15 minutes left in the raid // Honks twice on arrival, stays for 7 minutes, honks a minute before leaving // Get on board and wait for the doors to close|Прибывает, когда до конца рейда остаётся 20–15 минут // Дважды гудит, когда прибывает; стоит 7 минут; гудит за минуту до отправления // Займите место в вагоне и ждите, пока закроются двери
+lighthouse|scav|Hideout Under the Landing Stage|Схрон под дебаркадером|@free
+lighthouse|scav|Industrial Zone Gates|Ворота промзоны|@free
+lighthouse|pmc|Mountain Pass|Тропа через перевал|@climb
+lighthouse|pmc|Northern Checkpoint|Северный блокпост|@free
+lighthouse|any|Passage by the Lake|Проход у озера|Потрібна «Карта минных полей (Маяк)»|Minefield map (Lighthouse) needed|Нужна «Карта минных полей (Маяк)»
+lighthouse|any|Path to Shoreline|Переход на Берег|@free
+lighthouse|pmc|Road to Military Base V-Ex|А-Выход дорога к военной базе|@car5
+lighthouse|scav|Scav Hideout at the Grotto|Укрытие в гроте|@free
+lighthouse|any|Side Tunnel (Co-Op)|Боковой тоннель (Совм.)|Потрібні ЧВК і Дикий разом: обоє живі й стоять у зоні виходу // Зона виходу в кімнаті ліворуч одразу за входом у тунель|A PMC and a Scav are needed together, both alive and inside the exit zone // The exit zone is in the room to the left after entering the tunnel|Нужны ЧВК и Дикий вместе: оба живы и стоят в зоне выхода // Зона выхода в комнате слева сразу за входом в туннель
+lighthouse|pmc|Southern Road|Южная дорога|@free
+lighthouse|scav|Southern Road Landslide|Обвал на шоссе|@free
+lighthouse|transit|Transit to Shoreline|Переход на Берег|@transit
+lighthouse|transit|Transit to Reserve|Переход на Резерв|@transit
+lighthouse|transit|Transit to Woods|Переход на Лес|@transit
+lighthouse|transit|Transit to Icebreaker|Переход на Ледокол|Лише для ЧВК, до 3 гравців, через 1 хвилину після початку рейду // «Набор инструментов Судак-тудак» для кожного гравця // Спершу треба відкрити в сюжетному розділі Boreas|PMC only, up to 3 players, 1 minute after the raid starts // Sudak-Tudak marine repair kit for each player // Has to be unlocked through the story chapter Boreas|Только для ЧВК, до 3 игроков, через 1 минуту после начала рейда // «Набор инструментов Судак-тудак» для каждого игрока // Сначала надо открыть в сюжетной главе Boreas
+# --- shoreline
+shoreline|scav|Admin Basement|Подвал в адм. корпусе|@free
+shoreline|pmc|Climber's Trail|Тропа альпиниста|@climb
+shoreline|scav|East Wing Gym Entrance|Вход в спортзал восточного крыла|@free
+shoreline|scav|Lighthouse|Маяк|@free
+shoreline|any|Mountain Bunker|Бункер в горе|Потрібна «Записка с кодовым словом Пульс»|Note with code word Heartbeat needed|Нужна «Записка с кодовым словом Пульс»
+shoreline|pmc|Path to Lighthouse|Переход на Маяк|@free
+shoreline|pmc|Pier Boat|Лодка на причале|@light
+shoreline|pmc|Railway Bridge|ЖД-мост|@free
+shoreline|any|Road to Customs|Дорога на Таможню|@free
+shoreline|pmc|Road to North V-Ex|А-Выход дорога на север|@car5
+shoreline|scav|Ruined Road|Разрушенная дорога|@free
+shoreline|any|Smugglers' Path (Co-op)|Путь контрабандиста (Совм.)|@coop
+shoreline|pmc|Tunnel|Тоннель|@free
+shoreline|transit|Transit to Lighthouse|Переход на Маяк|@transit
+shoreline|transit|Transit to Terminal|Переход на Терминал|Лише для ЧВК, з 21:00 до 6:00, через 1 хвилину після початку рейду // Кожному гравцю потрібен один із пропусків: «RFID-карта на неизвестное имя», «Письмо Прапора на КПП», «Перезаписанная RFID-карта с хэш-кодами от Прапора» або карта від містера Кермана разом із контейнером Alpha-1 // Покажіть пропуск в інтерком гарнізону порту, інакше стрілятимуть|PMC only, from 21:00 to 6:00, 1 minute after the raid starts // Each player needs one of the passes: RFID keycard with unknown name, Prapor's letter for the port checkpoint, Reprogrammed RFID keycard with Prapor's hash codes, or Mr. Kerman's keycard together with the Alpha-1 container // Show the pass at the port garrison intercom or you will be shot|Только для ЧВК, с 21:00 до 6:00, через 1 минуту после начала рейда // Каждому игроку нужен один из пропусков: «RFID-карта на неизвестное имя», «Письмо Прапора на КПП», «Перезаписанная RFID-карта с хэш-кодами от Прапора» или карта от мистера Кермана вместе с контейнером Alpha-1 // Покажите пропуск в интерком гарнизона порта, иначе будут стрелять
+shoreline|transit|Transit to Labyrinth?|Переход на Лабиринт?|Лише для ЧВК, через 1 хвилину після початку рейду // «Ключ-карта Labrys» для кожного гравця // Двері в підвалі західного крила санаторію: потрібен ключ «ООО КНОССОС»|PMC only, 1 minute after the raid starts // Labrys access keycard for each player // The door is in the basement of the resort's west wing: Knossos LLC facility key needed|Только для ЧВК, через 1 минуту после начала рейда // «Ключ-карта Labrys» для каждого игрока // Дверь в подвале западного крыла санатория: нужен ключ «ООО КНОССОС»
+shoreline|transit|Transit to Icebreaker|Переход на Ледокол|Лише для ЧВК, до 3 гравців, через 1 хвилину після початку рейду // «Набор инструментов Судак-тудак» для кожного гравця // Спершу треба відкрити в сюжетному розділі Boreas|PMC only, up to 3 players, 1 minute after the raid starts // Sudak-Tudak marine repair kit for each player // Has to be unlocked through the story chapter Boreas|Только для ЧВК, до 3 игроков, через 1 минуту после начала рейда // «Набор инструментов Судак-тудак» для каждого игрока // Сначала надо открыть в сюжетной главе Boreas
+# --- reserve
+reserve|any|Armored Train|Бронепоезд|Є не в кожному рейді; прибуває, коли до кінця рейду лишається 16–12 хвилин // Двічі гуде, коли прибуває; стоїть 7 хвилин; гуде за хвилину до відправлення // Займіть місце у вагоні й чекайте, поки зачиняться двері // Поруч можуть з'явитися рейдери|Not there in every raid; arrives with 16–12 minutes left // Honks twice on arrival, stays for 7 minutes, honks a minute before leaving // Get on board and wait for the doors to close // Raiders may spawn nearby|Есть не в каждом рейде; прибывает, когда до конца рейда остаётся 16–12 минут // Дважды гудит, когда прибывает; стоит 7 минут; гудит за минуту до отправления // Займите место в вагоне и ждите, пока закроются двери // Рядом могут появиться рейдеры
+reserve|any|Bunker Hermetic Door|Гермозатвор бункера|Увімкніть рубильник у будці на захід від «білої пішки» // Двері відчинені 4 хвилини, весь цей час виє сирена // Біля депо можуть з'явитися рейдери|Activate the lever in the shack west of the White Pawn barracks // The door stays open for 4 minutes while a siren wails // Raiders may spawn at the train yard|Включите рубильник в будке к западу от «белой пешки» // Дверь открыта 4 минуты, всё это время воет сирена // У депо могут появиться рейдеры
+reserve|scav|Checkpoint Fence|Забор у КПП|@free
+reserve|pmc|Cliff Descent|Спуск со скалы|@climb
+reserve|pmc|D-2|Д-2|Увімкніть живлення рубильником у командній частині підземного бункера // Потім натисніть кнопку на стіні біля розсувних дверей виходу // Після рубильника в бункері можуть з'явитися рейдери|Turn on the power with the lever in the command part of the underground bunker // Then press the button on the wall next to the sliding door of the exit // The lever may spawn raiders in the bunker|Включите питание рубильником в командной части подземного бункера // Затем нажмите кнопку на стене у раздвижной двери выхода // После рубильника в бункере могут появиться рейдеры
+reserve|scav|Depot Hermetic Door|Гермодверь к депо|@free
+reserve|any|Exit to Woods|Выход в сторону Леса|Потрібна «Карта минных полей (Резерв)»|Minefield map (Reserve) needed|Нужна «Карта минных полей (Резерв)»
+reserve|scav|Heating Pipe|Трубопровод отопления|@free
+reserve|scav|Hole in the Wall by the Mountains|Дыра в заборе у скал|@free
+reserve|any|Scav Lands (Co-Op)|Дикие места (Совм.)|@coop
+reserve|any|Sewer Manhole|Канализационный люк|@nobag
+reserve|transit|Transit to Customs|Переход на Таможню|@transit
+reserve|transit|Transit to Woods|Переход на Лес|@transit
+reserve|transit|Transit to Lighthouse|Переход на Маяк|@transit
+# --- interchange
+interchange|any|Emercom Checkpoint|КПП МЧС|@free
+interchange|pmc|Path to River (Flare)|Тропа к реке (Сигнал)|@flare
+interchange|pmc|Power Station V-Ex|А-Выход у ТЭЦ|@car4
+interchange|any|Railway Exfil|Выход на железной дороге|@free
+interchange|pmc|Saferoom Exfil|Безопасная комната|1. Увімкніть живлення на електростанції // 2. Змийте пісуар у ресторані «Burger Spot» // 3. Прикладіть «Ключ-карта от Объекта #11SR» до панелі, що відкрилася // 4. Замкніть двері зсередини кнопкою поруч // Спрацьовує один раз за рейд|1. Turn on the power at the power station // 2. Flush the urinal in the Burger Spot restaurant // 3. Swipe the Object #11SR keycard at the revealed panel // 4. Lock the door from inside with the button next to it // Works once per raid|1. Включите питание на электростанции // 2. Смойте писсуар в ресторане «Burger Spot» // 3. Приложите «Ключ-карта от Объекта #11SR» к открывшейся панели // 4. Закройте дверь изнутри кнопкой рядом // Срабатывает один раз за рейд
+interchange|any|Scav Camp (Co-Op)|Лагерь Диких (Совм.)|@coop
+interchange|transit|Transit to Customs|Переход на Таможню|@transit
+interchange|transit|Transit to Streets of Tarkov|Переход на Улицы Таркова|@transit
+# --- streets
+streets-of-tarkov|scav|Cardinal Apartment Complex Parking|Паркинг ЖК Кардинал|@free
+streets-of-tarkov|pmc|Collapsed Crane|Упавший кран|@free
+streets-of-tarkov|pmc|Courtyard|Двор-колодец|@light
+streets-of-tarkov|pmc|Crash Site|Место крушения|@free
+streets-of-tarkov|pmc|Damaged House|Разрушенный дом|@free
+streets-of-tarkov|scav|Entrance to Catacombs|Вход в катакомбы|@free
+streets-of-tarkov|pmc|Expo Checkpoint|КПП у выставочного центра|@free
+streets-of-tarkov|scav|Klimov Shopping Mall Exfil|Выход ТЦ на Климова|Без умов // Східні сходи ТД, 1 поверх|No conditions // Eastern staircase of the mall, 1st floor|Без условий // Восточная лестница ТД, 1 этаж
+streets-of-tarkov|pmc|Klimov Street (Flare)|Улица Климова (Сигнал)|@flare
+streets-of-tarkov|scav|Near Kamchatskaya Arch|Вход у арки на Камчатской|Без умов // У дворі музею|No conditions // In the courtyard of the museum|Без условий // Во дворе музея
+streets-of-tarkov|any|Pinewood Basement (Co-Op)|Подвал в Pinewood (Совм.)|Потрібні ЧВК і Дикий разом: обоє живі й стоять у зоні виходу // Північно-східні сходи готелю Pinewood|A PMC and a Scav are needed together, both alive and inside the exit zone // Northeastern staircase of the Pinewood hotel|Нужны ЧВК и Дикий вместе: оба живы и стоят в зоне выхода // Северо-восточная лестница отеля Pinewood
+streets-of-tarkov|pmc|Primorsky Ave Taxi V-Ex|А-выход Такси на Приморском|@car4
+streets-of-tarkov|scav|Sewer Manhole|Канализация|@free
+streets-of-tarkov|pmc|Sewer River|Река в коллекторе|@free
+streets-of-tarkov|any|Smugglers' Basement|Подвал Контрабандистов|Потрібна «Записка с кодовым словом Оникс»|Note with code word Onyx needed|Нужна «Записка с кодовым словом Оникс»
+streets-of-tarkov|pmc|Stylobate Building Elevator|Лифт в стилобате|Без умов // За баром на 3 поверсі ресторану «Белуга»|No conditions // Behind the bar on the 3rd floor of the Beluga restaurant|Без условий // За баром на 3 этаже ресторана «Белуга»
+streets-of-tarkov|scav|Ventilation Shaft|Вентиляционная шахта|@free
+streets-of-tarkov|transit|Transit to Ground Zero|Переход на Эпицентр|@transit
+streets-of-tarkov|transit|Transit to Interchange|Переход на Развязку|@transit
+streets-of-tarkov|transit|Transit to The Lab|Переход на Лабораторию|Лише для ЧВК, через 1 хвилину після початку рейду // «Ключ-карта доступа в TerraGroup Labs» для кожного гравця // Підземний вхід перед Климова 16А, малюнок з космонавтом|PMC only, 1 minute after the raid starts // TerraGroup Labs access keycard for each player // Underground entrance in front of Klimova 16A with the cosmonaut painting|Только для ЧВК, через 1 минуту после начала рейда // «Ключ-карта доступа в TerraGroup Labs» для каждого игрока // Подземный вход перед Климова 16А, рисунок с космонавтом
+# --- the-lab
+the-lab|any|Cargo Elevator|Грузовой лифт|Увімкніть живлення в підвалі, кімната G1 // Ліфт на 2 поверсі навпроти кімнати G21 // Спрацьовує один раз за рейд; можуть прийти рейдери|Restore the power in the basement, room G1 // The elevator is on the 2nd floor opposite room G21 // Works once per raid; raiders may come|Включите питание в подвале, комната G1 // Лифт на 2 этаже напротив комнаты G21 // Срабатывает один раз за рейд; могут прийти рейдеры
+the-lab|any|Hangar Gate|Ангар|Відчиніть ворота з кабіни B24 на 2 поверсі ангара // Вихід у секторі B11; можуть прийти рейдери|Open the gate from cabin B24 on the 2nd floor of the hangar // The exit is in sector B11; raiders may come|Откройте ворота из кабины B24 на 2 этаже ангара // Выход в секторе B11; могут прийти рейдеры
+the-lab|any|Main Elevator|Центральный лифт|Увімкніть живлення в підвалі навпроти кімнати R4 // Ліфт у підвалі, коридор між R6 і R8; можуть прийти рейдери|Restore the power in the basement opposite room R4 // The elevator is in the basement, corridor between R6 and R8; raiders may come|Включите питание в подвале напротив комнаты R4 // Лифт в подвале, коридор между R6 и R8; могут прийти рейдеры
+the-lab|any|Medical Block Elevator|Лифт медблока|Увімкніть живлення в підвалі, кімната G6 // Ліфт у підвалі між G3 і G4; можуть прийти рейдери|Restore the power in the basement, room G6 // The elevator is in the basement between G3 and G4; raiders may come|Включите питание в подвале, комната G6 // Лифт в подвале между G3 и G4; могут прийти рейдеры
+the-lab|any|Parking Gate|Парковка|Відчиніть ворота з кімнати Y21 на 2 поверсі, поруч із R22 // Вихід у секторі Y11; можуть прийти рейдери|Open the gate from room Y21 on the 2nd floor, next to R22 // The exit is in sector Y11; raiders may come|Откройте ворота из комнаты Y21 на 2 этаже, рядом с R22 // Выход в секторе Y11; могут прийти рейдеры
+the-lab|any|Sewage Conduit|Накопительный коллектор|Спустіть воду: перемикач ліворуч у кімнаті B1 в підвалі // Вода сходить близько 80 секунд, вихід праворуч у тій самій кімнаті|Drain the water: the switch is on the left in room B1 in the basement // It takes about 80 seconds, the exit is on the right side of the same room|Спустите воду: переключатель слева в комнате B1 в подвале // Вода сходит около 80 секунд, выход справа в той же комнате
+the-lab|any|Ventilation Shaft|Вентиляционная шахта|Без рюкзака: зніміть його перед виходом // Підвал, коридор між G1 і G8, поруч із G7|No backpack: take it off before leaving // Basement, corridor between G1 and G8, next to G7|Без рюкзака: снимите его перед выходом // Подвал, коридор между G1 и G8, рядом с G7
+the-lab|transit|Transit to Streets of Tarkov|Переход на Улицы Таркова|@transit
+# --- ground-zero
+ground-zero|any|Emercom Checkpoint|Пункт МЧС|@free
+ground-zero|pmc|Mira Ave (Flare)|Проспект Мира (Сигнал)|Зелена сигнальна ракета: ручна РСП-30 або патрон 26x75 із ракетниці // Одна ракета є на тілі Дикого біля жовтого автобуса поруч із виходом // Стріляйте в небо, стоячи в зоні сигналу; якщо ракета не набере висоти, вихід не відкриється // Групі з лобі досить однієї ракети|A green signal flare: handheld RSP-30 or a 26x75 round from a signal pistol // One flare is on the Scav body by the yellow bus at the exit // Shoot into the sky while inside the signal area; if the flare stays low, the exit will not open // One flare is enough for a lobby group|Зелёная сигнальная ракета: ручная РСП-30 или патрон 26x75 из ракетницы // Одна ракета есть на теле Дикого у жёлтого автобуса рядом с выходом // Стреляйте в небо, стоя в зоне сигнала; если ракета не наберёт высоты, выход не откроется // Группе из лобби хватит одной ракеты
+ground-zero|any|Nakatani Basement Stairs|Спуск в подвал в Nakatani|@free
+ground-zero|pmc|Police Cordon V-Ex|А-Выход полицейский кордон|Платний: базово 20 000 ₽ з гравця, ціна залежить від карми Дикого // До 4 гравців, спрацьовує один раз за рейд|Paid: 20,000 ₽ per player as a base, the price depends on Scav karma // Up to 4 players, works once per raid|Платный: базово 20 000 ₽ с игрока, цена зависит от кармы Дикого // До 4 игроков, срабатывает один раз за рейд
+ground-zero|any|Scav Checkpoint (Co-op)|Блокпост Диких (Совм.)|@coop
+ground-zero|any|Tartowers Sales Office|Офис продаж Tartowers|Потрібна «Записка с кодовым словом Адаптация»|Note with code word Adaptation needed|Нужна «Записка с кодовым словом Адаптация»
+ground-zero|transit|Transit to Streets of Tarkov|Переход на Улицы Таркова|@transit
+# --- the-labyrinth, icebreaker
+the-labyrinth|any|Ariadne's Path|Тропа Ариадны|Потрібен «Ключ с меткой Ариадны»|Ariadne symbol key needed|Нужен «Ключ с меткой Ариадны»
+the-labyrinth|any|The Way Up|Путь наверх|Відкривається через 15 хвилин після початку рейду: почуєте, як відчиняються двері|Opens 15 minutes after the raid starts: you will hear a door opening|Открывается через 15 минут после начала рейда: услышите, как открывается дверь
+icebreaker|any|Helicopter|Вертолет|2 400 € з кожного гравця // Зелена сигнальна ракета в небо із зони сигналу: ручна РСП-30 або патрон 26x75 // Гелікоптер прилетить за короткий час|€2,400 for each player // A green flare into the sky from the signal area: handheld RSP-30 or a 26x75 round // The helicopter arrives after a short time|2 400 € с каждого игрока // Зелёная сигнальная ракета в небо из зоны сигнала: ручная РСП-30 или патрон 26x75 // Вертолёт прилетит через короткое время

@@ -396,6 +396,7 @@ impl App {
         app.live.raid = args.iter().any(|a| a == "--raid-screen");
         app.stats.day = arg("--stats-day");
         app.live.view.open_popup = arg("--quest-popup");
+        app.live.view.open_exit = arg("--exit-popup");
         // Для перевірки: мова інтерфейсу на цей запуск і текст у пошуку цін.
         if let Some(l) = arg("--ui-lang") {
             i18n::set(Lang::from_code(&l));
@@ -2349,7 +2350,10 @@ pub(crate) fn map_details(ui: &mut egui::Ui, m: &MapInfo) {
                     col.weak("—");
                 }
                 for n in names {
-                    col.label(format!("• {n}"));
+                    let r = col.label(format!("• {n}"));
+                    if let Some(lines) = crate::exit_notes::conditions(&m.normalized_name, faction, n) {
+                        r.on_hover_text(lines.join("\n"));
+                    }
                 }
             }
         });

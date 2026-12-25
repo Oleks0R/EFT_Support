@@ -249,6 +249,27 @@ impl LayerKind {
         }
     }
 
+    /// Хто виходить: для пошуку умов. `None` — це не вихід.
+    fn exit_side(self) -> Option<&'static str> {
+        match self {
+            LayerKind::ExitPmc => Some("pmc"),
+            LayerKind::ExitScav => Some("scav"),
+            LayerKind::ExitShared => Some("shared"),
+            LayerKind::Transit => Some("transit"),
+            _ => None,
+        }
+    }
+
+    /// Підпис сторони у віконці виходу.
+    fn exit_label(self) -> &'static str {
+        match self {
+            LayerKind::ExitPmc => tr("ЧВК"),
+            LayerKind::ExitScav => tr("Дикий"),
+            LayerKind::Transit => tr("Перехід"),
+            _ => tr("Вихід"),
+        }
+    }
+
     pub fn color(self) -> Color32 {
         match self {
             LayerKind::ExitPmc | LayerKind::SpawnPmc => PMC,
@@ -321,6 +342,10 @@ pub struct MapView {
     pub highlight_task: Option<String>,
     /// Відкрите віконце квесту біля його шпильки.
     popup: Option<QuestPopup>,
+    /// Відкрите віконце виходу.
+    exit_popup: Option<ExitPopup>,
+    /// Відкрити віконце виходу з цією назвою (для `--exit-popup`).
+    pub open_exit: Option<String>,
     /// Відкрити віконце цього квесту, щойно його точки з'являться (для `--quest-popup`).
     pub open_popup: Option<String>,
     /// Яку саме ціль квесту відкрити (номер у списку цілей).
@@ -371,6 +396,8 @@ impl Default for MapView {
             focus: None,
             highlight_task: None,
             popup: None,
+            exit_popup: None,
+            open_exit: None,
             open_popup: None,
             open_objective: None,
             pin: None,
@@ -398,6 +425,47 @@ struct QuestPopup {
     objective: usize,
     /// Де шпилька (координати мапи) — віконце рухається разом з мапою.
     pos: Vec2,
+}
+
+/// Віконце виходу чи переходу: умови для кожної сторони.
+struct ExitPopup {
+    title: String,
+    pos: Vec2,
+    /// Хто виходить і що для цього треба (`None` — умови невідомі).
+    parts: Vec<(Vec<LayerKind>, Option<Vec<&'static str>>)>,
+}
+
+impl ExitPopup {
+    /// Вихід ЧВК і Дикого в одному місці — дві точки, але віконце одне.
+    fn new(at: &Marker, markers: &[Marker], map: &str) -> Self {
+        let mut parts: Vec<(Vec<LayerKind>, Option<Vec<&'static str>>)> = Vec::new();
+        let near = |m: &Marker| (m.game.x - at.game.x).hypot(m.game.z - at.game.z) < 15.0;
+        for m in markers.iter().filter(|m| m.label == at.label && near(m)) {
+            let Some(side) = m.kind.exit_side() else { continue };
+            // Перехід і вихід з однаковою назвою — різні речі.
+            if (side == "transit") != (at.kind == LayerKind::Transit) {
+                continue;
+            }
+            let text = crate::exit_notes::conditions(map, side, &m.label);
+            match parts.iter_mut().find(|p| p.1 == text) {
+                Some(p) if p.0.contains(&m.kind) => {}
+                Some(p) => p.0.push(m.kind),
+                None => parts.push((vec![m.kind], text)),
+            }
+        }
+        Self { title: at.label.clone(), pos: at.pos, parts }
+    }
+}
+
+/// Де поставити віконце: праворуч від точки, а якщо не влазить — ліворуч; у межах мапи.
+fn popup_spot(rect: Rect, pin: Pos2, width: f32) -> Pos2 {
+    let mut x = pin.x + 18.0;
+    if x + width > rect.right() - 8.0 {
+        x = pin.x - 18.0 - width;
+    }
+    let x = x.clamp(rect.left() + 8.0, (rect.right() - width - 8.0).max(rect.left() + 8.0));
+    let y = (pin.y - 40.0).clamp(rect.top() + 8.0, (rect.bottom() - 240.0).max(rect.top() + 8.0));
+    Pos2::new(x, y)
 }
 
 /// Що зробити після кліку у віконці квесту.
@@ -592,6 +660,7 @@ impl MapView {
             self.use_svg = meta.tile_path.is_none();
             self.highlight_task = None;
             self.popup = None;
+            self.exit_popup = None;
         }
         if meta.tile_path.is_none() {
             self.use_svg = true;
@@ -775,6 +844,8 @@ impl MapView {
                 }
                 if has_task {
                     ui.weak(tr("Клік — що треба зробити"));
+                } else if kind.exit_side().is_some() {
+                    ui.weak(tr("Клік — умови виходу"));
                 }
             });
             if resp.clicked() {
@@ -782,10 +853,12 @@ impl MapView {
                     (Some(id), Some((_, _, objective))) => Some(QuestPopup { task_id: id.clone(), objective, pos: m.pos }),
                     _ => None,
                 };
+                self.exit_popup = m.kind.exit_side().map(|_| ExitPopup::new(m, &markers, &map.normalized_name));
             }
         } else if resp.clicked() {
             // Клік по порожньому місцю закриває віконце.
             self.popup = None;
+            self.exit_popup = None;
             self.pin = None;
         }
         if let Some(pin) = self.pin.as_ref().filter(|p| p.map == map.id) {
@@ -805,11 +878,20 @@ impl MapView {
             let m = of_task.find(|m| m.quest.map(|q| q.2) == self.open_objective).unwrap_or(first);
             let objective = m.quest.map_or(0, |q| q.2);
             self.popup = Some(QuestPopup { task_id: id.clone(), objective, pos: m.pos });
+            self.exit_popup = None;
             self.focus = Some(m.pos);
             self.layer = meta.floor_of(m.game);
             self.open_popup = None;
             self.open_objective = None;
         }
+        if let Some(name) = &self.open_exit
+            && let Some(m) = markers.iter().find(|m| m.kind.exit_side().is_some() && m.label.contains(name.as_str()))
+        {
+            self.exit_popup = Some(ExitPopup::new(m, &markers, &map.normalized_name));
+            self.focus = Some(m.pos);
+            self.open_exit = None;
+        }
+        self.exit_window(ui, rect, map);
         let clicked = self.quest_popup(ui, rect, quests);
 
         if !query.is_empty() {
@@ -832,6 +914,76 @@ impl MapView {
         clicked
     }
 
+    /// Віконце виходу: хто може вийти і що для цього треба.
+    fn exit_window(&mut self, ui: &mut egui::Ui, rect: Rect, map: &MapInfo) {
+        use crate::app::theme;
+        let Some(p) = &self.exit_popup else { return };
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.exit_popup = None;
+            return;
+        }
+        let pin = self.to_screen(rect, p.pos);
+        let rect = rect.intersect(ui.clip_rect());
+        const W: f32 = 340.0;
+        let color = p.parts.first().map_or(PMC, |p| p.0[0].color());
+        let transit = p.parts.iter().any(|p| p.0.contains(&LayerKind::Transit));
+        let mut close = false;
+        egui::Area::new(egui::Id::new("exit_popup"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(popup_spot(rect, pin, W))
+            .constrain_to(rect.shrink(6.0))
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style())
+                    .fill(Color32::from_rgb(24, 26, 30))
+                    .stroke(Stroke::new(1.5, color))
+                    .inner_margin(egui::Margin::same(12))
+                    .show(ui, |ui| {
+                        ui.set_width(W - 24.0);
+                        ui.horizontal_top(|ui| {
+                            ui.vertical(|ui| {
+                                ui.set_width(W - 24.0 - 42.0);
+                                ui.add(egui::Label::new(RichText::new(&p.title).strong().size(15.0)).wrap());
+                            });
+                            close = theme::icon_button(ui, theme::I_CLOSE, tr("Закрити")).clicked();
+                        });
+                        for (kinds, text) in &p.parts {
+                            ui.add_space(4.0);
+                            ui.horizontal_wrapped(|ui| {
+                                for k in kinds {
+                                    ui.label(RichText::new(theme::with_icon(theme::I_DOT, k.exit_label())).color(k.color()).size(12.5));
+                                }
+                            });
+                            let Some(lines) = text else {
+                                ui.label(theme::muted(tr("Умови невідомі: цього виходу немає на вікі. Можливо, у грі його вже прибрали.")));
+                                continue;
+                            };
+                            for line in lines {
+                                ui.horizontal_top(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 6.0;
+                                    ui.label(RichText::new("•").color(QUEST));
+                                    ui.add(egui::Label::new(RichText::new(*line).size(14.0)).wrap());
+                                });
+                            }
+                        }
+                        ui.add_space(6.0);
+                        if !transit {
+                            ui.add(egui::Label::new(theme::small(tr("Які виходи доступні саме вам, гра показує в рейді: двічі натисніть «O»."))).wrap());
+                        }
+                        if let Some(w) = &map.wiki
+                            && ui
+                                .button(theme::with_icon(theme::I_LINK, "Wiki"))
+                                .on_hover_text(tr("За Escape from Tarkov Wiki (CC BY-NC-SA) і tarkov.dev"))
+                                .clicked()
+                        {
+                            let _ = open::that(w);
+                        }
+                    });
+            });
+        if close {
+            self.exit_popup = None;
+        }
+    }
+
     /// Віконце біля шпильки: що треба зробити в цій точці й решта цілей квесту.
     fn quest_popup(&mut self, ui: &mut egui::Ui, rect: Rect, quests: &[QuestMark]) -> Option<MapAction> {
         use crate::app::theme;
@@ -849,18 +1001,11 @@ impl MapView {
         // Лише видима частина мапи (без панелей поруч).
         let rect = rect.intersect(ui.clip_rect());
         const W: f32 = 340.0;
-        // Праворуч від шпильки, а якщо не влазить — ліворуч; не виходимо за межі мапи.
-        let mut x = pin.x + 18.0;
-        if x + W > rect.right() - 8.0 {
-            x = pin.x - 18.0 - W;
-        }
-        let x = x.clamp(rect.left() + 8.0, (rect.right() - W - 8.0).max(rect.left() + 8.0));
-        let y = (pin.y - 40.0).clamp(rect.top() + 8.0, (rect.bottom() - 240.0).max(rect.top() + 8.0));
         let mut action = None;
         let mut close = false;
         egui::Area::new(egui::Id::new("quest_popup"))
             .order(egui::Order::Foreground)
-            .fixed_pos(Pos2::new(x, y))
+            .fixed_pos(popup_spot(rect, pin, W))
             .constrain_to(rect.shrink(6.0))
             .show(ui.ctx(), |ui| {
                 egui::Frame::popup(ui.style())

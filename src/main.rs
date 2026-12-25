@@ -19,6 +19,7 @@ mod photos;
 mod sitephotos;
 mod photo_steps;
 mod place_notes;
+mod exit_notes;
 mod market;
 mod tray;
 mod quests;
