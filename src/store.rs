@@ -7,6 +7,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::gamelog::{LogEvent, QuestEvent};
+
 pub fn data_dir() -> PathBuf {
     let base = std::env::current_exe()
         .ok()
@@ -76,6 +78,8 @@ pub struct Progress {
     pub game_dir: String,
     /// Скільки байтів кожного лог-файлу вже прочитано.
     pub log_offsets: BTreeMap<String, u64>,
+    /// Сесія гри, з якої почався прогрес після вайпу (для кожного режиму): старіші логи не враховуємо.
+    pub wipes: BTreeMap<String, u64>,
     /// Посилання-запрошення в команду TarkovTracker (для QR-коду).
     pub squad_invite: String,
     /// Рівень гравця для кожного режиму (0 — невідомо).
@@ -159,6 +163,7 @@ impl Default for Progress {
             log_sync: true,
             game_dir: String::new(),
             log_offsets: BTreeMap::new(),
+            wipes: BTreeMap::new(),
             squad_invite: String::new(),
             player_level: BTreeMap::new(),
             quests_all: false,
@@ -198,7 +203,44 @@ fn set_flag(map: &mut BTreeMap<String, BTreeSet<String>>, mode: &str, id: &str, 
     }
 }
 
+/// Один режим узяти з іншого прогресу (немає там — прибрати й тут).
+fn copy_key<T: Clone>(to: &mut BTreeMap<String, T>, from: &BTreeMap<String, T>, mode: &str) {
+    match from.get(mode) {
+        Some(v) => to.insert(mode.to_string(), v.clone()),
+        None => to.remove(mode),
+    };
+}
+
 impl Progress {
+    /// Подія квесту з логів гри.
+    pub fn apply_event(&mut self, e: &LogEvent) {
+        match e.kind {
+            QuestEvent::Started => self.set_active_in(&e.mode, &e.task_id, true),
+            QuestEvent::Finished => {
+                self.set_done_in(&e.mode, &e.task_id, true);
+                self.set_active_in(&e.mode, &e.task_id, false);
+            }
+            QuestEvent::Failed => self.set_failed_in(&e.mode, &e.task_id, true),
+        }
+    }
+
+    /// Замінити все, що стирає вайп, прогресом `from`; інші режими й налаштування не чіпаємо.
+    pub fn copy_mode(&mut self, from: &Progress, mode: &str) {
+        copy_key(&mut self.completed_tasks, &from.completed_tasks, mode);
+        copy_key(&mut self.active_tasks, &from.active_tasks, mode);
+        copy_key(&mut self.failed_tasks, &from.failed_tasks, mode);
+        copy_key(&mut self.seen_quests, &from.seen_quests, mode);
+        copy_key(&mut self.story, &from.story, mode);
+        copy_key(&mut self.hideout_levels, &from.hideout_levels, mode);
+        copy_key(&mut self.collected, &from.collected, mode);
+        copy_key(&mut self.owned_keys, &from.owned_keys, mode);
+        copy_key(&mut self.player_level, &from.player_level, mode);
+        copy_key(&mut self.trades, &from.trades, mode);
+        copy_key(&mut self.wipes, &from.wipes, mode);
+        self.raid_picked = from.raid_picked.clone();
+        self.faction = from.faction.clone();
+    }
+
     pub fn is_active(&self, task_id: &str) -> bool {
         self.active_tasks
             .get(&self.game_mode)

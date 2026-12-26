@@ -27,6 +27,8 @@ pub struct LogEvent {
     pub mode: String,
     pub task_id: String,
     pub kind: QuestEvent,
+    /// Початок сесії гри, з якої подія: `РРРРММДДггххсс`.
+    pub at: u64,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -34,6 +36,8 @@ pub struct LogUpdate {
     pub game_dir: Option<String>,
     pub events: Vec<LogEvent>,
     pub offsets: Vec<(String, u64)>,
+    /// Початок найновішої сесії (як `LogEvent::at`; 0 — логів немає).
+    pub newest: u64,
     /// Внутрішня назва локації останнього рейду (напр. `RezervBase`).
     pub location: Option<String>,
     /// Режим поточної (останньої) сесії гри.
@@ -132,6 +136,12 @@ fn folder_key(name: &str, re: &Regex) -> (u32, u32, u32, u32, u32, u32) {
             (n(1), n(2), n(3), n(4), n(5), n(6))
         })
         .unwrap_or_default()
+}
+
+/// Та сама дата одним числом: `РРРРММДДггххсс`.
+fn folder_stamp(dir: &Path, re: &Regex) -> u64 {
+    let (y, mo, d, h, mi, s) = folder_key(&dir.file_name().unwrap_or_default().to_string_lossy(), re);
+    [mo, d, h, mi, s].iter().fold(y as u64, |a, n| a * 100 + *n as u64)
 }
 
 pub(crate) fn files_with(dir: &Path, needle: &str) -> Vec<PathBuf> {
@@ -255,7 +265,9 @@ impl Watcher {
         dirs.sort_by_key(|d| folder_key(&d.file_name().unwrap_or_default().to_string_lossy(), &re));
 
         let newest = dirs.last().cloned();
+        up.newest = newest.as_deref().map_or(0, |d| folder_stamp(d, &re));
         for dir in &dirs {
+            let at = folder_stamp(dir, &re);
             let is_newest = Some(dir) == newest.as_ref();
             for file in files_with(dir, "push-notifications") {
                 let key = file.display().to_string();
@@ -276,6 +288,7 @@ impl Watcher {
                         mode: mode.clone(),
                         task_id,
                         kind,
+                        at,
                     }));
                 }
                 offsets.insert(key.clone(), new_off);
@@ -303,6 +316,11 @@ impl Watcher {
         up.location = self.location.clone();
         up
     }
+}
+
+/// Усі події квестів, які ще є в логах, від найстаріших (порожньо, якщо гри не знайдено).
+pub fn history(custom_dir: &str) -> LogUpdate {
+    find_game_dir(custom_dir).map(|d| Watcher::new().scan(&d, &mut BTreeMap::new())).unwrap_or_default()
 }
 
 /// Фоновий потік: раз на кілька секунд перевіряє логи й надсилає оновлення.
@@ -414,6 +432,7 @@ mod tests {
         let a = folder_key("log_2026.12.05_9-05-08_1.3.5", &w.re_folder);
         let b = folder_key("log_2026.12.05_11-56-19_1.3.5", &w.re_folder);
         assert!(a < b);
+        assert_eq!(folder_stamp(Path::new("log_2026.12.05_9-05-08_1.3.5"), &w.re_folder), 20261205090508);
         assert_eq!(normalize_mode("Regular"), "regular");
         assert_eq!(normalize_mode("Pve"), "pve");
     }

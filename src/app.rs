@@ -27,6 +27,7 @@ mod steps;
 mod trade;
 mod traders;
 mod update;
+mod wipe;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -151,6 +152,8 @@ enum Payload {
     Story(Result<crate::store::Cached<Vec<crate::story::Chapter>>, String>),
     Tracker(squad::TrackerMsg),
     Log(crate::gamelog::LogUpdate),
+    /// Уся історія квестів з логів — для скидання після вайпу.
+    WipeLog(crate::gamelog::LogUpdate),
     MapMeta(Result<Vec<crate::mapview::MapMeta>, String>),
     /// Назви іншою мовою для пошуку: (що, мова, результат).
     Names(Kind, &'static str, Result<Vec<api::NameRow>, String>),
@@ -265,6 +268,10 @@ pub struct App {
     start_hidden: bool,
     session: session::SessionState,
     intro: intro::Intro,
+    /// Відкрите вікно «Почати спочатку».
+    wipe: Option<wipe::WipeState>,
+    /// Прогрес до скидання (режим, усе як було).
+    wipe_undo: Option<(String, Box<Progress>)>,
     settings: settings::SettingsState,
     images: crate::images::ImageCache,
     photos: crate::photos::Index,
@@ -338,6 +345,8 @@ impl App {
             start_hidden: false,
             session: Default::default(),
             intro: Default::default(),
+            wipe: None,
+            wipe_undo: None,
             settings: Default::default(),
             images: Default::default(),
             photos: Default::default(),
@@ -397,6 +406,9 @@ impl App {
         app.stats.day = arg("--stats-day");
         app.live.view.open_popup = arg("--quest-popup");
         app.live.view.open_exit = arg("--exit-popup");
+        if args.iter().any(|a| a == "--wipe") {
+            app.wipe_open(&cc.egui_ctx);
+        }
         // Для перевірки: мова інтерфейсу на цей запуск і текст у пошуку цін.
         if let Some(l) = arg("--ui-lang") {
             i18n::set(Lang::from_code(&l));
@@ -703,6 +715,7 @@ impl App {
                 Payload::Barters(r) => self.barters.apply(r),
                 Payload::Story(r) => self.story.apply(r),
                 Payload::Log(u) => self.apply_log(u),
+                Payload::WipeLog(u) => self.wipe_log(u),
                 Payload::Raids(r) => self.stats_apply(r),
                 Payload::MapMeta(r) => self.live.apply_meta(r),
                 Payload::Photos(p) => self.photos.pages = p,
@@ -1766,6 +1779,7 @@ impl eframe::App for App {
         self.session_tick(&ctx);
         self.handle_close(&ctx);
         self.intro_ui(&ctx);
+        self.wipe_ui(&ctx);
         self.photo_ui(&ctx);
         self.sync_implied_progress();
         self.stats_tick(&ctx);

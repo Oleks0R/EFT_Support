@@ -249,6 +249,8 @@ impl App {
                 self.progress.save();
             }
             ui.label(theme::small(tr("Читає лише логи гри на цьому комп’ютері, нічого нікуди не надсилає.")));
+            ui.add_space(6.0);
+            self.wipe_buttons(ui);
         });
     }
 

@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use crate::api::{Task, TaskRequirement};
+use crate::gamelog::{LogEvent, QuestEvent};
 use crate::i18n::tr;
 use crate::store::Progress;
 
@@ -240,6 +241,42 @@ pub fn implied_done(tasks: &[Task], p: &Progress) -> Vec<String> {
         }
     }
     found
+}
+
+/// Сесія, з якої прогрес почався заново: гра видала квест, який уже було здано
+/// (або здано судячи з наступних). Двічі той самий квест без вайпу не беруть.
+pub fn last_wipe(tasks: &[Task], events: &[LogEvent], mode: &str) -> Option<u64> {
+    let fresh = || Progress { game_mode: mode.to_string(), ..Default::default() };
+    let once: std::collections::HashSet<&str> = tasks.iter().filter(|t| !t.restartable).map(|t| t.id.as_str()).collect();
+    let events: Vec<&LogEvent> = events.iter().filter(|e| e.mode == mode && once.contains(e.task_id.as_str())).collect();
+    // Після справжнього вайпу все йде з нуля: видно, як узято кожен зданий квест і як здано кожен
+    // попередній. Багато «здано раніше» — отже прогрес той самий, а в ланцюжку просто неточність.
+    let from_scratch = |at: u64| {
+        let mut p = fresh();
+        let (mut started, mut gaps) = (std::collections::HashSet::new(), 0);
+        for e in events.iter().filter(|e| e.at >= at) {
+            match e.kind {
+                QuestEvent::Started => _ = started.insert(e.task_id.as_str()),
+                _ => gaps += usize::from(!started.contains(e.task_id.as_str())),
+            }
+            p.apply_event(e);
+        }
+        gaps += implied_done(tasks, &p).len();
+        gaps * 5 <= started.len()
+    };
+    let mut p = fresh();
+    let mut wipe = None;
+    for e in &events {
+        if e.kind == QuestEvent::Started && p.is_done(&e.task_id) && wipe != Some(e.at) && from_scratch(e.at) {
+            wipe = Some(e.at);
+            p = fresh();
+        }
+        p.apply_event(e);
+        for id in implied_done(tasks, &p) {
+            p.set_done(&id, true);
+        }
+    }
+    wipe
 }
 
 /// Невиконані квести, про які варто спитати гравця: логи могли початися вже після їх здачі.
@@ -608,6 +645,43 @@ mod tests {
         assert_eq!(level_floor(&tasks, &p), 0, "активні квести рівень не підказують");
         p.set_done("b", true);
         assert_eq!(level_floor(&tasks, &p), 10);
+    }
+
+    #[test]
+    fn finds_the_last_wipe() {
+        let mut daily = task("daily", 1, &[]);
+        daily.restartable = true;
+        let tasks = vec![task("a", 1, &[]), task("b", 1, &[("a", &["complete"])]), task("c", 1, &[("b", &["complete"])]), daily];
+        let ev = |at: u64, id: &str, kind: QuestEvent| LogEvent { mode: "regular".into(), task_id: id.into(), kind, at };
+        use QuestEvent::*;
+        // Перших логів уже немає: «a» здано давно, видно лише «c».
+        let mut log = vec![ev(1, "daily", Started), ev(1, "daily", Finished), ev(2, "daily", Started), ev(2, "c", Started), ev(3, "c", Finished)];
+        assert_eq!(last_wipe(&tasks, &log, "regular"), None);
+        log.push(ev(5, "a", Started));
+        log.push(ev(5, "a", Finished));
+        log.push(ev(6, "b", Started));
+        assert_eq!(last_wipe(&tasks, &log, "regular"), Some(5));
+        assert_eq!(last_wipe(&tasks, &log, "pve"), None, "вайп лише в одному режимі");
+        log.push(ev(9, "a", Started));
+        assert_eq!(last_wipe(&tasks, &log, "regular"), Some(9), "беремо останній");
+        // Одна неточність у ланцюжку, а далі йдуть пізні квести — вайпу не було.
+        let same = [ev(1, "c", Finished), ev(2, "a", Started), ev(2, "c", Started)];
+        assert_eq!(last_wipe(&tasks, &same, "regular"), None);
+    }
+
+    #[test]
+    fn reset_touches_one_mode() {
+        let mut p = Progress::default();
+        p.set_done("old", true);
+        p.set_level(42);
+        p.set_done_in("pve", "other", true);
+        p.set_token(Some("t".into()));
+        let before = p.clone();
+        p.copy_mode(&Progress::default(), "regular");
+        assert!(!p.is_done("old") && p.level() == 0);
+        assert!(p.completed_tasks["pve"].contains("other") && p.token().is_some());
+        p.copy_mode(&before, "regular");
+        assert!(p.is_done("old") && p.level() == 42, "можна повернути як було");
     }
 
     #[test]

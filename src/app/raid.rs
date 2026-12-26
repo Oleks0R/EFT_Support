@@ -178,7 +178,9 @@ impl App {
         );
     }
 
-    pub(super) fn apply_log(&mut self, u: LogUpdate) {
+    pub(super) fn apply_log(&mut self, mut u: LogUpdate) {
+        // Сесії до вайпу вже не наш прогрес.
+        u.events.retain(|e| self.progress.wipes.get(&e.mode).is_none_or(|w| e.at >= *w));
         if u.game_dir.is_some() {
             self.log.game_dir = u.game_dir;
         }
@@ -208,14 +210,7 @@ impl App {
             self.progress.log_offsets.insert(k, v);
         }
         for e in &u.events {
-            match e.kind {
-                QuestEvent::Started => self.progress.set_active_in(&e.mode, &e.task_id, true),
-                QuestEvent::Finished => {
-                    self.progress.set_done_in(&e.mode, &e.task_id, true);
-                    self.progress.set_active_in(&e.mode, &e.task_id, false);
-                }
-                QuestEvent::Failed => self.progress.set_failed_in(&e.mode, &e.task_id, true),
-            }
+            self.progress.apply_event(e);
             if u.live {
                 let name = self
                     .tasks

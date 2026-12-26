@@ -18,7 +18,7 @@ pub(super) enum Intro {
     News(Vec<&'static Release>),
 }
 
-fn window(ctx: &egui::Context, id: &str, add: impl FnOnce(&mut egui::Ui)) -> bool {
+pub(super) fn window(ctx: &egui::Context, id: &str, add: impl FnOnce(&mut egui::Ui)) -> bool {
     let frame = egui::Frame::new()
         .fill(theme::PANEL)
         .stroke(egui::Stroke::new(1.0, theme::BORDER))
@@ -81,6 +81,10 @@ impl App {
     }
 
     pub(super) fn intro_ui(&mut self, ctx: &egui::Context) {
+        // Вікно «Почати спочатку» відкривають і з кроків: поки воно є, кроки чекають.
+        if self.wipe.is_some() {
+            return;
+        }
         match std::mem::take(&mut self.intro) {
             Intro::None => {}
             Intro::Welcome(step) => self.welcome(ctx, step),
@@ -212,6 +216,9 @@ impl App {
             let count = |m: &std::collections::BTreeMap<String, std::collections::BTreeSet<String>>| m.get(mode).map_or(0, |s| s.len());
             let (active, done) = (count(&self.progress.active_tasks), count(&self.progress.completed_tasks));
             ui.label(tf!("Прийнято квестів: {} · виконано: {}", active, done));
+            ui.add_space(6.0);
+            ui.label(theme::muted(tr("Тут старі квести, а гру ви почали заново? Скиньте їх:")));
+            self.wipe_buttons(ui);
         } else {
             ui.horizontal(|ui| {
                 ui.spinner();
