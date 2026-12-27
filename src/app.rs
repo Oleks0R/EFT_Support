@@ -5,6 +5,7 @@ mod circle;
 mod collect;
 mod crafts;
 mod kappa;
+mod profile;
 mod keys;
 mod livemap;
 mod quest_tree;
@@ -65,6 +66,7 @@ enum Tab {
     Stats,
     Crafts,
     Keys,
+    Profile,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -150,6 +152,8 @@ enum Payload {
     Bosses(Res<api::Boss>),
     Crafts(Res<api::Craft>),
     Barters(Res<api::Barter>),
+    /// Назви навичок і досягнень: (мова, дані).
+    ProfileNames(String, crate::profile::Names),
     /// Найновіші квести з вікі.
     WikiQuests(Vec<crate::wiki_quests::Page>),
     Story(Result<crate::store::Cached<Vec<crate::story::Chapter>>, String>),
@@ -250,6 +254,7 @@ pub struct App {
     barters: Dataset<api::Barter>,
     craft_view: crafts::CraftState,
     circle: circle::CircleState,
+    profile: profile::ProfileState,
     wiki_quests: Vec<crate::wiki_quests::Page>,
     key_view: keys::KeyState,
     check: check::CheckState,
@@ -333,6 +338,7 @@ impl App {
             barters: Dataset::from_cache(Kind::Barters, &tag),
             craft_view: Default::default(),
             circle: Default::default(),
+            profile: Default::default(),
             wiki_quests: crate::wiki_quests::cached(),
             key_view: Default::default(),
             check: Default::default(),
@@ -373,6 +379,7 @@ impl App {
         i18n::set(Lang::from_code(&app.progress.ui_lang));
         cc.egui_ctx.set_zoom_factor(app.progress.ui_zoom);
         app.session_restore();
+        app.profile.names = crate::profile::cached_names(&app.progress.lang);
         app.wiki_merge();
         app.load_alt_names(&cc.egui_ctx);
         app.load_map_meta(&cc.egui_ctx, false);
@@ -404,6 +411,7 @@ impl App {
                 "stats" => Tab::Stats,
                 "crafts" => Tab::Crafts,
                 "keys" => Tab::Keys,
+                "profile" => Tab::Profile,
                 _ => Tab::Prices,
             };
         }
@@ -412,6 +420,9 @@ impl App {
         }
         app.live.raid = args.iter().any(|a| a == "--raid-screen");
         app.stats.day = arg("--stats-day");
+        if let Some(f) = arg("--profile-file") {
+            app.profile_import(std::path::Path::new(&f));
+        }
         if args.iter().any(|a| a.starts_with("--circle")) {
             app.craft_view.kind = crafts::CraftKind::Circle;
             if args.iter().any(|a| a == "--circle-cheap") {
@@ -566,6 +577,7 @@ impl App {
         self.bosses = Dataset::from_cache(Kind::Bosses, &tag);
         self.crafts = Dataset::from_cache(Kind::Crafts, &tag);
         self.barters = Dataset::from_cache(Kind::Barters, &tag);
+        self.profile.names = crate::profile::cached_names(&self.progress.lang);
         self.wiki_merge();
     }
 
@@ -605,6 +617,7 @@ impl App {
         self.barters.loading = true;
         spawn_fetch(&self.tx, ctx, Kind::Crafts, &lang, &mode, Payload::Crafts);
         spawn_fetch(&self.tx, ctx, Kind::Barters, &lang, &mode, Payload::Barters);
+        self.load_profile_names(ctx);
         let (tx, ctx) = (self.tx.clone(), ctx.clone());
         std::thread::spawn(move || {
             if let Some(pages) = crate::wiki_quests::update() {
@@ -748,6 +761,11 @@ impl App {
                 Payload::Maps(r) => {
                     self.maps.apply(r);
                     self.wiki_merge();
+                }
+                Payload::ProfileNames(lang, names) => {
+                    if lang == self.progress.lang {
+                        self.profile.names = names;
+                    }
                 }
                 Payload::WikiQuests(p) => {
                     self.wiki_quests = p;
@@ -986,7 +1004,7 @@ impl App {
             "BEAR" => (theme::RED, theme::RED_BG),
             _ => (theme::MUTED, theme::CARD),
         };
-        let hint = tr("Визначається автоматично: з TarkovTracker (якщо підключено) і з квестів, які гра записує в логи — зданий квест показує, що рівень уже не нижчий за його вимогу, а квести лише для BEAR чи USEC — вашу фракцію. Клік — уточнити у вкладці «Квести».");
+        let hint = tr("Визначається автоматично: з TarkovTracker (якщо підключено) і з квестів, які гра записує в логи — зданий квест показує, що рівень уже не нижчий за його вимогу, а квести лише для BEAR чи USEC — вашу фракцію. Клік — відкрити профіль.");
         let frame = egui::Frame::new()
             .fill(theme::CARD)
             .stroke(egui::Stroke::new(1.0, theme::BORDER))
@@ -1026,28 +1044,7 @@ impl App {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
         if resp.clicked() {
-            self.tab = Tab::Quests;
-        }
-        // Точний рівень видно на сторінці профілю tarkov.dev. Програма сама туди нічого не
-        // надсилає: сторінку відкриває браузер лише після кліку.
-        if let Some(aid) = self.log.account_id.clone() {
-            let mode = self.log.session_mode.clone().unwrap_or_else(|| self.progress.game_mode.clone());
-            let mode = if mode == "pve" { "pve" } else { "regular" };
-            let url = format!("https://tarkov.dev/players/{mode}/{aid}");
-            let text = if compact {
-                theme::I_LINK.to_string()
-            } else {
-                theme::with_icon(theme::I_LINK, tr("Мій профіль на tarkov.dev"))
-            };
-            let r = ui
-                .add(egui::Button::new(RichText::new(text).size(11.5).color(theme::MUTED)).frame(false))
-                .on_hover_text(tr("Відкрити ваш профіль на tarkov.dev у браузері — там видно точний рівень. Номер акаунта взято з логів гри."));
-            if r.hovered() {
-                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-            }
-            if r.clicked() {
-                let _ = open::that(&url);
-            }
+            self.tab = Tab::Profile;
         }
     }
 
@@ -1853,6 +1850,7 @@ impl eframe::App for App {
             Tab::Maps => self.maps_tab(ui),
             Tab::Squad => self.squad_tab(ui),
             Tab::Stats => self.stats_tab(ui),
+            Tab::Profile => self.profile_tab(ui),
         }
     }
 }

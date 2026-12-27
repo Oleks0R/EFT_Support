@@ -506,6 +506,7 @@ fn hideout(mode: &str, lang: &str) -> Result<Value, String> {
                                 "trader": c.trader(r["trader"].as_str().unwrap_or_default()),
                             })).collect::<Vec<_>>(),
                         "skillRequirements": arr(&l["skillRequirements"]).iter().map(|r| json!({
+                            "id": r["skill"],
                             "name": htr.tv(&r["skill"]),
                             "level": r["level"],
                         })).collect::<Vec<_>>(),
@@ -816,6 +817,50 @@ pub fn names(kind: Kind, lang: &str) -> Result<Vec<crate::api::NameRow>, String>
 }
 
 /// Дані одного типу у формі відповіді GraphQL. `mode` — regular або pve.
+/// Назви й картинки навичок, груп зброї та досягнень для вкладки «Профіль».
+pub fn profile_names(lang: &str) -> Result<crate::profile::Names, String> {
+    use crate::profile::{Info, Names};
+    let mode = "regular";
+    let (raw, itr) = (file(mode, "items")?, tr(mode, "items", lang)?);
+    let (tasks, ttr) = (file(mode, "tasks")?, tr(mode, "tasks", lang)?);
+    let c = Ctx::load(mode, lang)?;
+    // Списки бувають і масивами, і об'єктами за id.
+    let list = |v: &Value| -> Vec<Value> {
+        v.as_array().cloned().or_else(|| v.as_object().map(|m| m.values().cloned().collect())).unwrap_or_default()
+    };
+    let s = |v: &Value| v.as_str().unwrap_or("").to_string();
+    Ok(Names {
+        skills: list(&raw["data"]["skills"])
+            .iter()
+            .map(|k| Info { id: s(&k["id"]), name: itr.tv(&k["name"]), image: s(&k["imageLink"]), ..Default::default() })
+            .collect(),
+        weapons: list(&raw["data"]["mastering"])
+            .iter()
+            .map(|w| {
+                let first = c.item_ref(&w["weapons"][0], None, None);
+                Info {
+                    id: s(&w["id"]),
+                    name: first["shortName"].as_str().unwrap_or(w["id"].as_str().unwrap_or("")).to_string(),
+                    need: [w["level2"].as_i64().unwrap_or(0), w["level3"].as_i64().unwrap_or(0)],
+                    ..Default::default()
+                }
+            })
+            .collect(),
+        achievements: list(&tasks["data"]["achievements"])
+            .iter()
+            .map(|a| Info {
+                id: s(&a["id"]),
+                name: ttr.tv(&a["name"]),
+                text: ttr.tv(&a["description"]),
+                image: s(&a["imageLink"]),
+                rarity: s(&a["normalizedRarity"]),
+                percent: a["playersCompletedPercent"].as_f64().unwrap_or(0.0),
+                ..Default::default()
+            })
+            .collect(),
+    })
+}
+
 pub fn fetch(kind: Kind, lang: &str, mode: &str) -> Result<Value, String> {
     match kind {
         Kind::Items => items(mode, lang),

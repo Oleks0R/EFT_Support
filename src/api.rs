@@ -547,6 +547,9 @@ pub struct TraderReq {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SkillReq {
+    /// Внутрішня назва навички, як у профілі гравця.
+    #[serde(default, deserialize_with = "nn")]
+    pub id: String,
     #[serde(default, deserialize_with = "nn")]
     pub name: String,
     #[serde(default, deserialize_with = "nn")]

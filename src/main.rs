@@ -21,6 +21,7 @@ mod photo_steps;
 mod place_notes;
 mod exit_notes;
 mod circle;
+mod profile;
 mod wiki_quests;
 mod market;
 mod tray;

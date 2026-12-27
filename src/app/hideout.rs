@@ -339,6 +339,7 @@ fn level_ui(
                     }
                 }
                 let mut reqs: Vec<String> = Vec::new();
+                let mut skills: Vec<(String, Option<bool>)> = Vec::new();
                 for r in &lvl.station_level_requirements {
                     reqs.push(format!("{} {}", theme::I_HIDEOUT, tf!("{} рів. {}", r.station.name, r.level)));
                 }
@@ -346,14 +347,28 @@ fn level_ui(
                     reqs.push(format!("{} {} LL{}", theme::I_SQUAD, r.trader.name, r.level));
                 }
                 for r in &lvl.skill_requirements {
-                    reqs.push(format!("{} {}", theme::I_TARGET, tf!("{} рів. {}", r.name, r.level)));
+                    let need = tf!("{} рів. {}", r.name, r.level);
+                    // Скільки є зараз — з профілю гравця, якщо його завантажено.
+                    skills.push(match progress.profile().filter(|_| !r.id.is_empty()).map(|p| p.skill(&r.id)) {
+                        Some(have) if have >= r.level => (theme::with_icon(theme::I_CHECK, &need), Some(true)),
+                        Some(have) => (theme::with_icon(theme::I_TARGET, &tf!("{} (у вас {})", need, have)), Some(false)),
+                        None => (theme::with_icon(theme::I_TARGET, &need), None),
+                    });
                 }
-                if !reqs.is_empty() {
+                if !reqs.is_empty() || !skills.is_empty() {
                     ui.add_space(4.0);
                     ui.horizontal_wrapped(|ui| {
                         ui.label(theme::small(tr("Вимоги:")));
                         for r in reqs {
                             theme::chip(ui, r.trim().to_string(), theme::TEXT, theme::CARD_HI);
+                        }
+                        for (text, ok) in skills {
+                            let color = match ok {
+                                Some(true) => super::GREEN,
+                                Some(false) => super::RED,
+                                None => theme::TEXT,
+                            };
+                            theme::chip(ui, text, color, theme::CARD_HI);
                         }
                     });
                 }

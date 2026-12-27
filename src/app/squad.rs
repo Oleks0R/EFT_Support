@@ -238,7 +238,9 @@ impl App {
                         self.progress.replace_active(active);
                         self.progress.replace_failed(failed);
                         if m.player_level > 0 {
-                            self.progress.set_level(m.player_level);
+                            // У TarkovTracker рівень вписують вручну; профіль гри точніший.
+                            let known = self.progress.profile().map_or(0, |p| p.level());
+                            self.progress.set_level(m.player_level.max(known));
                         }
                         if matches!(m.pmc_faction.to_uppercase().as_str(), "BEAR" | "USEC") {
                             self.progress.faction = m.pmc_faction.to_uppercase();

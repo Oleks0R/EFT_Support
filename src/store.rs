@@ -84,6 +84,8 @@ pub struct Progress {
     pub squad_invite: String,
     /// Рівень гравця для кожного режиму (0 — невідомо).
     pub player_level: BTreeMap<String, i64>,
+    /// Профіль з файлу tarkov.dev (для кожного режиму).
+    pub profiles: BTreeMap<String, crate::profile::Profile>,
     /// Фракція ЧВК: «BEAR», «USEC» або порожньо (невідомо — показуємо квести обох).
     pub faction: String,
     /// Бічне меню згорнуте до значків.
@@ -168,6 +170,7 @@ impl Default for Progress {
             wipes: BTreeMap::new(),
             squad_invite: String::new(),
             player_level: BTreeMap::new(),
+            profiles: BTreeMap::new(),
             quests_all: false,
             show_done_quests: false,
             trades: BTreeMap::new(),
@@ -239,6 +242,7 @@ impl Progress {
         copy_key(&mut self.collected, &from.collected, mode);
         copy_key(&mut self.owned_keys, &from.owned_keys, mode);
         copy_key(&mut self.player_level, &from.player_level, mode);
+        copy_key(&mut self.profiles, &from.profiles, mode);
         copy_key(&mut self.trades, &from.trades, mode);
         copy_key(&mut self.wipes, &from.wipes, mode);
         self.raid_picked = from.raid_picked.clone();
@@ -408,6 +412,11 @@ impl Progress {
 
     pub fn level(&self) -> i64 {
         self.player_level.get(&self.game_mode).copied().unwrap_or(0)
+    }
+
+    /// Профіль поточного режиму.
+    pub fn profile(&self) -> Option<&crate::profile::Profile> {
+        self.profiles.get(&self.game_mode)
     }
 
     pub fn set_level(&mut self, level: i64) {
