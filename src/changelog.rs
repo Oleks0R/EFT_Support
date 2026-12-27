@@ -24,6 +24,26 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.33",
+        changes: &[
+            (
+                "Мапи: маршрути БТР на Лісі та Вулицях. Порядок зупинок узято з файлів гри, шлях дорогами приблизний.",
+                "Maps: BTR routes on Woods and Streets. The order of stops comes from the game files, the path along the roads is approximate.",
+                "Карты: маршруты БТР на Лесу и Улицах. Порядок остановок взят из файлов игры, путь по дорогам приблизительный.",
+            ),
+            (
+                "Мапи: іконки для виходів, переходів, спавнів, дверей, небезпек і 15 видів контейнерів. Кожен вид контейнерів можна сховати окремо.",
+                "Maps: icons for exits, transits, spawns, doors, hazards and 15 kinds of containers. Each kind of container can be hidden separately.",
+                "Карты: иконки для выходов, переходов, спавнов, дверей, опасностей и 15 видов контейнеров. Каждый вид контейнеров можно скрыть отдельно.",
+            ),
+            (
+                "«Екран рейду» більше не закриває список локацій і точок ліворуч.",
+                "The raid screen no longer hides the list of locations and points on the left.",
+                "«Экран рейда» больше не закрывает список локаций и точек слева.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.32",
         changes: &[
             (
