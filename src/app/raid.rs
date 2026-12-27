@@ -80,6 +80,22 @@ pub(super) fn touches(task: &Task, map_id: &str) -> bool {
             .any(|o| !o.optional && o.on_map(map_id))
 }
 
+/// Локації, потрібні квесту: (базова назва, назва). День і ніч Завода чи обидва Епіцентри —
+/// одна локація; цілі без мапи (здати, прокачати) не рахуються.
+fn places(task: &Task, maps: &[MapInfo]) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    let goals = task.objectives.iter().filter(|o| !o.optional).flat_map(|o| &o.maps);
+    for m in task.map.iter().chain(goals) {
+        let known = maps.iter().find(|x| x.id == m.id);
+        let key = known.map_or(m.id.as_str(), |x| crate::exit_notes::base_map(&x.normalized_name)).to_string();
+        if !out.iter().any(|p| p.0 == key) {
+            let base = maps.iter().find(|x| x.normalized_name == key);
+            out.push((key, base.map_or(&m.name, |x| &x.name).clone()));
+        }
+    }
+    out
+}
+
 /// Предмет, який треба взяти з собою.
 pub(super) struct Bring {
     pub(super) item: ItemRef,
@@ -919,11 +935,24 @@ impl App {
         let App { images, photos, maps, live, progress, .. } = self;
         let has_key = |id: &str| progress.has_key(id);
         let ctx = StepCtx { photos, maps: &maps.data, metas: &live.metas, has_key: &has_key };
-        egui::ScrollArea::vertical().id_salt("plan_todo").auto_shrink([false, false]).show(ui, |ui| {
-            if tasks.is_empty() {
-                ui.label(theme::muted(tr("Тут немає квестів, які можна виконати зараз.")));
+        if tasks.is_empty() {
+            ui.label(theme::muted(tr("Тут немає квестів, які можна виконати зараз.")));
+            return;
+        }
+        let (single, several): (Vec<_>, Vec<_>) =
+            tasks.iter().map(|t| (t, places(t, ctx.maps))).partition(|(_, p)| p.len() == 1);
+        let first = match map {
+            Some(m) => tf!("Лише {}", m.name),
+            None => tr("Одна локація").to_string(),
+        };
+        let groups = [(first, single), (tr("Різні локації").to_string(), several)];
+        let mut group = |ui: &mut egui::Ui, title: &str, list: &[(&Task, Vec<(String, String)>)]| {
+            ui.label(theme::subtitle(format!("{title} ({})", list.len())));
+            ui.add_space(4.0);
+            if list.is_empty() {
+                ui.label(theme::muted(tr("Таких квестів немає.")));
             }
-            for t in tasks {
+            for (t, places) in list {
                 theme::card(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         let name = RichText::new(&t.name).family(theme::semibold()).size(16.0);
@@ -938,6 +967,10 @@ impl App {
                             actions.push(RaidAction::Unpick(t.id.clone()));
                         }
                     });
+                    if places.len() > 1 {
+                        let names: Vec<&str> = places.iter().map(|p| p.1.as_str()).collect();
+                        ui.add(egui::Label::new(theme::small(theme::with_icon(theme::I_MAPS, &names.join(", ")))).wrap());
+                    }
                     ui.add_space(4.0);
                     let step = ui.push_id(&t.id, |ui| steps::steps(ui, images, t, map.map(|m| m.id.as_str()), &ctx)).inner;
                     if let Some(a) = step {
@@ -946,10 +979,27 @@ impl App {
                 });
                 ui.add_space(8.0);
             }
+        };
+        // У вузькому вікні колонки були б нечитабельні — тоді групи одна під одною.
+        if ui.available_width() < 620.0 {
+            egui::ScrollArea::vertical().id_salt("plan_todo").auto_shrink([false, false]).show(ui, |ui| {
+                for (title, list) in &groups {
+                    group(ui, title, list);
+                    ui.add_space(8.0);
+                }
+            });
+            return;
+        }
+        ui.columns(2, |cols| {
+            for (i, (title, list)) in groups.iter().enumerate() {
+                egui::ScrollArea::vertical()
+                    .id_salt(("plan_todo", i))
+                    .auto_shrink([false, false])
+                    .show(&mut cols[i], |ui| group(ui, title, list));
+            }
         });
     }
 }
-
 /// Згортний список квестів, які могли бути взяті до появи логів. Повертає підтверджений.
 pub(super) fn doubt_list(ui: &mut egui::Ui, doubt: &[Task]) -> Option<String> {
     if doubt.is_empty() {
@@ -989,4 +1039,26 @@ enum RaidAction {
     SetHave(String, i64),
     ToggleLogs(bool),
     SetGameDir(String),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::Named;
+
+    #[test]
+    fn counts_places_of_a_quest() {
+        let map = |id: &str, slug: &str| MapInfo { id: id.into(), name: slug.to_uppercase(), normalized_name: slug.into(), ..Default::default() };
+        let maps = [map("n", "night-factory"), map("d", "factory"), map("w", "woods")];
+        let goal = |ids: &[&str], optional: bool| Objective {
+            optional,
+            maps: ids.iter().map(|i| Named { id: i.to_string(), name: i.to_string() }).collect(),
+            ..Default::default()
+        };
+        let count = |objectives: Vec<Objective>| places(&Task { objectives, ..Default::default() }, &maps);
+        let one = count(vec![goal(&["n", "d"], false), goal(&[], false), goal(&["w"], true)]);
+        assert_eq!(one, [("factory".to_string(), "FACTORY".to_string())]);
+        assert_eq!(count(vec![goal(&["d"], false), goal(&["w"], false)]).len(), 2);
+        assert!(count(vec![goal(&[], false)]).is_empty());
+    }
 }

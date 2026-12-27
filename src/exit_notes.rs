@@ -37,7 +37,7 @@ static ROWS: LazyLock<Vec<Row>> = LazyLock::new(|| {
 });
 
 /// Варіанти локації мають ті самі виходи.
-fn base_map(map: &str) -> &str {
+pub(crate) fn base_map(map: &str) -> &str {
     match map {
         "night-factory" => "factory",
         "ground-zero-21" | "ground-zero-tutorial" => "ground-zero",
