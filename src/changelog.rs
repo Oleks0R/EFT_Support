@@ -24,6 +24,21 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.35",
+        changes: &[
+            (
+                "Квести: окремі кроки можна позначати виконаними — в описі квесту, у плані рейду, на екрані рейду та у віконці точки на мапі.",
+                "Quests: single steps can be marked as done — in the quest details, the raid plan, the raid screen and the point window on the map.",
+                "Квесты: отдельные шаги можно отмечать выполненными — в описании квеста, в плане рейда, на экране рейда и в окошке точки на карте.",
+            ),
+            (
+                "Точки виконаних кроків зникають з мапи, а їхні ключі й предмети — зі списку «Що взяти».",
+                "Points of finished steps disappear from the map, and their keys and items from the list of what to take.",
+                "Точки выполненных шагов исчезают с карты, а их ключи и предметы — из списка «Что взять».",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.34",
         changes: &[
             (
