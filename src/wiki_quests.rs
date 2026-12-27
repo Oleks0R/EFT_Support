@@ -1,0 +1,340 @@
+//! Найновіші квести з Escape from Tarkov Wiki (CC BY-NC-SA).
+//!
+//! Після великого оновлення гри нові квести з'являються на вікі за кілька годин, а в даних
+//! tarkov.dev — пізніше. Доки їх там немає, беремо опис зі сторінок вікі. Справжнього id такого
+//! квесту ми не знаємо, тому він має вигляд `wiki:<назва сторінки>` і з логів гри не позначається.
+
+use std::collections::{HashMap, HashSet};
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::api::{Item, ItemRef, MapInfo, Named, Objective, Task, TaskRequirement, TaskTraderReq, Trader};
+use crate::photos::{self, encode, page_title, plain};
+use crate::store::{self, Cached, Progress};
+
+const FILE: &str = "cache_wiki_quests.json";
+/// Оновлення 1.4.0.0 вийшло 26.12.2026; усе старіше вже є в даних tarkov.dev.
+const SINCE: &str = "2026-12-25T00:00:00Z";
+/// Як часто перечитувати вікі (секунди).
+const FRESH: u64 = 3600;
+const PREFIX: &str = "wiki:";
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Page {
+    pub title: String,
+    trader: String,
+    maps: Vec<String>,
+    previous: Vec<String>,
+    next: Vec<String>,
+    /// Рівень довіри торговця (0 — не вказано).
+    loyalty: i64,
+    experience: i64,
+    /// Лише для сезонного режиму.
+    season: bool,
+    steps: Vec<Step>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+struct Step {
+    text: String,
+    links: Vec<String>,
+    optional: bool,
+}
+
+pub fn is_wiki(id: &str) -> bool {
+    id.starts_with(PREFIX)
+}
+
+/// Сторінки, на які посилається текст: `[[Scavs|Диких]]` → `Scavs`.
+fn links(s: &str) -> Vec<String> {
+    s.split("[[")
+        .skip(1)
+        .filter_map(|x| x.split_once("]]"))
+        .map(|(x, _)| x.split(['|', '#']).next().unwrap_or("").trim().replace('_', " "))
+        .filter(|x| !x.is_empty() && !x.contains(':') || x.starts_with("UNTAR Control:"))
+        .collect()
+}
+
+fn number(s: &str) -> Option<i64> {
+    s.split(|c: char| !c.is_ascii_digit() && c != ',').map(|w| w.replace(',', "")).find(|w| !w.is_empty())?.parse().ok()
+}
+
+/// Квест зі сторінки вікі; `None` — це не квест EFT або його вже немає в грі.
+fn parse(title: &str, text: &str) -> Option<Page> {
+    // Непарні лапки в назві — помилково створений дублікат сторінки.
+    if text.contains("{{Historical") || title.matches('"').count() % 2 == 1 {
+        return None;
+    }
+    let body = &text[text.find("{{Infobox quest")?..];
+    let mut fields: HashMap<String, String> = HashMap::new();
+    let mut key = String::new();
+    for line in body.lines().skip(1) {
+        let line = line.trim();
+        if line.starts_with("}}") {
+            break;
+        }
+        if let Some((k, v)) = line.strip_prefix('|').and_then(|l| l.split_once('=')) {
+            key = k.trim().to_lowercase();
+            fields.insert(key.clone(), v.to_string());
+        } else if let Some(v) = fields.get_mut(&key) {
+            v.push(' ');
+            v.push_str(line);
+        }
+    }
+    let field = |k: &str| fields.get(k).map(String::as_str).unwrap_or("");
+    let maps = links(field("location"));
+    if maps.iter().any(|m| m == "Arena") {
+        return None;
+    }
+    let mut section = String::new();
+    let (mut steps, mut experience) = (Vec::new(), 0);
+    for line in body.lines().map(str::trim) {
+        if line.starts_with("==") && line.ends_with("==") {
+            section = line.trim_matches(['=', ' ']).to_lowercase();
+        } else if let Some(item) = line.strip_prefix('*') {
+            let item = item.trim_start_matches('*').trim();
+            if section == "objectives" && !item.is_empty() {
+                let text = plain(item);
+                let short = text.trim_start_matches("(Optional)").trim().to_string();
+                steps.push(Step { optional: short.len() < text.len(), text: short, links: links(item) });
+            } else if section == "rewards" && experience == 0 && (item.contains("[[EXP]]") || item.contains("[[Experience]]")) {
+                experience = number(item).unwrap_or(0);
+            }
+        }
+    }
+    Some(Page {
+        title: title.to_string(),
+        trader: links(field("given by")).into_iter().next()?,
+        maps,
+        previous: links(field("previous")),
+        next: links(field("leads to")),
+        loyalty: number(field("ll requirement")).unwrap_or(0),
+        experience,
+        season: text.contains("Must be playing in the [[Season"),
+        steps,
+    })
+    .filter(|p| !p.steps.is_empty())
+}
+
+fn query(client: &reqwest::blocking::Client, params: &str) -> Result<Value, String> {
+    client
+        .get(format!("{}?format=json&formatversion=2&action=query&{params}", photos::API))
+        .send()
+        .and_then(|r| r.error_for_status())
+        .and_then(|r| r.json())
+        .map_err(|e| e.to_string())
+}
+
+fn fetch() -> Result<Vec<Page>, String> {
+    let client = reqwest::blocking::Client::builder()
+        .user_agent(concat!("EFT-Helper/", env!("CARGO_PKG_VERSION")))
+        .timeout(Duration::from_secs(40))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let list = query(
+        &client,
+        &format!("list=categorymembers&cmtitle=Category:Quests&cmsort=timestamp&cmdir=older&cmlimit=200&cmprop=title&cmend={}", encode(SINCE)),
+    )?;
+    let titles = |v: &Value, kind: &str| -> Vec<String> {
+        v["query"][kind].as_array().into_iter().flatten().filter_map(|x| x["title"].as_str()).map(str::to_string).collect()
+    };
+    let mut wanted = titles(&list, "categorymembers");
+    let mut asked: HashSet<String> = HashSet::new();
+    let mut out: Vec<Page> = Vec::new();
+    // Не кожну нову сторінку встигли додати в категорію — йдемо ще й за посиланнями «відкриває».
+    for _ in 0..4 {
+        wanted.retain(|t| asked.insert(t.clone()));
+        if wanted.is_empty() {
+            break;
+        }
+        let mut next = Vec::new();
+        for chunk in wanted.chunks(40) {
+            let v = query(&client, &format!("redirects=1&prop=revisions&rvprop=content&rvslots=main&titles={}", encode(&chunk.join("|"))))?;
+            for p in v["query"]["pages"].as_array().into_iter().flatten() {
+                let (Some(title), Some(text)) = (p["title"].as_str(), p["revisions"][0]["slots"]["main"]["content"].as_str()) else { continue };
+                if let Some(page) = parse(title, text)
+                    && !out.iter().any(|x| x.title == page.title)
+                {
+                    next.extend(page.next.iter().cloned());
+                    out.push(page);
+                }
+            }
+        }
+        wanted = next;
+    }
+    Ok(out)
+}
+
+pub fn cached() -> Vec<Page> {
+    store::load_json::<Cached<Vec<Page>>>(FILE).map(|c| c.data).unwrap_or_default()
+}
+
+/// Свіжий список, якщо збережений застарів (`None` — міняти нічого).
+pub fn update() -> Option<Vec<Page>> {
+    let old: Option<Cached<Vec<Page>>> = store::load_json(FILE);
+    if old.is_some_and(|c| store::now().saturating_sub(c.fetched_at) < FRESH) {
+        return None;
+    }
+    let data = fetch().ok()?;
+    store::save_json(FILE, &Cached { fetched_at: store::now(), data: &data });
+    Some(data)
+}
+
+/// Квести вікі, яких ще немає серед справжніх (`tasks` — лише справжні).
+pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader], items: &[Item], season: bool) -> Vec<Task> {
+    let real = by_title(tasks);
+    let pages: Vec<&Page> = pages.iter().filter(|p| !real.contains_key(&p.title) && (season || !p.season)).collect();
+    let slug = |s: &str| s.to_lowercase().replace(' ', "-");
+    let map = |title: &str| {
+        let s = slug(title);
+        maps.iter().find(|m| m.normalized_name == s).map(|m| Named { id: m.id.clone(), name: m.name.clone() })
+    };
+    // Предмети шукаємо лише для посилань з цих квестів.
+    let linked: HashSet<&str> = pages.iter().flat_map(|p| &p.steps).flat_map(|s| &s.links).map(String::as_str).collect();
+    let mut stuff: HashMap<String, ItemRef> = HashMap::new();
+    for i in items {
+        if let Some(t) = i.wiki_link.as_deref().and_then(page_title)
+            && linked.contains(t.as_str())
+        {
+            stuff.entry(t).or_insert_with(|| ItemRef {
+                id: i.id.clone(),
+                name: i.name.clone(),
+                short_name: i.short_name.clone(),
+                icon_link: i.icon_link.clone(),
+            });
+        }
+    }
+    let objective = |p: &Page, s: &Step| {
+        let low = s.text.to_lowercase();
+        let kind = match low.split_whitespace().next().unwrap_or("") {
+            "eliminate" | "neutralize" => "shoot",
+            "hand" => "giveItem",
+            "stash" | "plant" => "plantItem",
+            "find" | "obtain" => "findItem",
+            _ => "visit",
+        };
+        let mut on: Vec<Named> = s.links.iter().filter_map(|l| map(l)).collect();
+        if on.is_empty() && kind != "giveItem" {
+            on = p.maps.iter().filter_map(|l| map(l)).collect();
+        }
+        let found: Vec<&ItemRef> = s.links.iter().filter_map(|l| stuff.get(l)).collect();
+        let give = matches!(kind, "giveItem" | "plantItem") && found.len() == 1;
+        Objective {
+            r#type: kind.into(),
+            description: s.text.clone(),
+            optional: s.optional,
+            maps: on,
+            count: if give { number(&s.text).unwrap_or(1) } else { 0 },
+            found_in_raid: give && low.contains("in raid"),
+            items: if give { found.into_iter().cloned().map(Some).collect() } else { Vec::new() },
+            ..Default::default()
+        }
+    };
+    let ours: HashSet<&str> = pages.iter().map(|p| p.title.as_str()).collect();
+    pages
+        .iter()
+        .map(|p| {
+            let who = traders
+                .iter()
+                .find(|t| t.normalized_name == slug(&p.trader))
+                .map(|t| Named { id: t.id.clone(), name: t.name.clone() })
+                .unwrap_or_else(|| Named { id: String::new(), name: p.trader.clone() });
+            // Ланцюжок «The Guiding Hand» гра відкриває під час сюжетного розділу «Tour».
+            let tour = p.title == "The Guiding Hand - Failed Retreat";
+            Task {
+                id: format!("{PREFIX}{}", p.title),
+                name: p.title.clone(),
+                experience: p.experience,
+                faction_name: "Any".into(),
+                story_gated: tour,
+                extra: if tour { "tour".into() } else { String::new() },
+                wiki_link: Some(photos::page_url(&p.title)),
+                map: if p.maps.len() == 1 { map(&p.maps[0]) } else { None },
+                task_requirements: p
+                    .previous
+                    .iter()
+                    .filter_map(|t| {
+                        let task = match real.get(t) {
+                            Some((id, name)) => Named { id: id.to_string(), name: name.to_string() },
+                            None if ours.contains(t.as_str()) => Named { id: format!("{PREFIX}{t}"), name: t.clone() },
+                            None => return None,
+                        };
+                        Some(TaskRequirement { task, status: vec!["complete".into()] })
+                    })
+                    .collect(),
+                trader_requirements: (p.loyalty > 1)
+                    .then(|| TaskTraderReq { trader: who.clone(), kind: "level".into(), value: p.loyalty as f64, compare: ">=".into() })
+                    .into_iter()
+                    .collect(),
+                trader: who,
+                objectives: p.steps.iter().map(|s| objective(p, s)).collect(),
+                ..Default::default()
+            }
+        })
+        .collect()
+}
+
+/// Сторінка вікі → (id, назва) справжнього квесту.
+fn by_title(tasks: &[Task]) -> HashMap<String, (&str, &str)> {
+    tasks
+        .iter()
+        .filter(|t| !is_wiki(&t.id))
+        .filter_map(|t| Some((page_title(t.wiki_link.as_deref()?)?, (t.id.as_str(), t.name.as_str()))))
+        .collect()
+}
+
+/// Квест з'явився в даних tarkov.dev — перенести ручні позначки на справжній id.
+pub fn migrate(progress: &mut Progress, tasks: &[Task]) -> bool {
+    if !progress.has_tasks(is_wiki) {
+        return false;
+    }
+    let real = by_title(tasks);
+    progress.rename_tasks(|id| real.get(id.strip_prefix(PREFIX)?).map(|(id, _)| id.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LAY: &str = "{{Infobox quest\n|given by        =[[Peacekeeper]]\n|location        =[[Customs]], [[Interchange]]\n|LL requirement  =2\n|previous        =[[Peace Begins with Me]]\n|leads to        = [[Rerouting...]],\n[[UNTAR Control: In and Out]]\n}}\n==Requirements==\n* Must be playing in the [[Season 2: UNTAR Control|Seasonal mode]].\n==Objectives==\n* Stash a [[Killer's knife]] in the shack on [[Customs]]\n* Hand over 5 found [[Found in raid|<font color=\"red\">in raid</font>]] items: [[Can of green peas]]\n** (''Optional'') Do not attack [[UNTAR]] officers\n\n==Rewards==\n* +13,000 [[EXP]]\n* 750 Euros";
+
+    fn pages() -> Vec<Page> {
+        let first = "{{Infobox quest\n|given by = [[Peacekeeper]]\n|location =\n}}\n== Objectives ==\n* Eliminate 5 [[Scavs]]";
+        vec![parse("Lay the Cable", LAY).unwrap(), parse("Peace Begins with Me", first).unwrap()]
+    }
+
+    #[test]
+    fn reads_a_quest_page() {
+        let p = &pages()[0];
+        assert_eq!((p.trader.as_str(), p.loyalty, p.experience, p.season), ("Peacekeeper", 2, 13_000, true));
+        assert_eq!(p.next, ["Rerouting...", "UNTAR Control: In and Out"]);
+        assert_eq!(p.steps[1].text, "Hand over 5 found in raid items: Can of green peas");
+        assert!(p.steps[2].optional && p.steps[2].text.starts_with("Do not"));
+        assert!(parse("Old", &format!("{{{{Historical content}}}}\n{LAY}")).is_none());
+        assert!(parse("Arena", &LAY.replace("[[Customs]]", "[[Arena]]")).is_none());
+        assert!(parse("Not a quest", "text").is_none());
+        assert!(parse("Lay the Cable\"", LAY).is_none(), "дублікат сторінки");
+    }
+
+    #[test]
+    fn builds_until_real_data_arrives() {
+        let maps = [MapInfo { id: "m".into(), name: "Таможня".into(), normalized_name: "customs".into(), ..Default::default() }];
+        let pages = pages();
+        assert_eq!(build(&pages, &[], &maps, &[], &[], false).len(), 1, "сезонний квест — лише в сезоні");
+        let got = build(&pages, &[], &maps, &[], &[], true);
+        assert_eq!(got[0].id, "wiki:Lay the Cable");
+        assert_eq!(got[0].task_requirements[0].task.id, "wiki:Peace Begins with Me");
+        assert_eq!(got[0].objectives[0].maps[0].name, "Таможня");
+        assert!(got[0].objectives[1].maps.is_empty(), "здати можна будь-де");
+
+        let mut p = Progress::default();
+        p.set_done("wiki:Lay the Cable", true);
+        let real = [Task { id: "abc".into(), wiki_link: Some(photos::page_url("Lay the Cable")), ..Default::default() }];
+        assert_eq!(build(&pages, &real, &maps, &[], &[], true).len(), 1);
+        assert!(migrate(&mut p, &real));
+        assert!(p.is_done("abc") && !p.is_done("wiki:Lay the Cable"));
+        assert!(!migrate(&mut p, &real));
+    }
+}

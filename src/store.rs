@@ -92,6 +92,8 @@ pub struct Progress {
     pub close_to_tray: bool,
     /// Сповіщення Windows, коли куплений предмет час продавати.
     pub notify_toast: bool,
+    /// Зроблені одноразові ритуали Кола сектантів (за режимом гри).
+    pub circle: BTreeMap<String, BTreeSet<String>>,
     /// Виконані цілі сюжетних розділів (за режимом гри).
     pub story: BTreeMap<String, BTreeSet<String>>,
     /// Показувати всі квести, а не лише доступні зараз.
@@ -189,6 +191,7 @@ impl Default for Progress {
             nav_compact: false,
             close_to_tray: true,
             notify_toast: true,
+            circle: BTreeMap::new(),
             story: BTreeMap::new(),
         }
     }
@@ -231,6 +234,7 @@ impl Progress {
         copy_key(&mut self.failed_tasks, &from.failed_tasks, mode);
         copy_key(&mut self.seen_quests, &from.seen_quests, mode);
         copy_key(&mut self.story, &from.story, mode);
+        copy_key(&mut self.circle, &from.circle, mode);
         copy_key(&mut self.hideout_levels, &from.hideout_levels, mode);
         copy_key(&mut self.collected, &from.collected, mode);
         copy_key(&mut self.owned_keys, &from.owned_keys, mode);
@@ -360,6 +364,46 @@ impl Progress {
     pub fn set_story(&mut self, objective_id: &str, on: bool) {
         let mode = self.game_mode.clone();
         set_flag(&mut self.story, &mode, objective_id, on);
+    }
+
+    pub fn circle_done(&self, key: &str) -> bool {
+        self.circle.get(&self.game_mode).is_some_and(|s| s.contains(key))
+    }
+
+    pub fn set_circle_done(&mut self, key: &str, on: bool) {
+        let mode = self.game_mode.clone();
+        set_flag(&mut self.circle, &mode, key, on);
+    }
+
+    fn task_sets(&mut self) -> impl Iterator<Item = &mut BTreeSet<String>> {
+        [&mut self.completed_tasks, &mut self.active_tasks, &mut self.failed_tasks, &mut self.seen_quests]
+            .into_iter()
+            .flat_map(|m| m.values_mut())
+    }
+
+    /// Чи є серед позначених квестів такі, що підходять під `test`.
+    pub fn has_tasks(&mut self, test: impl Fn(&str) -> bool) -> bool {
+        self.raid_picked.iter().any(|id| test(id)) || self.task_sets().any(|s| s.iter().any(|id| test(id)))
+    }
+
+    /// Замінити id квестів у всіх позначках; `true` — щось змінилося.
+    pub fn rename_tasks(&mut self, new_id: impl Fn(&str) -> Option<String>) -> bool {
+        let mut changed = false;
+        for set in self.task_sets() {
+            let moved: Vec<(String, String)> = set.iter().filter_map(|id| Some((id.clone(), new_id(id)?))).collect();
+            for (old, new) in moved {
+                set.remove(&old);
+                set.insert(new);
+                changed = true;
+            }
+        }
+        for id in &mut self.raid_picked {
+            if let Some(new) = new_id(id) {
+                *id = new;
+                changed = true;
+            }
+        }
+        changed
     }
 
     pub fn level(&self) -> i64 {

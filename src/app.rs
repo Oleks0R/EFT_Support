@@ -1,6 +1,7 @@
 //! Інтерфейс помічника: вкладки «Ціни», «Квести», «Схованка», «Мапи», «Загін».
 
 mod check;
+mod circle;
 mod collect;
 mod crafts;
 mod kappa;
@@ -149,6 +150,8 @@ enum Payload {
     Bosses(Res<api::Boss>),
     Crafts(Res<api::Craft>),
     Barters(Res<api::Barter>),
+    /// Найновіші квести з вікі.
+    WikiQuests(Vec<crate::wiki_quests::Page>),
     Story(Result<crate::store::Cached<Vec<crate::story::Chapter>>, String>),
     Tracker(squad::TrackerMsg),
     Log(crate::gamelog::LogUpdate),
@@ -246,6 +249,8 @@ pub struct App {
     crafts: Dataset<api::Craft>,
     barters: Dataset<api::Barter>,
     craft_view: crafts::CraftState,
+    circle: circle::CircleState,
+    wiki_quests: Vec<crate::wiki_quests::Page>,
     key_view: keys::KeyState,
     check: check::CheckState,
     check_auto: bool,
@@ -327,6 +332,8 @@ impl App {
             crafts: Dataset::from_cache(Kind::Crafts, &tag),
             barters: Dataset::from_cache(Kind::Barters, &tag),
             craft_view: Default::default(),
+            circle: Default::default(),
+            wiki_quests: crate::wiki_quests::cached(),
             key_view: Default::default(),
             check: Default::default(),
             check_auto: false,
@@ -366,6 +373,7 @@ impl App {
         i18n::set(Lang::from_code(&app.progress.ui_lang));
         cc.egui_ctx.set_zoom_factor(app.progress.ui_zoom);
         app.session_restore();
+        app.wiki_merge();
         app.load_alt_names(&cc.egui_ctx);
         app.load_map_meta(&cc.egui_ctx, false);
         app.start_log_watcher(&cc.egui_ctx);
@@ -404,6 +412,12 @@ impl App {
         }
         app.live.raid = args.iter().any(|a| a == "--raid-screen");
         app.stats.day = arg("--stats-day");
+        if args.iter().any(|a| a.starts_with("--circle")) {
+            app.craft_view.kind = crafts::CraftKind::Circle;
+            if args.iter().any(|a| a == "--circle-cheap") {
+                app.circle.view = circle::View::Cheap;
+            }
+        }
         app.live.view.open_popup = arg("--quest-popup");
         app.live.view.open_exit = arg("--exit-popup");
         if args.iter().any(|a| a == "--wipe") {
@@ -552,6 +566,23 @@ impl App {
         self.bosses = Dataset::from_cache(Kind::Bosses, &tag);
         self.crafts = Dataset::from_cache(Kind::Crafts, &tag);
         self.barters = Dataset::from_cache(Kind::Barters, &tag);
+        self.wiki_merge();
+    }
+
+    /// Додати до квестів ті, що є поки лише на вікі.
+    fn wiki_merge(&mut self) {
+        use crate::wiki_quests as wiki;
+        self.tasks.data.retain(|t| !wiki::is_wiki(&t.id));
+        if self.tasks.data.is_empty() {
+            return;
+        }
+        let season = self.progress.game_mode == "seasonal";
+        let new = wiki::build(&self.wiki_quests, &self.tasks.data, &self.maps.data, &self.traders.data, &self.items.data, season);
+        if wiki::migrate(&mut self.progress, &self.tasks.data) {
+            self.progress.save();
+        }
+        self.tasks.data.extend(new);
+        self.implied_sig = Default::default();
     }
 
     fn refresh(&mut self, ctx: &egui::Context) {
@@ -574,6 +605,13 @@ impl App {
         self.barters.loading = true;
         spawn_fetch(&self.tx, ctx, Kind::Crafts, &lang, &mode, Payload::Crafts);
         spawn_fetch(&self.tx, ctx, Kind::Barters, &lang, &mode, Payload::Barters);
+        let (tx, ctx) = (self.tx.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            if let Some(pages) = crate::wiki_quests::update() {
+                let _ = tx.send(Msg { tag: String::new(), payload: Payload::WikiQuests(pages) });
+                ctx.request_repaint();
+            }
+        });
     }
 
     /// Goons переходять з мапи на мапу — раз на 10 хвилин просимо свіжі звіти.
@@ -698,18 +736,29 @@ impl App {
                     self.items.apply(r);
                     if ok {
                         self.trade_on_prices(ctx);
+                        self.wiki_merge();
                     }
                 }
                 Payload::History(mode, h) => self.trade_history_loaded(mode, h),
                 Payload::Tasks(r) => {
                     self.tasks.apply(r);
-                    self.implied_sig = Default::default();
+                    self.wiki_merge();
                 }
                 Payload::Hideout(r) => self.stations.apply(r),
-                Payload::Maps(r) => self.maps.apply(r),
+                Payload::Maps(r) => {
+                    self.maps.apply(r);
+                    self.wiki_merge();
+                }
+                Payload::WikiQuests(p) => {
+                    self.wiki_quests = p;
+                    self.wiki_merge();
+                }
                 Payload::Tracker(m) => self.tracker_apply(m),
                 Payload::Goons(r) => self.goons.apply(r),
-                Payload::Traders(r) => self.traders.apply(r),
+                Payload::Traders(r) => {
+                    self.traders.apply(r);
+                    self.wiki_merge();
+                }
                 Payload::Bosses(r) => self.bosses.apply(r),
                 Payload::Crafts(r) => self.crafts.apply(r),
                 Payload::Barters(r) => self.barters.apply(r),
@@ -2190,6 +2239,10 @@ fn task_details(
             }
         });
 
+        if crate::wiki_quests::is_wiki(&task.id) {
+            ui.add_space(6.0);
+            ui.add(egui::Label::new(RichText::new(theme::with_icon(theme::I_INFO, tr("Новий квест: опис узято з вікі англійською, бо в даних tarkov.dev його ще немає. З логів гри він не позначиться — позначайте вручну."))).size(12.5).color(GOLD)).wrap());
+        }
         if ctx.photos.site.enabled
             && let Some(a) = photo_view::site_section(ui, images, task, ctx.photos)
         {
@@ -2295,7 +2348,6 @@ fn task_details(
 
 pub(crate) fn map_details(ui: &mut egui::Ui, m: &MapInfo) {
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-        ui.heading(RichText::new(&m.name).strong());
         ui.horizontal_wrapped(|ui| {
             if !m.players.is_empty() {
                 ui.label(tf!("Гравців: {}", m.players));

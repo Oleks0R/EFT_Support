@@ -182,6 +182,7 @@ impl App {
                 }
             } else {
                 ui.weak(tr("Для цієї локації немає інтерактивної мапи."));
+                map_details(ui, map);
             }
             return;
         };
@@ -206,6 +207,10 @@ impl App {
             })
             .collect();
         let has_key = |id: &str| progress.has_key(id);
+        // Правила виходів сезон змінив лише на цих локаціях.
+        const SEASON: [&str; 8] =
+            ["ground-zero", "ground-zero-21", "interchange", "customs", "woods", "shoreline", "lighthouse", "streets-of-tarkov"];
+        live.view.seasonal = progress.game_mode == "seasonal" && SEASON.contains(&map.normalized_name.as_str());
         match live.view.show(ui, images, &meta, map, &marks, &has_key) {
             Some(mapview::MapAction::OpenTask(id)) => {
                 self.selected_task = Some(id);

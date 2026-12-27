@@ -342,6 +342,8 @@ pub struct MapView {
     pub highlight_task: Option<String>,
     /// Відкрите віконце квесту біля його шпильки.
     popup: Option<QuestPopup>,
+    /// Сезонний режим: частина виходів працює за іншими правилами.
+    pub seasonal: bool,
     /// Відкрите віконце виходу.
     exit_popup: Option<ExitPopup>,
     /// Відкрити віконце виходу з цією назвою (для `--exit-popup`).
@@ -396,6 +398,7 @@ impl Default for MapView {
             focus: None,
             highlight_task: None,
             popup: None,
+            seasonal: false,
             exit_popup: None,
             open_exit: None,
             open_popup: None,
@@ -954,7 +957,7 @@ impl MapView {
                                 }
                             });
                             let Some(lines) = text else {
-                                ui.label(theme::muted(tr("Умови невідомі: цього виходу немає на вікі. Можливо, у грі його вже прибрали.")));
+                                ui.label(theme::muted(tr("Умови невідомі: на вікі цього виходу немає. Він або новий, або його вже прибрали з гри.")));
                                 continue;
                             };
                             for line in lines {
@@ -966,6 +969,10 @@ impl MapView {
                             }
                         }
                         ui.add_space(6.0);
+                        if !transit && self.seasonal {
+                            ui.add(egui::Label::new(RichText::new(theme::with_icon(theme::I_WARN, tr("Сезон 2 змінив частину виходів: одні контролює UNTAR, інші відкриваються пізніше, лише для соло, за рівнем навички або за спорядженням. Машини беруть євро."))).size(12.5).color(QUEST)).wrap());
+                            ui.add_space(4.0);
+                        }
                         if !transit {
                             ui.add(egui::Label::new(theme::small(tr("Які виходи доступні саме вам, гра показує в рейді: двічі натисніть «O»."))).wrap());
                         }

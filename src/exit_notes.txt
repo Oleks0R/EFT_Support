@@ -25,8 +25,8 @@ factory|transit|Transit to The Lab|Переход на Лабораторию|Л
 # --- customs
 customs|scav|Administration Gate|Административные ворота|@free
 customs|any|Boiler Room Basement (Co-op)|Подвал котельной (Совм.)|@coop
-customs|any|Crossroads|Перекресток|@free
-customs|pmc|Dorms V-Ex|А-Выход у общаги|@car4
+customs|any|UN Checkpoint|Блокпост ООН|@free
+customs|pmc|UN Dorms V-Ex|А-выход ООН у общаги|@car4
 customs|scav|Gate Near Medblock|Ворота у медблока|@free
 customs|pmc|Old Gas Station|Старая заправка|@light
 customs|scav|Old Gas Station|Старая заправка|@free
@@ -46,7 +46,7 @@ customs|transit|Transit to Interchange|Переход на Развязку|@tra
 customs|transit|Transit to Shoreline|Переход на Берег|@transit
 # --- woods
 woods|scav|Boat|Лодка|@free
-woods|pmc|Bridge V-Ex|А-Выход на мосту|@car4
+woods|pmc|UN Bridge V-Ex|А-выход ООН на мосту|@car4
 woods|scav|Dead Man's Place|Убежище мертвеца|@free
 woods|scav|Eastern Rocks|Восточные скалы|@free
 woods|any|Friendship Bridge (Co-Op)|Мост дружбы (Совм.)|@coop
@@ -72,10 +72,10 @@ lighthouse|any|Armored Train|Бронепоезд|Прибуває, коли д�
 lighthouse|scav|Hideout Under the Landing Stage|Схрон под дебаркадером|@free
 lighthouse|scav|Industrial Zone Gates|Ворота промзоны|@free
 lighthouse|pmc|Mountain Pass|Тропа через перевал|@climb
-lighthouse|pmc|Northern Checkpoint|Северный блокпост|@free
+lighthouse|pmc|UN Checkpoint North|Северный блокпост ООН|@free
 lighthouse|any|Passage by the Lake|Проход у озера|Потрібна «Карта минных полей (Маяк)»|Minefield map (Lighthouse) needed|Нужна «Карта минных полей (Маяк)»
 lighthouse|any|Path to Shoreline|Переход на Берег|@free
-lighthouse|pmc|Road to Military Base V-Ex|А-Выход дорога к военной базе|@car5
+lighthouse|pmc|UN Road to Reserve V-Ex|А-выход ООН Дорога к военной базе|@car5
 lighthouse|scav|Scav Hideout at the Grotto|Укрытие в гроте|@free
 lighthouse|any|Side Tunnel (Co-Op)|Боковой тоннель (Совм.)|Потрібні ЧВК і Дикий разом: обоє живі й стоять у зоні виходу // Зона виходу в кімнаті ліворуч одразу за входом у тунель|A PMC and a Scav are needed together, both alive and inside the exit zone // The exit zone is in the room to the left after entering the tunnel|Нужны ЧВК и Дикий вместе: оба живы и стоят в зоне выхода // Зона выхода в комнате слева сразу за входом в туннель
 lighthouse|pmc|Southern Road|Южная дорога|@free
@@ -93,8 +93,8 @@ shoreline|any|Mountain Bunker|Бункер в горе|Потрібна «Зап
 shoreline|pmc|Path to Lighthouse|Переход на Маяк|@free
 shoreline|pmc|Pier Boat|Лодка на причале|@light
 shoreline|pmc|Railway Bridge|ЖД-мост|@free
-shoreline|any|Road to Customs|Дорога на Таможню|@free
-shoreline|pmc|Road to North V-Ex|А-Выход дорога на север|@car5
+shoreline|any|UN Checkpoint|Блокпост ООН|@free
+shoreline|pmc|UN Road to North V-Ex|А-выход ООН Дорога на север|@car5
 shoreline|scav|Ruined Road|Разрушенная дорога|@free
 shoreline|any|Smugglers' Path (Co-op)|Путь контрабандиста (Совм.)|@coop
 shoreline|pmc|Tunnel|Тоннель|@free
@@ -118,9 +118,9 @@ reserve|transit|Transit to Customs|Переход на Таможню|@transit
 reserve|transit|Transit to Woods|Переход на Лес|@transit
 reserve|transit|Transit to Lighthouse|Переход на Маяк|@transit
 # --- interchange
-interchange|any|Emercom Checkpoint|КПП МЧС|@free
+interchange|any|UN Checkpoint|Блокпост ООН|@free
 interchange|pmc|Path to River (Flare)|Тропа к реке (Сигнал)|@flare
-interchange|pmc|Power Station V-Ex|А-Выход у ТЭЦ|@car4
+interchange|pmc|UN Power Station V-Ex|А-выход ООН у ТЭЦ|@car4
 interchange|any|Railway Exfil|Выход на железной дороге|@free
 interchange|pmc|Saferoom Exfil|Безопасная комната|1. Увімкніть живлення на електростанції // 2. Змийте пісуар у ресторані «Burger Spot» // 3. Прикладіть «Ключ-карта от Объекта #11SR» до панелі, що відкрилася // 4. Замкніть двері зсередини кнопкою поруч // Спрацьовує один раз за рейд|1. Turn on the power at the power station // 2. Flush the urinal in the Burger Spot restaurant // 3. Swipe the Object #11SR keycard at the revealed panel // 4. Lock the door from inside with the button next to it // Works once per raid|1. Включите питание на электростанции // 2. Смойте писсуар в ресторане «Burger Spot» // 3. Приложите «Ключ-карта от Объекта #11SR» к открывшейся панели // 4. Закройте дверь изнутри кнопкой рядом // Срабатывает один раз за рейд
 interchange|any|Scav Camp (Co-Op)|Лагерь Диких (Совм.)|@coop
@@ -132,13 +132,13 @@ streets-of-tarkov|pmc|Collapsed Crane|Упавший кран|@free
 streets-of-tarkov|pmc|Courtyard|Двор-колодец|@light
 streets-of-tarkov|pmc|Crash Site|Место крушения|@free
 streets-of-tarkov|pmc|Damaged House|Разрушенный дом|@free
-streets-of-tarkov|scav|Entrance to Catacombs|Вход в катакомбы|@free
-streets-of-tarkov|pmc|Expo Checkpoint|КПП у выставочного центра|@free
+streets-of-tarkov|scav|Basement Entrance|Вход в подвал|@free
+streets-of-tarkov|pmc|UN Expo Checkpoint|КПП ООН у выставочного центра|@free
 streets-of-tarkov|scav|Klimov Shopping Mall Exfil|Выход ТЦ на Климова|Без умов // Східні сходи ТД, 1 поверх|No conditions // Eastern staircase of the mall, 1st floor|Без условий // Восточная лестница ТД, 1 этаж
 streets-of-tarkov|pmc|Klimov Street (Flare)|Улица Климова (Сигнал)|@flare
 streets-of-tarkov|scav|Near Kamchatskaya Arch|Вход у арки на Камчатской|Без умов // У дворі музею|No conditions // In the courtyard of the museum|Без условий // Во дворе музея
 streets-of-tarkov|any|Pinewood Basement (Co-Op)|Подвал в Pinewood (Совм.)|Потрібні ЧВК і Дикий разом: обоє живі й стоять у зоні виходу // Північно-східні сходи готелю Pinewood|A PMC and a Scav are needed together, both alive and inside the exit zone // Northeastern staircase of the Pinewood hotel|Нужны ЧВК и Дикий вместе: оба живы и стоят в зоне выхода // Северо-восточная лестница отеля Pinewood
-streets-of-tarkov|pmc|Primorsky Ave Taxi V-Ex|А-выход Такси на Приморском|@car4
+streets-of-tarkov|pmc|UN Primorsky V-Ex|А-выход ООН на Приморском|@car4
 streets-of-tarkov|scav|Sewer Manhole|Канализация|@free
 streets-of-tarkov|pmc|Sewer River|Река в коллекторе|@free
 streets-of-tarkov|any|Smugglers' Basement|Подвал Контрабандистов|Потрібна «Записка с кодовым словом Оникс»|Note with code word Onyx needed|Нужна «Записка с кодовым словом Оникс»
@@ -160,7 +160,7 @@ the-lab|transit|Transit to Streets of Tarkov|Переход на Улицы Та
 ground-zero|any|Emercom Checkpoint|Пункт МЧС|@free
 ground-zero|pmc|Mira Ave (Flare)|Проспект Мира (Сигнал)|Зелена сигнальна ракета: ручна РСП-30 або патрон 26x75 із ракетниці // Одна ракета є на тілі Дикого біля жовтого автобуса поруч із виходом // Стріляйте в небо, стоячи в зоні сигналу; якщо ракета не набере висоти, вихід не відкриється // Групі з лобі досить однієї ракети|A green signal flare: handheld RSP-30 or a 26x75 round from a signal pistol // One flare is on the Scav body by the yellow bus at the exit // Shoot into the sky while inside the signal area; if the flare stays low, the exit will not open // One flare is enough for a lobby group|Зелёная сигнальная ракета: ручная РСП-30 или патрон 26x75 из ракетницы // Одна ракета есть на теле Дикого у жёлтого автобуса рядом с выходом // Стреляйте в небо, стоя в зоне сигнала; если ракета не наберёт высоты, выход не откроется // Группе из лобби хватит одной ракеты
 ground-zero|any|Nakatani Basement Stairs|Спуск в подвал в Nakatani|@free
-ground-zero|pmc|Police Cordon V-Ex|А-Выход полицейский кордон|Платний: базово 20 000 ₽ з гравця, ціна залежить від карми Дикого // До 4 гравців, спрацьовує один раз за рейд|Paid: 20,000 ₽ per player as a base, the price depends on Scav karma // Up to 4 players, works once per raid|Платный: базово 20 000 ₽ с игрока, цена зависит от кармы Дикого // До 4 игроков, срабатывает один раз за рейд
+ground-zero|pmc|UN Police Cordon V-Ex|А-выход ООН Полицейский кордон|Платний: базово 20 000 ₽ з гравця, ціна залежить від карми Дикого // До 4 гравців, спрацьовує один раз за рейд|Paid: 20,000 ₽ per player as a base, the price depends on Scav karma // Up to 4 players, works once per raid|Платный: базово 20 000 ₽ с игрока, цена зависит от кармы Дикого // До 4 игроков, срабатывает один раз за рейд
 ground-zero|any|Scav Checkpoint (Co-op)|Блокпост Диких (Совм.)|@coop
 ground-zero|any|Tartowers Sales Office|Офис продаж Tartowers|Потрібна «Записка с кодовым словом Адаптация»|Note with code word Adaptation needed|Нужна «Записка с кодовым словом Адаптация»
 ground-zero|transit|Transit to Streets of Tarkov|Переход на Улицы Таркова|@transit
@@ -168,3 +168,4 @@ ground-zero|transit|Transit to Streets of Tarkov|Переход на Улицы 
 the-labyrinth|any|Ariadne's Path|Тропа Ариадны|Потрібен «Ключ с меткой Ариадны»|Ariadne symbol key needed|Нужен «Ключ с меткой Ариадны»
 the-labyrinth|any|The Way Up|Путь наверх|Відкривається через 15 хвилин після початку рейду: почуєте, як відчиняються двері|Opens 15 minutes after the raid starts: you will hear a door opening|Открывается через 15 минут после начала рейда: услышите, как открывается дверь
 icebreaker|any|Helicopter|Вертолет|2 400 € з кожного гравця // Зелена сигнальна ракета в небо із зони сигналу: ручна РСП-30 або патрон 26x75 // Гелікоптер прилетить за короткий час|€2,400 for each player // A green flare into the sky from the signal area: handheld RSP-30 or a 26x75 round // The helicopter arrives after a short time|2 400 € с каждого игрока // Зелёная сигнальная ракета в небо из зоны сигнала: ручная РСП-30 или патрон 26x75 // Вертолёт прилетит через короткое время
+woods|transit|End of the Line|Конец пути|Відкривається під час квесту «The Guiding Hand - Invitation» (Егерь) // Двері бункера на горі // Щоб потім заходити напряму з меню, знайдіть у бункері мапу тунелів|Opens during the quest The Guiding Hand - Invitation (Jaeger) // The bunker doors on the mountain // To enter directly from the menu later, find the Tunnel map inside the bunker|Открывается во время квеста «The Guiding Hand - Invitation» (Егерь) // Двери бункера на горе // Чтобы потом заходить напрямую из меню, найдите в бункере карту туннелей

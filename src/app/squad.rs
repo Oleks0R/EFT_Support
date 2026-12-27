@@ -150,6 +150,8 @@ impl App {
     /// Відправити той самий стан для багатьох квестів: по черзі, щоб не впертися в ліміт запитів.
     pub(super) fn tracker_push_many(&mut self, ctx: &egui::Context, ids: Vec<String>, state: &'static str) {
         let can_write = self.tt.info.as_ref().is_some_and(|i| i.can("WP"));
+        // Квестів з вікі TarkovTracker ще не знає.
+        let ids: Vec<String> = ids.into_iter().filter(|id| !crate::wiki_quests::is_wiki(id)).collect();
         if !self.progress.tracker_sync || !can_write || ids.is_empty() {
             return;
         }
@@ -168,7 +170,7 @@ impl App {
     /// Відправити стан квесту (`completed`/`uncompleted`/`active`/`failed`).
     pub(super) fn tracker_push(&mut self, ctx: &egui::Context, task_id: &str, state: &'static str) {
         let can_write = self.tt.info.as_ref().is_some_and(|i| i.can("WP"));
-        if !self.progress.tracker_sync || !can_write {
+        if !self.progress.tracker_sync || !can_write || crate::wiki_quests::is_wiki(task_id) {
             return;
         }
         let Some(token) = self.progress.token().map(str::to_string) else {

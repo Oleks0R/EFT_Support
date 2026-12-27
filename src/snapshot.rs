@@ -98,6 +98,11 @@ fn tr(mode: &str, base: &str, lang: &str) -> Result<Arc<Tr>, String> {
         {
             out.extend(local);
         }
+        // Новий бос, імені якого tarkov.dev ще не переклав.
+        let boss = out.entry("bossPovadyr".into()).or_default();
+        if boss.is_empty() || boss == "bossPovadyr" {
+            *boss = if lang == "ru" { "Поводырь" } else { "Povodyr" }.into();
+        }
         Ok(Tr(out))
     })
 }
@@ -575,7 +580,11 @@ fn maps(mode: &str, lang: &str) -> Result<Value, String> {
                     "position": e["position"],
                 })).collect::<Vec<_>>(),
                 "transits": arr(&m["transits"]).iter().map(|t| json!({
-                    "description": mtr.tv(&t["description"]),
+                    "description": match mtr.tv(&t["description"]) {
+                        // Перехід ще без перекладу — хоча б назва локації, куди він веде.
+                        s if s.ends_with("_DESC") => mtr.tv(&raw["data"]["maps"][t["map"].as_str().unwrap_or_default()]["name"]),
+                        s => s,
+                    },
                     "position": t["position"],
                 })).collect::<Vec<_>>(),
                 "spawns": arr(&m["spawns"]).iter().map(|s| json!({

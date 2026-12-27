@@ -127,6 +127,7 @@ pub fn gate<'a>(t: &'a Task, all: &'a [Task], p: &Progress) -> Option<Gate<'a>> 
     }
     match t.extra.as_str() {
         "boreas" => return Some(Gate::Chapter("Boreas")),
+        "tour" => return Some(Gate::Chapter("Tour")),
         "eod" => return Some(Gate::Edition("Edge of Darkness")),
         _ => {}
     }

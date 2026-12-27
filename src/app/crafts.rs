@@ -15,6 +15,7 @@ pub(super) enum CraftKind {
     #[default]
     Craft,
     Barter,
+    Circle,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -64,7 +65,7 @@ pub(super) struct CraftState {
 }
 
 /// Скільки отримаємо, продавши `n` штук: краще з барахолки (після комісії) чи торговця.
-fn sell_value(item: &Item, n: f64, rates: (f64, f64)) -> i64 {
+pub(super) fn sell_value(item: &Item, n: f64, rates: (f64, f64)) -> i64 {
     let trader = item.best_trader().and_then(|p| p.price_rub).unwrap_or(0);
     let flea = if item.types.iter().any(|t| t == "noFlea") {
         0
@@ -126,6 +127,7 @@ impl App {
                 Row { idx, cost, value, secs: 0 }
             })
             .collect();
+        self.circle.recompute(&self.items.data, rates);
         self.craft_view.cached_for = key;
     }
 
@@ -143,12 +145,16 @@ impl App {
             theme::segmented(
                 ui,
                 &mut kind,
-                &[(CraftKind::Craft, tr("Крафт у схованці")), (CraftKind::Barter, tr("Бартер у торговців"))],
+                &[(CraftKind::Craft, tr("Крафт у схованці")), (CraftKind::Barter, tr("Бартер у торговців")), (CraftKind::Circle, tr("Коло сектантів"))],
             );
             st.kind = kind;
             ui.add_space(8.0);
             theme::search(ui, &mut st.query, tr("Предмет: що отримати або що віддати…"), 300.0);
         });
+        if st.kind == CraftKind::Circle {
+            self.circle_body(ui);
+            return;
+        }
         ui.horizontal(|ui| {
             ui.checkbox(&mut st.mine_only, tr("Лише доступні мені"))
                 .on_hover_text(if st.kind == CraftKind::Craft {

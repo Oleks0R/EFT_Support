@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::api::{MapInfo, Task};
 use crate::store::{self, Cached};
 
-const API: &str = "https://escapefromtarkov.fandom.com/api.php";
+pub(crate) const API: &str = "https://escapefromtarkov.fandom.com/api.php";
 const WIKI: &str = "https://escapefromtarkov.fandom.com/wiki/";
 const FILE: &str = "cache_wiki_photos.json";
 /// Як часто оновлювати список (секунди).
@@ -183,7 +183,7 @@ pub fn is_image(p: &Path) -> bool {
     ["png", "jpg", "jpeg", "webp"].contains(&ext.as_str())
 }
 /// Назва сторінки з посилання: `…/wiki/The_Courier` → `The Courier`.
-fn page_title(link: &str) -> Option<String> {
+pub(crate) fn page_title(link: &str) -> Option<String> {
     let raw = link.split_once("/wiki/")?.1.split(['#', '?']).next()?;
     let (bytes, mut out, mut i) = (raw.as_bytes(), Vec::new(), 0);
     while i < bytes.len() {
@@ -205,7 +205,7 @@ fn page_title(link: &str) -> Option<String> {
     (!title.is_empty()).then_some(title)
 }
 
-fn encode(s: &str) -> String {
+pub(crate) fn encode(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
         if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
@@ -267,7 +267,7 @@ pub fn site_url(task: &Task) -> String {
     if slug.is_empty() { "https://eft.su/quests".into() } else { format!("https://eft.su/q/{slug}") }
 }
 
-fn page_url(title: &str) -> String {
+pub(crate) fn page_url(title: &str) -> String {
     format!("{WIKI}{}", encode(&title.replace(' ', "_")).replace("%2F", "/"))
 }
 
@@ -277,7 +277,7 @@ fn photo_url(title: &str, file: &str) -> String {
 }
 
 /// Прибрати розмітку: `[[Factory|завод]] journal` → `завод journal`.
-fn plain(s: &str) -> String {
+pub(crate) fn plain(s: &str) -> String {
     let mut out = String::new();
     let mut rest = s;
     while let Some(i) = rest.find("[[") {
