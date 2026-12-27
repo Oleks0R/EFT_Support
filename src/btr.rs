@@ -50,7 +50,8 @@ fn num(s: Option<&str>) -> u32 {
 fn parse(text: &'static str) -> HashMap<&'static str, MapRoutes> {
     let mut out = HashMap::new();
     for block in text.split("\nmap ").skip(1) {
-        let mut lines = block.lines();
+        // Git на Windows може віддати файл із CRLF, а останній рядок блоку лишає собі «\r».
+        let mut lines = block.lines().map(str::trim_end);
         let name = lines.next().unwrap_or_default();
         let mut m = MapRoutes::default();
         let mut legs: HashMap<(u32, u32), Vec<Pos>> = HashMap::new();
@@ -120,5 +121,13 @@ mod tests {
         // Невідомий набір зупинок — маршрут не вигадуємо.
         assert!(routes("woods", &five[..4]).is_empty());
         assert!(routes("customs", &five).is_empty());
+    }
+
+    #[test]
+    fn reads_windows_line_ends() {
+        let text: &'static str = "# x\r\nmap m\r\nstop 1 0 0\r\nstop 2 50 0\r\nset 1,2\r\nleg 1 2 0,0 50,0\r\nmap n\r\nstop 1 0 0\r\n";
+        let m = parse(text);
+        assert_eq!(m["m"].sets[0].1[0].path.len(), 4);
+        assert!(m.contains_key("n"));
     }
 }
