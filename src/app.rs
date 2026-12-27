@@ -434,6 +434,7 @@ impl App {
         }
         app.live.view.open_popup = arg("--quest-popup");
         app.live.view.open_exit = arg("--exit-popup");
+        app.live.view.open_floor = arg("--floor").and_then(|n| n.parse().ok());
         if args.iter().any(|a| a == "--wipe") {
             app.wipe_open(&cc.egui_ctx);
         }

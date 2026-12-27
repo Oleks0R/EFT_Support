@@ -150,6 +150,25 @@ impl MapMeta {
         self.layers.iter().position(|l| l.contains(p))
     }
 
+    /// Які групи SVG сховати, щоб лишився тільки цей поверх; `None` — поверху на схемі немає.
+    fn only_floor(&self, layer: usize) -> Option<Vec<String>> {
+        self.layers.get(layer)?.svg_layer.as_ref().filter(|s| !s.is_empty())?;
+        let mut hide = self.svg_hidden(Some(layer));
+        hide.push(self.svg_layer.clone()?);
+        Some(hide)
+    }
+
+    /// Групи SVG усіх поверхів, крім `keep`.
+    fn svg_hidden(&self, keep: Option<usize>) -> Vec<String> {
+        self.layers
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| Some(*i) != keep)
+            .filter_map(|(_, l)| l.svg_layer.clone())
+            .filter(|s| !s.is_empty())
+            .collect()
+    }
+
     fn tile_size(&self) -> f32 {
         self.tile_size.unwrap_or(256.0) as f32
     }
@@ -344,6 +363,8 @@ pub struct MapView {
     exit_popup: Option<ExitPopup>,
     /// Відкрити віконце виходу з цією назвою (для `--exit-popup`).
     pub open_exit: Option<String>,
+    /// Для перевірки: поверх, який обрати, щойно мапа відкриється.
+    pub open_floor: Option<usize>,
     /// Відкрити віконце цього квесту, щойно його точки з'являться (для `--quest-popup`).
     pub open_popup: Option<String>,
     /// Яку саме ціль квесту відкрити (номер у списку цілей).
@@ -404,6 +425,7 @@ impl Default for MapView {
             seasonal: false,
             exit_popup: None,
             open_exit: None,
+            open_floor: None,
             open_popup: None,
             open_objective: None,
             pin: None,
@@ -588,7 +610,9 @@ impl MapView {
                 theme::segmented(ui, &mut self.use_svg, &[(false, tr("Супутник")), (true, tr("Схема"))]);
             }
             if !meta.layers.is_empty() {
-                let mut opts: Vec<(Option<usize>, &str)> = vec![(None, tr("Основний"))];
+                // На Розв'язці внизу лише паркінг, магазини — вище.
+                let ground = if meta.key == "interchange" { tr("Вулиця й паркінг") } else { tr("Основний") };
+                let mut opts: Vec<(Option<usize>, &str)> = vec![(None, ground)];
                 for (i, l) in meta.layers.iter().enumerate() {
                     if !l.name.is_empty() {
                         opts.push((Some(i), crate::place_notes::floor_name(&meta.key, &l.name)));
@@ -779,7 +803,7 @@ impl MapView {
         if self.map_id != map.id {
             self.map_id = map.id.clone();
             self.fitted = false;
-            self.layer = None;
+            self.layer = self.open_floor.take();
             self.use_svg = meta.tile_path.is_none();
             self.highlight_task = None;
             self.popup = None;
@@ -1358,6 +1382,14 @@ impl MapView {
             paths[0].1 = DIMMED;
             paths.push((tp.clone(), Color32::WHITE));
         }
+        // Знімка поверху немає (Розв'язка, Берег) — накладаємо його план зі схеми.
+        let plan = self
+            .layer
+            .filter(|i| meta.layers.get(*i).is_some_and(|l| l.tile_path.is_none()))
+            .and_then(|i| Some((meta.svg_path.as_ref()?, meta.only_floor(i)?, meta.image_rect()?)));
+        if plan.is_some() {
+            paths[0].1 = DIMMED;
+        }
         let ts = meta.tile_size();
         let units = ts / 2f32.powi(z); // скільки одиниць мапи в одному тайлі
         let tl = self.to_world(rect, rect.min);
@@ -1388,6 +1420,15 @@ impl MapView {
                 }
             }
         }
+        if let Some((url, hide, img)) = plan {
+            match images.get_svg(url, &hide) {
+                Some(tex) => {
+                    let srect = Rect::from_min_max(self.to_screen(rect, img.min.to_vec2()), self.to_screen(rect, img.max.to_vec2()));
+                    painter.image(tex.id(), srect, full_uv(), Color32::WHITE);
+                }
+                None => loading_text(painter, rect),
+            }
+        }
     }
 
     fn draw_svg(
@@ -1399,43 +1440,23 @@ impl MapView {
         img_rect: Rect,
     ) {
         let Some(url) = &meta.svg_path else { return };
-        let hide = |keep: Option<usize>| -> Vec<String> {
-            meta.layers
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| Some(*i) != keep)
-                .filter_map(|(_, l)| l.svg_layer.clone())
-                .filter(|s| !s.is_empty())
-                .collect()
-        };
         let srect = Rect::from_min_max(
             self.to_screen(rect, img_rect.min.to_vec2()),
             self.to_screen(rect, img_rect.max.to_vec2()),
         );
         // Притінена поверхня окремо, а зверху — лише поверх.
-        let has_floor = self.layer.and_then(|i| meta.layers.get(i)).is_some_and(|l| l.svg_layer.is_some());
-        let mut hidden = hide(self.layer);
-        if has_floor
-            && let Some(ground) = &meta.svg_layer
+        let floor = self.layer.and_then(|i| meta.only_floor(i));
+        if floor.is_some()
+            && let Some(tex) = images.get_svg(url, &meta.svg_hidden(None))
         {
-            if let Some(tex) = images.get_svg(url, &hide(None)) {
-                painter.image(tex.id(), srect, full_uv(), DIMMED);
-            }
-            hidden.push(ground.clone());
+            painter.image(tex.id(), srect, full_uv(), DIMMED);
         }
+        let hidden = floor.unwrap_or_else(|| meta.svg_hidden(self.layer));
         match images.get_svg(url, &hidden) {
             Some(tex) => {
                 painter.image(tex.id(), srect, full_uv(), Color32::WHITE);
             }
-            None => {
-                painter.text(
-                    rect.center(),
-                    egui::Align2::CENTER_CENTER,
-                    tr("Завантаження мапи…"),
-                    egui::FontId::proportional(18.0),
-                    Color32::GRAY,
-                );
-            }
+            None => loading_text(painter, rect),
         }
     }
 
@@ -1627,6 +1648,16 @@ fn tile_url(path: &str, z: i32, x: i32, y: i32) -> String {
 /// Відтінок поверхні під обраним поверхом.
 const DIMMED: Color32 = Color32::from_gray(75);
 
+fn loading_text(painter: &egui::Painter, rect: Rect) {
+    painter.text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        tr("Завантаження мапи…"),
+        egui::FontId::proportional(18.0),
+        Color32::GRAY,
+    );
+}
+
 fn full_uv() -> Rect {
     Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0))
 }
@@ -1672,6 +1703,20 @@ mod tests {
         // Вхід у бункер із квесту «Бункер. Часть 1».
         assert_eq!(m.floor_of(Pos { x: -115.03, y: -11.86, z: 33.88 }), Some(1));
         assert_eq!(m.floor_of(Pos { x: -115.03, y: -5.0, z: 33.88 }), None);
+    }
+
+    #[test]
+    fn floor_plan_leaves_one_layer() {
+        let m: MapMeta = serde_json::from_value(serde_json::json!({ "key": "interchange", "svgLayer": "Ground_Level", "layers": [
+            { "name": "2nd Floor", "svgLayer": "First_Floor" },
+            { "name": "3rd Floor", "svgLayer": "Second_Floor" },
+            { "name": "Roof" }
+        ] }))
+        .unwrap();
+        assert_eq!(m.only_floor(0).unwrap(), ["Second_Floor", "Ground_Level"]);
+        assert_eq!(m.only_floor(1).unwrap(), ["First_Floor", "Ground_Level"]);
+        assert_eq!(m.only_floor(2), None);
+        assert_eq!(m.svg_hidden(None), ["First_Floor", "Second_Floor"]);
     }
 
     #[test]
