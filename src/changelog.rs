@@ -24,6 +24,21 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.30",
+        changes: &[
+            (
+                "Скидання прогресу після вайпу: «Налаштування» → «Гра» → «Був вайп? Почати спочатку…». Програма шукає день вайпу в логах гри й залишає лише квести, взяті та здані після нього.",
+                "Progress reset after a wipe: Settings → Game → “Wiped? Start over…”. The app looks for the wipe day in the game logs and keeps only the quests accepted and completed after it.",
+                "Сброс прогресса после вайпа: «Настройки» → «Игра» → «Был вайп? Начать сначала…». Программа ищет день вайпа в логах игры и оставляет только квесты, взятые и сданные после него.",
+            ),
+            (
+                "Скидання можна скасувати, доки програму не закрито. Інші режими гри воно не зачіпає.",
+                "The reset can be undone until the app is closed. Other game modes are not affected.",
+                "Сброс можно отменить, пока программа не закрыта. Другие режимы игры он не затрагивает.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.29",
         changes: &[
             (
