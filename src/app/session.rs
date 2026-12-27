@@ -35,6 +35,9 @@ pub(super) struct Session {
     raid_kappa: bool,
     quest_points: QuestPoints,
     layers: BTreeSet<LayerKind>,
+    /// Для яких нових шарів уже вирішено, чи вмикати їх (0 — файл старої версії).
+    #[serde(default = "zero")]
+    layers_rev: u8,
     labels: bool,
 }
 
@@ -56,9 +59,17 @@ impl Default for Session {
             raid_kappa: false,
             quest_points: view.quest_points,
             layers: view.shown.into_iter().collect(),
+            layers_rev: LAYERS_REV,
             labels: view.show_labels,
         }
     }
+}
+
+/// 1 — з'явилися маршрути БТР.
+const LAYERS_REV: u8 = 1;
+
+fn zero() -> u8 {
+    0
 }
 
 #[derive(Default)]
@@ -117,7 +128,11 @@ impl App {
         if self.session.frozen {
             return;
         }
-        let s: Session = store::load_json(FILE).unwrap_or_default();
+        let mut s: Session = store::load_json(FILE).unwrap_or_default();
+        if s.layers_rev < LAYERS_REV {
+            s.layers.extend([LayerKind::Btr, LayerKind::BtrRoute]);
+            s.layers_rev = LAYERS_REV;
+        }
         self.tab = s.tab;
         self.item_sort = s.item_sort;
         self.quest_view = s.quest_view;

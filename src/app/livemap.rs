@@ -15,7 +15,7 @@ pub struct LiveMapState {
     error: Option<String>,
     pub view: MapView,
     pub(super) show_info: bool,
-    /// Екран рейду: мапа на все вікно, а поруч квести й ключі саме для неї.
+    /// Екран рейду: поруч з мапою прийняті квести, ключі й предмети саме для неї.
     pub(super) raid: bool,
 }
 
@@ -149,7 +149,7 @@ impl App {
             ui.selectable_value(&mut self.live.show_info, false, tr("Мапа"));
             ui.selectable_value(&mut self.live.show_info, true, tr("Інформація"));
             ui.toggle_value(&mut self.live.raid, theme::with_icon(theme::I_RAID, tr("Екран рейду")))
-                .on_hover_text(tr("Лише мапа, ваші прийняті квести та ключі для неї. Відкривається сам, коли починається рейд."));
+                .on_hover_text(tr("Ваші прийняті квести, ключі й предмети для цієї мапи. Відкривається сам, коли починається рейд."));
             if let Some((gmap, ago)) = latest_goons(self) {
                 ui.separator();
                 let here = gmap == map.name;

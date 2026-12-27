@@ -14,6 +14,8 @@ mod tracker;
 mod gamelog;
 mod images;
 mod installer;
+mod btr;
+mod mapicons;
 mod mapview;
 mod photos;
 mod sitephotos;

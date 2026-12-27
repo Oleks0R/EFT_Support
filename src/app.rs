@@ -419,6 +419,9 @@ impl App {
             app.selected_map = Some(m);
         }
         app.live.raid = args.iter().any(|a| a == "--raid-screen");
+        if args.iter().any(|a| a == "--loot") {
+            app.live.view.shown.insert(crate::mapview::LayerKind::Loot);
+        }
         app.stats.day = arg("--stats-day");
         if let Some(f) = arg("--profile-file") {
             app.profile_import(std::path::Path::new(&f));
@@ -1722,20 +1725,6 @@ impl App {
             .as_ref()
             .and_then(|id| all_maps.iter().find(|m| &m.id == id))
             .cloned();
-        if self.live.raid
-            && let Some(m) = &map
-        {
-            egui::Panel::right("raid_screen")
-                .resizable(true)
-                .default_size(400.0)
-                .min_size(280.0)
-                .frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin::same(12)))
-                .show(ui, |ui| self.raid_screen_panel(ui, m));
-            egui::CentralPanel::default()
-                .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(8)))
-                .show(ui, |ui| self.live_map_central(ui, m));
-            return;
-        }
         egui::Panel::left("maps_list")
             .resizable(true)
             .default_size(240.0)
@@ -1778,7 +1767,16 @@ impl App {
                 });
             });
 
-        if let Some(m) = &map
+        if self.live.raid
+            && let Some(m) = &map
+        {
+            egui::Panel::right("raid_screen")
+                .resizable(true)
+                .default_size(400.0)
+                .min_size(280.0)
+                .frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin::same(12)))
+                .show(ui, |ui| self.raid_screen_panel(ui, m));
+        } else if let Some(m) = &map
             && !self.live.show_info
         {
             egui::Panel::right("map_quests")

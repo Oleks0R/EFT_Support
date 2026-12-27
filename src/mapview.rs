@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::api::{MapInfo, Pos, Task};
 use crate::i18n::tr;
 use crate::images::ImageCache;
+use crate::mapicons::{Icons, LootKind, MapIcon};
 use crate::store::{self, Cached};
 
 pub const META_URL: &str =
@@ -227,6 +228,7 @@ pub enum LayerKind {
     Hazard,
     Stationary,
     Btr,
+    BtrRoute,
     Loot,
 }
 
@@ -245,6 +247,7 @@ impl LayerKind {
             LayerKind::Hazard => tr("Мінні поля й снайпери"),
             LayerKind::Stationary => tr("Стаціонарна зброя"),
             LayerKind::Btr => tr("Зупинки БТР"),
+            LayerKind::BtrRoute => tr("Маршрут БТР"),
             LayerKind::Loot => tr("Контейнери з лутом"),
         }
     }
@@ -281,45 +284,38 @@ impl LayerKind {
             LayerKind::Lock => Color32::from_rgb(226, 190, 102),
             LayerKind::Hazard => Color32::from_rgb(230, 70, 60),
             LayerKind::Stationary => Color32::from_rgb(170, 175, 185),
-            LayerKind::Btr => Color32::from_rgb(110, 190, 200),
+            LayerKind::Btr | LayerKind::BtrRoute => Color32::from_rgb(90, 215, 225),
             LayerKind::Loot => Color32::from_rgb(150, 140, 120),
         }
     }
 
     /// Групи для бічної панелі.
-    pub fn groups() -> [(&'static str, &'static [LayerKind]); 5] {
+    pub fn groups() -> [(&'static str, &'static [LayerKind]); 6] {
         use LayerKind::*;
         [
             (tr("Виходи й переходи"), &[ExitPmc, ExitScav, ExitShared, Transit, Switch]),
             (tr("Спавни"), &[SpawnPmc, SpawnScav]),
             (tr("Завдання"), &[Quest]),
             (tr("Ключі"), &[Lock]),
-            (tr("Інше"), &[Hazard, Stationary, Btr, Loot]),
+            (tr("БТР"), &[Btr, BtrRoute]),
+            (tr("Інше"), &[Hazard, Stationary, Loot]),
         ]
     }
 
-    fn shape(self) -> Shape {
+    fn icon(self) -> MapIcon {
         match self {
-            LayerKind::ExitPmc | LayerKind::ExitScav | LayerKind::ExitShared | LayerKind::Transit => Shape::Circle,
-            LayerKind::SpawnPmc | LayerKind::SpawnScav => Shape::Triangle,
-            LayerKind::Quest => Shape::Diamond,
-            LayerKind::Lock => Shape::Icon(crate::app::theme::I_KEY),
-            LayerKind::Switch => Shape::Icon("\u{E945}"),
-            LayerKind::Hazard => Shape::Icon(crate::app::theme::I_WARN),
-            LayerKind::Stationary | LayerKind::Btr => Shape::Square,
-            LayerKind::Loot => Shape::Dot,
+            LayerKind::ExitPmc | LayerKind::ExitScav | LayerKind::ExitShared => MapIcon::Exit,
+            LayerKind::Transit => MapIcon::Transit,
+            LayerKind::SpawnPmc | LayerKind::SpawnScav => MapIcon::Spawn,
+            LayerKind::Quest => MapIcon::Quest,
+            LayerKind::Lock => MapIcon::Lock,
+            LayerKind::Switch => MapIcon::Switch,
+            LayerKind::Hazard => MapIcon::Danger,
+            LayerKind::Stationary => MapIcon::Gun,
+            LayerKind::Btr | LayerKind::BtrRoute => MapIcon::Btr,
+            LayerKind::Loot => MapIcon::Loot(LootKind::Crate),
         }
     }
-}
-
-#[derive(Clone, Copy)]
-enum Shape {
-    Circle,
-    Diamond,
-    Triangle,
-    Square,
-    Dot,
-    Icon(&'static str),
 }
 
 pub struct MapView {
@@ -354,6 +350,11 @@ pub struct MapView {
     pub open_objective: Option<usize>,
     /// Місце сюжетної цілі.
     pub pin: Option<MapPin>,
+    /// Який маршрут БТР показувати: 0 — усі, далі за номером.
+    btr_route: usize,
+    /// Сховані види контейнерів.
+    loot_off: std::collections::HashSet<LootKind>,
+    icons: Option<Icons>,
 }
 
 /// Одна позначка поверх мапи (місце сюжетної цілі).
@@ -389,6 +390,8 @@ impl Default for MapView {
                 LayerKind::Quest,
                 LayerKind::Lock,
                 LayerKind::Hazard,
+                LayerKind::Btr,
+                LayerKind::BtrRoute,
             ]
             .into_iter()
             .collect(),
@@ -404,8 +407,17 @@ impl Default for MapView {
             open_popup: None,
             open_objective: None,
             pin: None,
+            btr_route: 0,
+            loot_off: Default::default(),
+            icons: None,
         }
     }
+}
+
+/// Чинні маршрути БТР на мапі.
+fn btr_routes(map: &MapInfo) -> &'static [crate::btr::Route] {
+    let live: Vec<Pos> = map.btr_stops.iter().filter_map(|s| s.pos()).collect();
+    crate::btr::routes(&map.normalized_name, &live)
 }
 
 /// Маркер на мапі.
@@ -414,6 +426,7 @@ struct Marker {
     /// Ігрові координати (для поверхів).
     game: Pos,
     kind: LayerKind,
+    icon: MapIcon,
     color: Color32,
     label: String,
     detail: String,
@@ -589,6 +602,8 @@ impl MapView {
     /// Бічна панель шарів з кількістю точок.
     pub fn layers_panel(&mut self, ui: &mut egui::Ui, map: &MapInfo, quest_points: usize) {
         use crate::app::theme;
+        let icons = self.icons(ui.ctx());
+        let routes = btr_routes(map);
         let count = |k: LayerKind| -> usize {
             match k {
                 LayerKind::ExitPmc => map.extracts.iter().filter(|e| e.faction.eq_ignore_ascii_case("pmc")).count(),
@@ -607,16 +622,25 @@ impl MapView {
                 LayerKind::Hazard => map.hazards.len(),
                 LayerKind::Stationary => map.stationary_weapons.len(),
                 LayerKind::Btr => map.btr_stops.len(),
+                LayerKind::BtrRoute => routes.len(),
                 LayerKind::Loot => map.loot_containers.len(),
             }
         };
         for (group, kinds) in LayerKind::groups() {
+            if kinds.contains(&LayerKind::Btr) && map.btr_stops.is_empty() {
+                continue;
+            }
             ui.add_space(4.0);
             ui.label(theme::small(group));
             for &k in kinds {
                 let n = count(k);
+                // БТР їздить лише на кількох локаціях.
+                if n == 0 && matches!(k, LayerKind::Btr | LayerKind::BtrRoute) {
+                    continue;
+                }
                 let mut on = self.shown.contains(&k);
-                ui.horizontal(|ui| {
+                let row = ui.horizontal(|ui| {
+                    legend_icon(ui, &icons, k.icon(), if n == 0 { k.color().gamma_multiply(0.35) } else { k.color() });
                     let text = RichText::new(k.label()).color(if n == 0 { theme::MUTED } else { theme::TEXT });
                     if ui.add_enabled(n > 0, egui::Checkbox::new(&mut on, text)).changed() {
                         if on {
@@ -629,6 +653,21 @@ impl MapView {
                         ui.label(RichText::new(n.to_string()).size(12.0).color(k.color().gamma_multiply(if n == 0 { 0.4 } else { 1.0 })));
                     });
                 });
+                if k == LayerKind::BtrRoute {
+                    row.response.on_hover_text(tr("Порядок зупинок узято з файлів гри. Шлях між ними прокладено дорогами мапи, тож він приблизний."));
+                    if on && routes.len() > 1 {
+                        let names: Vec<String> = (1..=routes.len()).map(|i| i.to_string()).collect();
+                        let mut opts = vec![(0, tr("усі"))];
+                        opts.extend(names.iter().enumerate().map(|(i, n)| (i + 1, n.as_str())));
+                        ui.horizontal(|ui| {
+                            ui.add_space(22.0);
+                            theme::segmented(ui, &mut self.btr_route, &opts);
+                        });
+                    }
+                }
+                if k == LayerKind::Loot && on {
+                    self.loot_rows(ui, &icons, map);
+                }
                 if k == LayerKind::Quest && on {
                     ui.horizontal(|ui| {
                         ui.add_space(22.0);
@@ -644,6 +683,83 @@ impl MapView {
         ui.add_space(6.0);
         ui.checkbox(&mut self.show_labels, tr("Назви районів"));
     }
+
+    fn icons(&mut self, ctx: &egui::Context) -> Icons {
+        self.icons.get_or_insert_with(|| Icons::new(ctx)).clone()
+    }
+
+    /// Види контейнерів: іконка, назва, кількість; кожен можна сховати.
+    fn loot_rows(&mut self, ui: &mut egui::Ui, icons: &Icons, map: &MapInfo) {
+        use crate::app::theme;
+        let mut n = std::collections::BTreeMap::<LootKind, usize>::new();
+        for c in &map.loot_containers {
+            *n.entry(LootKind::from_slug(&c.normalized_name)).or_default() += 1;
+        }
+        for (kind, n) in n {
+            let mut on = !self.loot_off.contains(&kind);
+            ui.horizontal(|ui| {
+                ui.add_space(18.0);
+                legend_icon(ui, icons, MapIcon::Loot(kind), kind.color());
+                if ui.checkbox(&mut on, kind.label()).changed() {
+                    if on {
+                        self.loot_off.remove(&kind);
+                    } else {
+                        self.loot_off.insert(kind);
+                    }
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.label(theme::small(n.to_string())));
+            });
+        }
+    }
+
+    /// Обраний маршрут БТР: єдиний на мапі або вибраний на панелі.
+    fn btr_chosen<'a>(&self, routes: &'a [crate::btr::Route]) -> Option<&'a crate::btr::Route> {
+        match routes {
+            [one] => Some(one),
+            many => self.btr_route.checked_sub(1).and_then(|i| many.get(i)),
+        }
+    }
+
+    /// Шлях БТР; для одного маршруту — зі стрілками напрямку.
+    fn draw_btr(&self, painter: &egui::Painter, rect: Rect, meta: &MapMeta, map: &MapInfo) {
+        let routes = btr_routes(map);
+        let col = LayerKind::BtrRoute.color();
+        let chosen = self.btr_chosen(routes);
+        let shown: Vec<&crate::btr::Route> = chosen.map_or_else(|| routes.iter().collect(), |r| vec![r]);
+        let lines: Vec<Vec<Pos2>> =
+            shown.iter().map(|r| r.path.iter().map(|p| self.to_screen(rect, meta.project(*p))).collect()).collect();
+        for l in &lines {
+            painter.add(egui::Shape::line(l.clone(), Stroke::new(6.0, Color32::from_black_alpha(150))));
+        }
+        for l in &lines {
+            painter.add(egui::Shape::line(l.clone(), Stroke::new(3.0, col)));
+        }
+        if chosen.is_none() {
+            return;
+        }
+        const STEP: f32 = 90.0;
+        for l in &lines {
+            let mut left = STEP / 2.0;
+            for w in l.windows(2) {
+                let d = w[1] - w[0];
+                let len = d.length();
+                if len < 0.01 {
+                    continue;
+                }
+                let dir = d / len;
+                while left < len {
+                    let p = w[0] + dir * left;
+                    if rect.contains(p) {
+                        let tip = vec![p + dir * 8.0, p - dir * 5.0 + dir.rot90() * 6.5, p - dir * 5.0 - dir.rot90() * 6.5];
+                        painter.add(egui::Shape::convex_polygon(tip, col, Stroke::new(1.5, Color32::BLACK)));
+                    }
+                    left += STEP;
+                }
+                left -= len;
+            }
+        }
+    }
+
     /// Малює мапу; повертає id квесту, якщо клікнули по його точці.
     /// `quests` — квести, чиї точки показувати; `has_key` — чи є в гравця ключ.
     #[allow(clippy::too_many_arguments)]
@@ -729,6 +845,10 @@ impl MapView {
             }
         }
 
+        if self.shown.contains(&LayerKind::BtrRoute) {
+            self.draw_btr(&painter, rect, meta, map);
+        }
+
         // Назви районів.
         if self.show_labels {
             for l in &meta.labels {
@@ -753,6 +873,9 @@ impl MapView {
         }
 
         // Маркери.
+        let icons = self.icons(ui.ctx());
+        // Скільки пікселів в одному метрі: здалеку контейнери — просто крапки.
+        let per_meter = self.zoom * meta.transform.first().map_or(1.0, |a| a.abs()) as f32;
         let markers = self.collect_markers(meta, map, quests, has_key);
         let query = crate::i18n::fold(self.search.trim());
         let matches = |m: &Marker| {
@@ -801,12 +924,25 @@ impl MapView {
                 }
                 continue;
             }
-            let r = if hl { 8.0 } else if m.kind == LayerKind::Loot { 3.5 } else { 6.0 };
+            let dot = m.kind == LayerKind::Loot && !hl && per_meter < 1.5;
+            let r = match m.kind {
+                _ if dot => 3.5,
+                _ if hl => 12.0,
+                _ if m.kind.exit_side().is_some() || m.kind == LayerKind::Btr => 11.0,
+                // Мін і снайперів буває багато — хай не затуляють решту.
+                LayerKind::Hazard => 7.5,
+                _ => 9.0,
+            };
             if hl {
                 painter.circle_stroke(p, r + 5.0, Stroke::new(2.0, Color32::WHITE));
             }
-            draw_shape(&painter, m.kind.shape(), p, r, col, dim);
-            if self.show_labels && (hl || (!dim && self.zoom > 1.2 && matches!(m.kind.shape(), Shape::Circle))) {
+            if dot {
+                painter.circle_filled(p, r, col);
+            } else {
+                icons.paint(&painter, m.icon, p, r, col);
+            }
+            let named = m.kind.exit_side().is_some() || m.kind == LayerKind::Btr;
+            if self.show_labels && (hl || (!dim && self.zoom > 1.2 && named)) {
                 painter.text(
                     p + Vec2::new(r + 4.0, 0.0),
                     egui::Align2::LEFT_CENTER,
@@ -1301,6 +1437,7 @@ impl MapView {
                             pos: meta.project(p),
                             game: p,
                             kind: LayerKind::Quest,
+                            icon: MapIcon::Quest,
                             color: q.color,
                             label: q.task.name.clone(),
                             detail: o.description.clone(),
@@ -1311,8 +1448,8 @@ impl MapView {
                 }
             }
         }
-        let mut push = |kind: LayerKind, p: Pos, label: String, detail: String, task_id: Option<String>, color: Option<Color32>| {
-            out.push(Marker { pos: meta.project(p), game: p, kind, color: color.unwrap_or(kind.color()), label, detail, task_id, quest: None });
+        let mut push = |kind: LayerKind, icon: MapIcon, p: Pos, label: String, detail: String, task_id: Option<String>, color: Option<Color32>| {
+            out.push(Marker { pos: meta.project(p), game: p, kind, icon, color: color.unwrap_or(kind.color()), label, detail, task_id, quest: None });
         };
         for e in &map.extracts {
             let Some(p) = e.position else { continue };
@@ -1322,20 +1459,20 @@ impl MapView {
                 _ => LayerKind::ExitShared,
             };
             if on(kind) {
-                push(kind, p, e.name.clone(), String::new(), None, None);
+                push(kind, kind.icon(), p, e.name.clone(), String::new(), None, None);
             }
         }
         if on(LayerKind::Transit) {
             for t in &map.transits {
                 let Some(p) = t.position else { continue };
                 let label = if t.description.is_empty() { tr("Перехід").into() } else { t.description.clone() };
-                push(LayerKind::Transit, p, label, tr("Перехід на іншу локацію").into(), None, None);
+                push(LayerKind::Transit, MapIcon::Transit, p, label, tr("Перехід на іншу локацію").into(), None, None);
             }
         }
         if on(LayerKind::Switch) {
             for s in &map.switches {
                 let Some(p) = s.position else { continue };
-                push(LayerKind::Switch, p, tr("Рубильник").into(), s.name.clone(), None, None);
+                push(LayerKind::Switch, MapIcon::Switch, p, tr("Рубильник").into(), s.name.clone(), None, None);
             }
         }
         for s in &map.spawns {
@@ -1343,7 +1480,7 @@ impl MapView {
             for kind in [LayerKind::SpawnPmc, LayerKind::SpawnScav] {
                 let fits = if kind == LayerKind::SpawnPmc { s.is_pmc() } else { s.is_scav() };
                 if fits && on(kind) {
-                    push(kind, p, kind.label().into(), s.zone_name.clone(), None, None);
+                    push(kind, kind.icon(), p, kind.label().into(), s.zone_name.clone(), None, None);
                 }
             }
         }
@@ -1358,7 +1495,7 @@ impl MapView {
                     detail.push(tr("потрібне живлення").into());
                 }
                 let color = if owned { LayerKind::Lock.color() } else { Color32::from_rgb(150, 140, 120) };
-                push(LayerKind::Lock, p, label, detail.join(" · "), None, Some(color));
+                push(LayerKind::Lock, MapIcon::Lock, p, label, detail.join(" · "), None, Some(color));
             }
         }
         if on(LayerKind::Hazard) {
@@ -1369,9 +1506,12 @@ impl MapView {
                     "sniper" => tr("Снайпер").to_string(),
                     _ => tr("Небезпека").to_string(),
                 };
-                push(LayerKind::Hazard, p, label, h.name.clone(), None, None);
+                let icon = if h.hazard_type == "sniper" { MapIcon::Sniper } else { MapIcon::Danger };
+                push(LayerKind::Hazard, icon, p, label, h.name.clone(), None, None);
             }
         }
+        // Номери зупинок — за порядком обраного маршруту.
+        let route = if on(LayerKind::BtrRoute) { self.btr_chosen(btr_routes(map)) } else { None };
         for (kind, list) in [
             (LayerKind::Stationary, &map.stationary_weapons),
             (LayerKind::Btr, &map.btr_stops),
@@ -1382,12 +1522,31 @@ impl MapView {
             }
             for o in list {
                 let Some(p) = o.pos() else { continue };
-                let label = if o.label().is_empty() { kind.label().to_string() } else { o.label().to_string() };
-                push(kind, p, label, String::new(), None, None);
+                let mut label = if o.label().is_empty() { kind.label().to_string() } else { o.label().to_string() };
+                let (mut icon, mut color) = (kind.icon(), None);
+                if kind == LayerKind::Loot {
+                    let loot = LootKind::from_slug(&o.normalized_name);
+                    if self.loot_off.contains(&loot) {
+                        continue;
+                    }
+                    (icon, color) = (MapIcon::Loot(loot), Some(loot.color()));
+                }
+                if kind == LayerKind::Btr
+                    && let Some(i) = route.and_then(|r| r.stops.iter().position(|s| crate::btr::same_stop(s, &p)))
+                {
+                    label = format!("{}. {label}", i + 1);
+                }
+                push(kind, icon, p, label, String::new(), None, color);
             }
         }
         out
     }
+}
+
+/// Іконка шару в списку на бічній панелі.
+fn legend_icon(ui: &mut egui::Ui, icons: &Icons, icon: MapIcon, color: Color32) {
+    let (r, _) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
+    icons.paint(ui.painter(), icon, r.center(), 8.5, color);
 }
 
 /// Подробиці цілі, яких часто немає в описі: предмет і кількість, «знайдено в рейді», маркер, ключі.
@@ -1445,37 +1604,6 @@ fn draw_quest_pin(painter: &egui::Painter, p: Pos2, number: usize, kind: Objecti
     head
 }
 
-fn draw_shape(painter: &egui::Painter, shape: Shape, p: Pos2, r: f32, col: Color32, dim: bool) {
-    let edge = Stroke::new(1.5, if dim { Color32::from_black_alpha(90) } else { Color32::BLACK });
-    match shape {
-        Shape::Circle => {
-            painter.circle(p, r, col, edge);
-        }
-        Shape::Dot => {
-            painter.circle(p, r, col, Stroke::NONE);
-        }
-        Shape::Diamond => {
-            let pts = vec![
-                p + Vec2::new(0.0, -r - 1.0),
-                p + Vec2::new(r + 1.0, 0.0),
-                p + Vec2::new(0.0, r + 1.0),
-                p + Vec2::new(-r - 1.0, 0.0),
-            ];
-            painter.add(egui::Shape::convex_polygon(pts, col, edge));
-        }
-        Shape::Triangle => {
-            let pts = vec![p + Vec2::new(0.0, -r), p + Vec2::new(r, r * 0.8), p + Vec2::new(-r, r * 0.8)];
-            painter.add(egui::Shape::convex_polygon(pts, Color32::TRANSPARENT, Stroke::new(2.0, col)));
-        }
-        Shape::Square => {
-            painter.rect(Rect::from_center_size(p, Vec2::splat(r * 1.6)), 2.0, col, edge, egui::StrokeKind::Middle);
-        }
-        Shape::Icon(glyph) => {
-            painter.circle(p, r + 2.0, Color32::from_black_alpha(if dim { 90 } else { 190 }), Stroke::new(1.2, col));
-            painter.text(p, egui::Align2::CENTER_CENTER, glyph, egui::FontId::proportional(r * 1.5), col);
-        }
-    }
-}
 fn tile_url(path: &str, z: i32, x: i32, y: i32) -> String {
     path.replace("{z}", &z.to_string())
         .replace("{x}", &x.to_string())
