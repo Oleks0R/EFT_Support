@@ -24,6 +24,26 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.31",
+        changes: &[
+            (
+                "Коло сектантів: «Крафт і бартер» → «Коло сектантів». 66 рецептів з відомим результатом, їхній час і вигода, а також найдешевші набори на 400 000 ₽. За даними Escape from Tarkov Wiki.",
+                "Cultist Circle: Crafts and barters → Cultist Circle. 66 recipes with a known result, their time and profit, plus the cheapest sets worth ₽400,000. Based on the Escape from Tarkov Wiki.",
+                "Круг сектантов: «Крафт и бартер» → «Круг сектантов». 66 рецептов с известным результатом, их время и выгода, а также самые дешёвые наборы на 400 000 ₽. По данным Escape from Tarkov Wiki.",
+            ),
+            (
+                "Оновлення гри 1.4: нові квести (сезонні — в режимі «Сезон»), локація «Конец пути» і нові назви виходів. Поки нових квестів немає в tarkov.dev, їх опис береться з вікі англійською, а виконані треба позначати вручну.",
+                "Game update 1.4: new quests (seasonal ones in Season mode), the End of the Line location and new exit names. Until tarkov.dev has the new quests, their text comes from the wiki, and completed ones must be marked by hand.",
+                "Обновление игры 1.4: новые квесты (сезонные — в режиме «Сезон»), локация «Конец пути» и новые названия выходов. Пока новых квестов нет в tarkov.dev, их описание берётся с вики на английском, а выполненные нужно отмечать вручную.",
+            ),
+            (
+                "Профіль гравця: клацніть плашку з рівнем і завантажте файл, збережений на сторінці профілю tarkov.dev. Побачите точний рівень, навички, рейди, спорядження й досягнення, а у схованці — яких навичок бракує.",
+                "Player profile: click the level badge and load the file saved from your tarkov.dev profile page. You will see your exact level, skills, raids, gear and achievements, and which skills the hideout still needs.",
+                "Профиль игрока: нажмите плашку с уровнем и загрузите файл, сохранённый на странице профиля tarkov.dev. Увидите точный уровень, навыки, рейды, снаряжение и достижения, а в убежище — каких навыков не хватает.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.30",
         changes: &[
             (
