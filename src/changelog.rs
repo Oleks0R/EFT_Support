@@ -24,6 +24,16 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.32",
+        changes: &[
+            (
+                "«План рейду»: квести поділено на дві колонки. Ліворуч ті, для яких потрібна лише вибрана локація, праворуч ті, що зачіпають різні локації, з переліком цих локацій.",
+                "Raid plan: quests are split into two columns. On the left are those that need only the selected location, on the right those that involve several locations, with the locations listed.",
+                "«План рейда»: квесты разделены на две колонки. Слева те, для которых нужна только выбранная локация, справа те, что затрагивают разные локации, с перечнем этих локаций.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.31",
         changes: &[
             (
