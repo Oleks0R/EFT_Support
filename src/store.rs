@@ -7,6 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::api::Task;
 use crate::gamelog::{LogEvent, QuestEvent};
 
 pub fn data_dir() -> PathBuf {
@@ -96,6 +97,8 @@ pub struct Progress {
     pub notify_toast: bool,
     /// Зроблені одноразові ритуали Кола сектантів (за режимом гри).
     pub circle: BTreeMap<String, BTreeSet<String>>,
+    /// Виконані кроки ще не зданих квестів: режим → квест → кроки.
+    pub steps: BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
     /// Виконані цілі сюжетних розділів (за режимом гри).
     pub story: BTreeMap<String, BTreeSet<String>>,
     /// Показувати всі квести, а не лише доступні зараз.
@@ -195,6 +198,7 @@ impl Default for Progress {
             close_to_tray: true,
             notify_toast: true,
             circle: BTreeMap::new(),
+            steps: BTreeMap::new(),
             story: BTreeMap::new(),
         }
     }
@@ -238,6 +242,7 @@ impl Progress {
         copy_key(&mut self.seen_quests, &from.seen_quests, mode);
         copy_key(&mut self.story, &from.story, mode);
         copy_key(&mut self.circle, &from.circle, mode);
+        copy_key(&mut self.steps, &from.steps, mode);
         copy_key(&mut self.hideout_levels, &from.hideout_levels, mode);
         copy_key(&mut self.collected, &from.collected, mode);
         copy_key(&mut self.owned_keys, &from.owned_keys, mode);
@@ -275,6 +280,33 @@ impl Progress {
         if on {
             set_flag(&mut self.active_tasks, mode, task_id, false);
             set_flag(&mut self.completed_tasks, mode, task_id, false);
+            // Узятий удруге квест починається з нуля.
+            if let Some(m) = self.steps.get_mut(mode) {
+                m.remove(task_id);
+            }
+        }
+    }
+
+    /// Чи позначено крок `i` квесту виконаним.
+    pub fn step_done(&self, task: &Task, i: usize) -> bool {
+        let Some(set) = self.steps.get(&self.game_mode).and_then(|m| m.get(&task.id)) else { return false };
+        task.objectives.get(i).is_some_and(|o| !o.id.is_empty() && set.contains(&o.id)) || set.contains(&format!("#{i}"))
+    }
+
+    pub fn set_step(&mut self, task: &Task, i: usize, on: bool) {
+        let Some(o) = task.objectives.get(i) else { return };
+        let mode = self.steps.entry(self.game_mode.clone()).or_default();
+        let set = mode.entry(task.id.clone()).or_default();
+        // Поки дані зі старого кешу, id кроку невідомий — тоді тримаємось його номера.
+        let by_number = format!("#{i}");
+        if on {
+            set.insert(if o.id.is_empty() { by_number } else { o.id.clone() });
+        } else {
+            set.remove(&o.id);
+            set.remove(&by_number);
+        }
+        if set.is_empty() {
+            mode.remove(&task.id);
         }
     }
 
@@ -448,5 +480,31 @@ impl Progress {
 
     pub fn save(&self) {
         save_json("progress.json", self);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::Objective;
+
+    #[test]
+    fn marks_steps_of_a_quest() {
+        let step = |id: &str| Objective { id: id.into(), ..Default::default() };
+        let old = Task { id: "t".into(), objectives: vec![step(""), step("")], ..Default::default() };
+        let new = Task { id: "t".into(), objectives: vec![step("a"), step("b")], ..Default::default() };
+        let mut p = Progress::default();
+        p.set_step(&old, 1, true);
+        assert!(p.step_done(&new, 1) && !p.step_done(&new, 0), "позначка зі старого кешу лишається");
+        p.set_step(&new, 1, false);
+        assert!(!p.step_done(&new, 1) && p.steps["regular"].is_empty());
+        p.set_step(&new, 0, true);
+        let moved = Task { objectives: vec![step("b"), step("a")], ..new.clone() };
+        assert!(p.step_done(&moved, 1), "порядок кроків у даних може змінитися");
+        p.game_mode = "pve".into();
+        assert!(!p.step_done(&new, 0));
+        p.game_mode = "regular".into();
+        p.set_failed_in("regular", "t", true);
+        assert!(!p.step_done(&new, 0), "провалений квест починають спочатку");
     }
 }

@@ -222,6 +222,8 @@ pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader
         let found: Vec<&ItemRef> = s.links.iter().filter_map(|l| stuff.get(l)).collect();
         let give = matches!(kind, "giveItem" | "plantItem") && found.len() == 1;
         Objective {
+            // Власного id вікі не має: текст кроку в межах квесту — досить сталий ключ.
+            id: s.text.clone(),
             r#type: kind.into(),
             description: s.text.clone(),
             optional: s.optional,

@@ -1644,7 +1644,7 @@ impl App {
                             &self.tasks.data,
                             quests::state(task, &self.progress, self.progress.level()),
                             &squad,
-                            &steps::StepCtx { photos: &self.photos, maps: &self.maps.data, metas: &self.live.metas, has_key: &|id| self.progress.has_key(id) },
+                            &steps::StepCtx { photos: &self.photos, maps: &self.maps.data, metas: &self.live.metas, has_key: &|id| self.progress.has_key(id), progress: &self.progress },
                             &self.progress,
                             self.progress.raid_picked.contains(&task.id),
                             false,

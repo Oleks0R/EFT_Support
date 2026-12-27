@@ -343,6 +343,9 @@ impl Item {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Objective {
+    /// Порожньо в кеші старих версій: він оновиться з першим завантаженням даних.
+    #[serde(default, deserialize_with = "nn")]
+    pub id: String,
     #[serde(default, deserialize_with = "nn")]
     pub r#type: String,
     #[serde(default, deserialize_with = "nn")]
@@ -982,7 +985,7 @@ impl Kind {
                     "{{ id name minPlayerLevel experience kappaRequired lightkeeperRequired wikiLink factionName \
                      trader {{ id name }} map {{ id name }} \
                      taskRequirements {{ task {{ id name }} status }} \
-                     objectives {{ type description optional maps {{ id name }} \
+                     objectives {{ id type description optional maps {{ id name }} \
                        ... on TaskObjectiveBasic {{ {geo} }} \
                        ... on TaskObjectiveItem {{ items {IREF} count foundInRaid {geo} }} \
                        ... on TaskObjectiveMark {{ markerItem {IREF} {geo} }} \
@@ -995,7 +998,7 @@ impl Kind {
                 let basic = "{ id name minPlayerLevel experience kappaRequired lightkeeperRequired wikiLink factionName \
                      trader { id name } map { id name } \
                      taskRequirements { task { id name } status } \
-                     objectives { type description optional maps { id name } } \
+                     objectives { id type description optional maps { id name } } \
                      finishRewards { items { count item { id name } } } }"
                     .to_string();
                 vec![detailed, basic]

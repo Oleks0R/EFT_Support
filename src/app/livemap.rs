@@ -203,7 +203,8 @@ impl App {
             .enumerate()
             .filter_map(|(i, id)| {
                 let task = tasks.data.iter().find(|t| &t.id == id)?;
-                Some(QuestMark { task, number: i + 1, color: mapview::quest_color(i) })
+                let done = (0..task.objectives.len()).map(|s| progress.step_done(task, s)).collect();
+                Some(QuestMark { task, number: i + 1, color: mapview::quest_color(i), done })
             })
             .collect();
         let has_key = |id: &str| progress.has_key(id);
@@ -216,6 +217,7 @@ impl App {
                 self.selected_task = Some(id);
                 self.tab = Tab::Quests;
             }
+            Some(mapview::MapAction::Step(id, step, on)) => self.set_step(&id, step, on),
             Some(mapview::MapAction::Done(id)) => {
                 self.progress.set_done(&id, true);
                 self.progress.save();
@@ -248,9 +250,15 @@ impl App {
                     }
             })
             .filter_map(|t| {
-                let n: usize = t.objectives.iter().map(|o| o.points_on(&map.id).len()).sum();
+                let n: usize = t
+                    .objectives
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| !self.progress.step_done(t, *i))
+                    .map(|(_, o)| o.points_on(&map.id).len())
+                    .sum();
                 // Ціль «убити на цій локації» точок не має, але виконують її саме тут.
-                let here = n > 0 || raid::touches(t, &map.id);
+                let here = n > 0 || raid::left_on(t, &map.id, &self.progress);
                 here.then_some((t, n))
             })
             .collect();
@@ -295,6 +303,7 @@ impl App {
         let mut done: Option<String> = None;
         let mut open: Option<String> = None;
         let mut photos = None;
+        let mut step: Option<(String, usize, bool)> = None;
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             for (i, (t, n, active)) in list.iter().enumerate() {
@@ -322,20 +331,31 @@ impl App {
                     } else {
                         self.live.view.highlight_task = Some(t.id.clone());
                         if let Some(m) = &meta {
-                            self.live.view.focus = MapView::task_center(m, map, t);
-                            let first = t.objectives.iter().flat_map(|o| o.points_on(&map.id)).next();
+                            let left = raid::undone(t, &self.progress);
+                            self.live.view.focus = MapView::task_center(m, map, &left);
+                            let first = left.objectives.iter().flat_map(|o| o.points_on(&map.id)).next();
                             self.live.view.layer = first.and_then(|p| m.floor_of(p));
                         }
                     }
                 }
                 resp.on_hover_text(tr("Клік — показати на мапі, подвійний клік — відкрити квест"));
                 if goals {
-                    for o in t.objectives.iter().filter(|o| o.on_map(&map.id) || (o.maps.is_empty() && !o.optional)) {
+                    let here = |o: &crate::api::Objective| o.on_map(&map.id) || (o.maps.is_empty() && !o.optional);
+                    for (si, o) in t.objectives.iter().enumerate().filter(|(_, o)| here(o)) {
+                        let ready = self.progress.step_done(t, si);
                         ui.horizontal_top(|ui| {
                             ui.add_space(34.0);
-                            let text = RichText::new(&o.description).size(13.0);
-                            ui.add(egui::Label::new(if o.optional { text.color(theme::MUTED) } else { text }).wrap());
+                            ui.vertical(|ui| {
+                                ui.set_width((ui.available_width() - 44.0).max(80.0));
+                                ui.add(egui::Label::new(super::steps::step_text(o, ready).size(13.0)).wrap());
+                            });
+                            if super::steps::done_button(ui, ready) {
+                                step = Some((t.id.clone(), si, !ready));
+                            }
                         });
+                        if ready {
+                            continue;
+                        }
                         ui.horizontal_top(|ui| {
                             ui.add_space(34.0);
                             super::steps::place_on(ui, t, o, map, &self.live.metas);
@@ -359,6 +379,9 @@ impl App {
         if photos.is_some() {
             self.photo_view = photos;
         }
+        if let Some((id, i, on)) = step {
+            self.set_step(&id, i, on);
+        }
         if let Some(id) = done {
             self.progress.set_done(&id, true);
             self.progress.save();
@@ -380,8 +403,8 @@ impl App {
             .tasks
             .data
             .iter()
-            .filter(|t| self.progress.is_active(&t.id) && !self.progress.is_done(&t.id) && raid::touches(t, &map.id))
-            .cloned()
+            .filter(|t| self.progress.is_active(&t.id) && !self.progress.is_done(&t.id) && raid::left_on(t, &map.id, &self.progress))
+            .map(|t| raid::undone(t, &self.progress))
             .collect();
         let need = raid::needs(&tasks, &|o| o.on_map(&map.id));
         let farm: Vec<_> = super::keys::farm_keys(map).into_iter().filter(|(k, _)| self.progress.has_key(&k.id)).collect();

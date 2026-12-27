@@ -9,6 +9,7 @@ use eframe::egui::{self, RichText};
 
 use super::collect::{counter, icon};
 use super::steps::{self, StepAction, StepCtx};
+use crate::store::Progress;
 use super::{theme, App, GOLD, GREEN, Msg, Payload, RED, Tab, name_matches};
 use crate::api::{ItemRef, MapInfo, Objective, Task};
 use crate::gamelog::{self, LogUpdate, QuestEvent};
@@ -78,6 +79,23 @@ pub(super) fn touches(task: &Task, map_id: &str) -> bool {
             .objectives
             .iter()
             .any(|o| !o.optional && o.on_map(map_id))
+}
+
+/// Квест без кроків, які гравець уже позначив виконаними.
+pub(super) fn undone(task: &Task, p: &Progress) -> Task {
+    let mut t = task.clone();
+    let mut i = 0;
+    t.objectives.retain(|_| {
+        i += 1;
+        !p.step_done(task, i - 1)
+    });
+    t
+}
+
+/// Чи лишилося в квесті щось на цій мапі: там не всі обов'язкові кроки позначено виконаними.
+pub(super) fn left_on(task: &Task, map_id: &str, p: &Progress) -> bool {
+    let mut here = task.objectives.iter().enumerate().filter(|(_, o)| !o.optional && o.on_map(map_id)).peekable();
+    touches(task, map_id) && (here.peek().is_none() || here.any(|(i, _)| !p.step_done(task, i)))
 }
 
 /// Локації, потрібні квесту: (базова назва, назва). День і ніч Завода чи обидва Епіцентри —
@@ -364,7 +382,7 @@ impl App {
                     .iter()
                     .filter(|m| seen.insert(m.id.clone()))
                     .map(|m| {
-                        let ts: Vec<&&Task> = plan.iter().filter(|t| touches(t, &m.id)).collect();
+                        let ts: Vec<&&Task> = plan.iter().filter(|t| left_on(t, &m.id, &self.progress)).collect();
                         let kappa = ts.iter().filter(|t| t.kappa_required).count();
                         (m, ts.len(), kappa)
                     })
@@ -458,7 +476,7 @@ impl App {
                 theme::empty(ui, theme::I_RAID, tr("Оберіть мапу ліворуч"), tr("Тут з'явиться план рейду: що взяти, які ключі й квести."));
                 return;
             };
-            let tasks: Vec<Task> = self.plan_tasks().into_iter().filter(|t| touches(t, &map.id)).cloned().collect();
+            let tasks: Vec<Task> = self.plan_tasks().into_iter().filter(|t| left_on(t, &map.id, &self.progress)).cloned().collect();
             let doubt = if self.raid.source == Source::Active { self.maybe_taken(&map.id) } else { Vec::new() };
             self.raid_plan(ui, Some(&map), tasks, doubt, &mut actions);
         });
@@ -713,6 +731,8 @@ impl App {
     fn raid_plan(&mut self, ui: &mut egui::Ui, map: Option<&MapInfo>, tasks: Vec<Task>, doubt: Vec<Task>, actions: &mut Vec<RaidAction>) {
         let on = |o: &Objective| map.is_none_or(|m| o.on_map(&m.id));
         let picked = map.is_none();
+        // Для списків «що взяти» і «на яких мапах» виконані кроки вже не рахуються.
+        let todo_tasks: Vec<Task> = tasks.iter().map(|t| undone(t, &self.progress)).collect();
         // Мапи плану: на них шукаємо ключі для фарму.
         let mut plan_maps: Vec<String> = map.iter().map(|m| m.id.clone()).collect();
 
@@ -738,9 +758,9 @@ impl App {
                 });
                 // Мапи вибраних квестів: скільки квестів на кожній.
                 let mut maps: Vec<(String, String, usize)> = Vec::new();
-                for t in &tasks {
+                for (t, full) in todo_tasks.iter().zip(&tasks) {
                     let mut ids: BTreeSet<(String, String)> = BTreeSet::new();
-                    if let Some(m) = &t.map {
+                    if let Some(m) = t.map.as_ref().filter(|m| left_on(full, &m.id, &self.progress)) {
                         ids.insert((m.id.clone(), m.name.clone()));
                     }
                     for o in t.objectives.iter().filter(|o| !o.optional) {
@@ -776,10 +796,10 @@ impl App {
         ui.add_space(6.0);
 
         // Ключі та предмети з цілей.
-        let Needs { keys, bring, find } = needs(&tasks, &on);
+        let Needs { keys, bring, find } = needs(&todo_tasks, &on);
         // Що здати торговцю: (предмет, скільки, FIR, для чого).
         let mut give: BTreeMap<String, (ItemRef, i64, bool, BTreeSet<String>)> = BTreeMap::new();
-        for t in &tasks {
+        for t in &todo_tasks {
             for o in t.objectives.iter().filter(|o| picked && o.r#type == "giveItem" && !o.optional) {
                 if let Some(i) = o.items().next() {
                     let e = give.entry(i.id.clone()).or_insert_with(|| (i.clone(), 0, false, BTreeSet::new()));
@@ -934,7 +954,7 @@ impl App {
     fn plan_steps(&mut self, ui: &mut egui::Ui, map: Option<&MapInfo>, tasks: &[Task], actions: &mut Vec<RaidAction>) {
         let App { images, photos, maps, live, progress, .. } = self;
         let has_key = |id: &str| progress.has_key(id);
-        let ctx = StepCtx { photos, maps: &maps.data, metas: &live.metas, has_key: &has_key };
+        let ctx = StepCtx { photos, maps: &maps.data, metas: &live.metas, has_key: &has_key, progress };
         if tasks.is_empty() {
             ui.label(theme::muted(tr("Тут немає квестів, які можна виконати зараз.")));
             return;
@@ -1060,5 +1080,22 @@ mod tests {
         assert_eq!(one, [("factory".to_string(), "FACTORY".to_string())]);
         assert_eq!(count(vec![goal(&["d"], false), goal(&["w"], false)]).len(), 2);
         assert!(count(vec![goal(&[], false)]).is_empty());
+    }
+
+    #[test]
+    fn done_steps_leave_the_map() {
+        let goal = |id: &str, map: &str| Objective {
+            id: id.into(),
+            maps: vec![Named { id: map.into(), name: map.into() }],
+            ..Default::default()
+        };
+        let t = Task { id: "t".into(), objectives: vec![goal("a", "woods"), goal("b", "woods"), goal("c", "customs")], ..Default::default() };
+        let mut p = Progress::default();
+        p.set_step(&t, 0, true);
+        assert!(left_on(&t, "woods", &p), "на Лісі ще є крок");
+        let ids: Vec<String> = undone(&t, &p).objectives.into_iter().map(|o| o.id).collect();
+        assert_eq!(ids, ["b", "c"]);
+        p.set_step(&t, 1, true);
+        assert!(!left_on(&t, "woods", &p) && left_on(&t, "customs", &p));
     }
 }

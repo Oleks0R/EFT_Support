@@ -17,12 +17,15 @@ pub(super) struct StepCtx<'a> {
     pub maps: &'a [MapInfo],
     pub metas: &'a [MapMeta],
     pub has_key: &'a dyn Fn(&str) -> bool,
+    pub progress: &'a crate::store::Progress,
 }
 
 pub(super) enum StepAction {
     /// Показати ціль квесту на мапі: (id мапи, номер цілі).
     Map(String, usize),
     Photos(PhotoView),
+    /// Позначити крок виконаним або зняти позначку: (номер цілі, виконано).
+    Done(usize, bool),
     /// Ще раз завантажити фото квесту з eft.su.
     RetrySite,
 }
@@ -136,6 +139,25 @@ fn step_side(
     }
 }
 
+/// Кнопка «крок виконано» або «зняти позначку». `true` — натиснули.
+pub(super) fn done_button(ui: &mut egui::Ui, done: bool) -> bool {
+    if done {
+        theme::icon_button(ui, theme::I_CLOSE, tr("Зняти позначку")).clicked()
+    } else {
+        theme::icon_button(ui, theme::I_CHECK, tr("Крок виконано: його точки зникнуть з мапи")).clicked()
+    }
+}
+
+/// Текст кроку: виконаний — сірий і закреслений.
+pub(super) fn step_text(o: &Objective, done: bool) -> RichText {
+    let text = RichText::new(&o.description);
+    match (done, o.optional) {
+        (true, _) => text.color(theme::MUTED).strikethrough(),
+        (false, true) => text.color(theme::MUTED),
+        (false, false) => text,
+    }
+}
+
 /// Список кроків. `only` — лише те, що робиться на цій мапі.
 pub(super) fn steps(
     ui: &mut egui::Ui,
@@ -145,6 +167,8 @@ pub(super) fn steps(
     ctx: &StepCtx,
 ) -> Option<StepAction> {
     let mut action = None;
+    // У зданому квесті позначати кроки вже нема чого.
+    let closed = ctx.progress.is_done(&task.id);
     let list = task
         .objectives
         .iter()
@@ -157,23 +181,30 @@ pub(super) fn steps(
             Some(id) => o.maps.iter().filter(|m| m.id == id).collect(),
             None => o.maps.iter().collect(),
         };
+        let number = number(task, o);
+        let done = ctx.progress.step_done(task, number);
         ui.horizontal_top(|ui| {
             let (rect, _) = ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::hover());
             let color = if o.optional { theme::MUTED } else { GOLD };
+            let color = if done { GREEN } else { color };
             ui.painter().circle_stroke(rect.center(), 11.0, egui::Stroke::new(1.2, color));
             ui.painter().text(
                 rect.center(),
                 egui::Align2::CENTER_CENTER,
-                (i + 1).to_string(),
+                if done { theme::I_CHECK.to_string() } else { (i + 1).to_string() },
                 egui::FontId::new(12.0, theme::semibold()),
                 color,
             );
-            let width = ui.available_width();
+            // Праворуч — місце для кнопки «крок виконано».
+            let width = ui.available_width() - if closed { 0.0 } else { 46.0 };
             ui.vertical(|ui| {
                 ui.set_width(width.max(120.0));
                 ui.spacing_mut().item_spacing.y = 3.0;
-                let text = RichText::new(&o.description);
-                ui.add(egui::Label::new(if o.optional { text.color(theme::MUTED) } else { text }).wrap());
+                ui.add(egui::Label::new(step_text(o, done)).wrap());
+                // Деталі виконаного кроку вже не потрібні.
+                if done {
+                    return;
+                }
                 let mut meta: Vec<&str> = Vec::new();
                 if only.is_none() {
                     meta.extend(o.maps.iter().map(|m| m.name.as_str()));
@@ -184,7 +215,6 @@ pub(super) fn steps(
                 if !meta.is_empty() {
                     ui.label(theme::small(meta.join(" · ")));
                 }
-                let number = number(task, o);
                 if let Some(t) = place(task, number, o, &maps, ctx) {
                     place_row(ui, task, number, &t);
                 }
@@ -222,6 +252,9 @@ pub(super) fn steps(
                 }
                 step_side(ui, images, task, o, &maps, ctx, &mut action);
             });
+            if !closed && done_button(ui, done) {
+                action = Some(StepAction::Done(number, !done));
+            }
         });
     }
     action
@@ -236,10 +269,19 @@ impl App {
         self.open_live_map(map);
     }
 
+    /// Позначка окремого кроку: лише в застосунку, у TarkovTracker не надсилаємо.
+    pub(super) fn set_step(&mut self, task: &str, step: usize, on: bool) {
+        if let Some(t) = self.tasks.data.iter().find(|t| t.id == task) {
+            self.progress.set_step(t, step, on);
+            self.progress.save();
+        }
+    }
+
     pub(super) fn step_action(&mut self, task: &str, a: StepAction) {
         match a {
             StepAction::Map(map, objective) => self.show_task_on_map(task, &map, objective),
             StepAction::Photos(v) => self.photo_view = Some(v),
+            StepAction::Done(step, on) => self.set_step(task, step, on),
             StepAction::RetrySite => self.photos.site.retry(task),
         }
     }

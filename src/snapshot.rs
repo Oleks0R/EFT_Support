@@ -359,6 +359,7 @@ fn tasks(mode: &str, lang: &str) -> Result<Value, String> {
             items.push(iref(&o["item"])); // buildWeapon
         }
         json!({
+            "id": o["id"],
             "type": o["type"],
             "description": ttr.tv(&o["description"]),
             "optional": o["optional"],

@@ -488,6 +488,8 @@ fn popup_spot(rect: Rect, pin: Pos2, width: f32) -> Pos2 {
 pub enum MapAction {
     OpenTask(String),
     Done(String),
+    /// Позначити крок квесту: (квест, номер цілі, виконано).
+    Step(String, usize, bool),
 }
 
 /// Квест, чиї точки малюємо: номер і колір — такі самі, як у списку праворуч.
@@ -495,6 +497,8 @@ pub struct QuestMark<'a> {
     pub task: &'a Task,
     pub number: usize,
     pub color: Color32,
+    /// Які кроки вже виконано: їхніх точок не малюємо.
+    pub done: Vec<bool>,
 }
 
 /// Кольори квестів по черзі (без червоного — він для небезпек).
@@ -1195,23 +1199,33 @@ impl MapView {
                                     for line in objective_extras(o) {
                                         ui.label(theme::small(line));
                                     }
+                                    let b = ui.button(theme::with_icon(theme::I_CHECK, tr("Крок виконано")));
+                                    if b.on_hover_text(tr("Крок виконано: його точки зникнуть з мапи")).clicked() {
+                                        action = Some(MapAction::Step(task.id.clone(), p.objective, true));
+                                        close = true;
+                                    }
                                 });
                         }
 
                         // Решта цілей квесту.
-                        let others: Vec<&crate::api::Objective> =
-                            task.objectives.iter().enumerate().filter(|(i, _)| *i != p.objective).map(|(_, o)| o).collect();
+                        let others: Vec<(usize, &crate::api::Objective)> =
+                            task.objectives.iter().enumerate().filter(|(i, _)| *i != p.objective).collect();
                         if !others.is_empty() {
                             ui.add_space(6.0);
                             ui.label(theme::small(tr("Інші цілі квесту")));
                             egui::ScrollArea::vertical().max_height(130.0).show(ui, |ui| {
-                                for o in others {
+                                for (i, o) in others {
                                     let kind = ObjectiveKind::from_type(&o.r#type);
+                                    let done = q.done[i];
                                     ui.horizontal_wrapped(|ui| {
                                         ui.spacing_mut().item_spacing.x = 4.0;
-                                        ui.label(RichText::new(kind.glyph()).color(theme::MUTED));
+                                        let (glyph, color) = if done { (theme::I_DONE, theme::GREEN) } else { (kind.glyph(), theme::MUTED) };
+                                        ui.label(RichText::new(glyph).color(color));
                                         let mut text = RichText::new(&o.description).size(13.0);
-                                        if o.optional {
+                                        if done {
+                                            text = text.strikethrough();
+                                        }
+                                        if o.optional || done {
                                             text = text.color(theme::MUTED);
                                         }
                                         ui.label(text);
@@ -1224,11 +1238,11 @@ impl MapView {
                         }
 
                         ui.add_space(8.0);
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             if ui.add(theme::primary(theme::with_icon(theme::I_QUESTS, tr("Відкрити квест")))).clicked() {
                                 action = Some(MapAction::OpenTask(task.id.clone()));
                             }
-                            if ui.button(theme::with_icon(theme::I_CHECK, tr("Виконано"))).clicked() {
+                            if ui.button(theme::with_icon(theme::I_CHECK, tr("Квест виконано"))).clicked() {
                                 action = Some(MapAction::Done(task.id.clone()));
                                 close = true;
                             }
@@ -1430,7 +1444,7 @@ impl MapView {
         let on = |k: LayerKind| self.shown.contains(&k);
         if on(LayerKind::Quest) {
             for q in quests {
-                for (oi, o) in q.task.objectives.iter().enumerate() {
+                for (oi, o) in q.task.objectives.iter().enumerate().filter(|(i, _)| !q.done[*i]) {
                     let kind = ObjectiveKind::from_type(&o.r#type);
                     for p in o.points_on(&map.id) {
                         out.push(Marker {
