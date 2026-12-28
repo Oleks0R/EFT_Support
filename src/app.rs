@@ -2462,7 +2462,7 @@ fn group_thousands(v: i64) -> String {
     if v < 0 { format!("-{out}") } else { out }
 }
 
-fn fmt_count(c: f64) -> String {
+pub(crate) fn fmt_count(c: f64) -> String {
     if c.fract() == 0.0 {
         group_thousands(c as i64)
     } else {

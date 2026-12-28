@@ -1035,7 +1035,7 @@ pub(super) fn doubt_list(ui: &mut egui::Ui, doubt: &[Task]) -> Option<String> {
                     if theme::icon_button(ui, theme::I_CHECK, tr("Позначити прийнятим")).clicked() {
                         take = Some(t.id.clone());
                     }
-                    let goals: Vec<String> = t.objectives.iter().map(|o| format!("• {}", o.description)).collect();
+                    let goals: Vec<String> = t.objectives.iter().map(|o| format!("• {}", o.text())).collect();
                     ui.add(egui::Label::new(format!("{} · {}", t.name, t.trader.name)).truncate()).on_hover_text(goals.join("\n"));
                 });
             }

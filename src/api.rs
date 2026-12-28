@@ -377,6 +377,18 @@ pub struct Objective {
 }
 
 impl Objective {
+    /// Текст кроку разом із кількістю: гра показує число окремо, тож в описі його немає.
+    pub fn text(&self) -> String {
+        let d = &self.description;
+        // В описах з вікі число вже є в тексті; «globalVariable» — внутрішня змінна гри.
+        let said = d.split_whitespace().any(|w| w.replace(',', "").parse() == Ok(self.count));
+        if self.count <= 1 || said || self.r#type == "globalVariable" {
+            return d.clone();
+        }
+        // Нерозривні пробіли: число не лишається саме на новому рядку.
+        format!("{d}\u{a0}—\u{a0}{}", crate::app::fmt_count(self.count as f64))
+    }
+
     pub fn items(&self) -> impl Iterator<Item = &ItemRef> {
         self.items.iter().flatten()
     }
@@ -1178,6 +1190,16 @@ fn run<T: DeserializeOwned>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn step_text_has_the_count() {
+        let step = |kind: &str, text: &str, count| Objective { r#type: kind.into(), description: text.into(), count, ..Default::default() };
+        assert_eq!(step("shoot", "Устранить Диких", 15).text(), "Устранить Диких\u{a0}—\u{a0}15");
+        assert_eq!(step("giveItem", "Передать предметы", 3).text(), "Передать предметы\u{a0}—\u{a0}3");
+        assert_eq!(step("shoot", "Устранить Решалу", 1).text(), "Устранить Решалу");
+        assert_eq!(step("giveItem", "Hand over 1,000,000 RUB", 1_000_000).text(), "Hand over 1,000,000 RUB");
+        assert_eq!(step("globalVariable", "Поговорить", 2).text(), "Поговорить");
+    }
 
     #[test]
     fn parses_items_with_nulls() {

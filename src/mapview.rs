@@ -1245,7 +1245,7 @@ impl MapView {
                                         ui.spacing_mut().item_spacing.x = 4.0;
                                         let (glyph, color) = if done { (theme::I_DONE, theme::GREEN) } else { (kind.glyph(), theme::MUTED) };
                                         ui.label(RichText::new(glyph).color(color));
-                                        let mut text = RichText::new(&o.description).size(13.0);
+                                        let mut text = RichText::new(o.text()).size(13.0);
                                         if done {
                                             text = text.strikethrough();
                                         }
@@ -1475,7 +1475,7 @@ impl MapView {
                             icon: MapIcon::Quest,
                             color: q.color,
                             label: q.task.name.clone(),
-                            detail: o.description.clone(),
+                            detail: o.text(),
                             task_id: Some(q.task.id.clone()),
                             quest: Some((q.number, kind, oi)),
                         });

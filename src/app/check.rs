@@ -49,7 +49,7 @@ impl Quest {
             id: t.id.clone(),
             name: t.name.clone(),
             info: info.join(" · "),
-            goals: t.objectives.iter().take(5).map(|o| format!("• {}", o.description)).collect::<Vec<_>>().join("\n"),
+            goals: t.objectives.iter().take(5).map(|o| format!("• {}", o.text())).collect::<Vec<_>>().join("\n"),
         }
     }
 }

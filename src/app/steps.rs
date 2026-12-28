@@ -150,7 +150,7 @@ pub(super) fn done_button(ui: &mut egui::Ui, done: bool) -> bool {
 
 /// Текст кроку: виконаний — сірий і закреслений.
 pub(super) fn step_text(o: &Objective, done: bool) -> RichText {
-    let text = RichText::new(&o.description);
+    let text = RichText::new(o.text());
     match (done, o.optional) {
         (true, _) => text.color(theme::MUTED).strikethrough(),
         (false, true) => text.color(theme::MUTED),
