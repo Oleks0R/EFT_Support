@@ -1,0 +1,51 @@
+# Що відкривають ключі, замків яких немає в даних tarkov.dev. Переказ за Escape from Tarkov Wiki (CC BY-NC-SA).
+# id ключа | мапи (normalizedName через кому) або «-», якщо двері не відкриває | українською | English | по-русски
+# --- Берег
+5a0eff2986f7741fd654e684|shoreline|Санаторій, західне крило, 3 поверх, сейф у кімнаті 321|Health Resort, west wing, 3rd floor, the safe in room 321|Санаторий, западное крыло, 3 этаж, сейф в комнате 321
+5a13ee1986f774794d4c14cd|shoreline|Санаторій, західне крило, 3 поверх, кімната 323|Health Resort, west wing, 3rd floor, room 323|Санаторий, западное крыло, 3 этаж, комната 323
+5a0ee72c86f77436955d3435|shoreline|Санаторій, східне крило, 2 поверх, кімната 213|Health Resort, east wing, 2nd floor, room 213|Санаторий, восточное крыло, 2 этаж, комната 213
+5a0f045e86f7745b0f0d0e42|shoreline|Сейф на заправці|The safe in the gas station|Сейф на заправке
+5a0eedb386f77403506300be|shoreline|Санаторій, східне крило, 3 поверх, кімната 322|Health Resort, east wing, 3rd floor, room 322|Санаторий, восточное крыло, 3 этаж, комната 322
+5a0eebed86f77461230ddb3d|shoreline|Санаторій, західне крило, 3 поверх, кімната 325|Health Resort, west wing, 3rd floor, room 325|Санаторий, западное крыло, 3 этаж, комната 325
+5a0f006986f7741ffd2fe484|shoreline|Метеостанція, 2 поверх, сейф біля столу|Weather station, 2nd floor, the safe next to a desk|Метеостанция, 2 этаж, сейф у стола
+5a0ee62286f774369454a7ac|shoreline|Санаторій, східне крило, 2 поверх, кімната 209|Health Resort, east wing, 2nd floor, room 209|Санаторий, восточное крыло, 2 этаж, комната 209
+67bdf04d66ca1d79a2024637|shoreline|Домофон портового гарнізону|Port garrison intercom|Домофон портового гарнизона
+67c033fd0610e91bea056998|shoreline|Домофон портового гарнізону, за ним прохід на Термінал|Port garrison intercom, the way to Terminal is behind it|Домофон портового гарнизона, за ним проход на Терминал
+67c04a6f9152fbdfa306cc66|shoreline|Домофон портового гарнізону, за ним прохід на Термінал|Port garrison intercom, the way to Terminal is behind it|Домофон портового гарнизона, за ним проход на Терминал
+67c04dac9320f644db06f45c|shoreline|Домофон портового гарнізону, за ним прохід на Термінал|Port garrison intercom, the way to Terminal is behind it|Домофон портового гарнизона, за ним проход на Терминал
+5a0f0f5886f7741c4e32a472|shoreline|Санаторій, північне крило, 2 поверх, сейф на складі адміністрації|Health Resort, north wing, 2nd floor, the safe in the management warehouse|Санаторий, северное крыло, 2 этаж, сейф на складе администрации
+5a0f08bc86f77478f33b84c2|shoreline|Санаторій, сейф в офісі адміністрації|Health Resort, the safe in the management office|Санаторий, сейф в офисе администрации
+5a0f068686f7745b0d4ea242|shoreline|Замкнений котедж, 2 поверх, сейф (потрібен і ключ від котеджу)|The locked cottage, 2nd floor, the safe (the cottage key is needed too)|Запертый коттедж, 2 этаж, сейф (нужен и ключ от коттеджа)
+5a0ec70e86f7742c0b518fba|shoreline|Санаторій, західне крило, 2 поверх, кімната 207|Health Resort, west wing, 2nd floor, room 207|Санаторий, западное крыло, 2 этаж, комната 207
+5a0eeb8e86f77461257ed71a|shoreline|Санаторій, західне крило, 3 поверх, кімната 309|Health Resort, west wing, 3rd floor, room 309|Санаторий, западное крыло, 3 этаж, комната 309
+5a0eeb1a86f774688b70aa5c|shoreline|Санаторій, західне крило, 3 поверх, кімната 303|Health Resort, west wing, 3rd floor, room 303|Санаторий, западное крыло, 3 этаж, комната 303
+5a0ea69f86f7741cd5406619|shoreline|Санаторій, східне крило, 1 поверх, кабінет 108|Health Resort, east wing, 1st floor, office room 108|Санаторий, восточное крыло, 1 этаж, кабинет 108
+5a0ee76686f7743698200d5c|shoreline|Санаторій, східне крило, 2 поверх, кімната 216|Health Resort, east wing, 2nd floor, room 216|Санаторий, восточное крыло, 2 этаж, комната 216
+679b9819a2f2dd4da9023512|shoreline|Санаторій, підвал західного крила: вхід у Лабіринт (потрібен і ключ від об'єкта Knossos)|Health Resort, west wing basement: the entrance to The Labyrinth (the Knossos facility key is needed too)|Санаторий, подвал западного крыла: вход в Лабиринт (нужен и ключ от объекта Knossos)
+# --- Розв'язка
+5ad7217186f7746744498875|interchange|Каси при вході в OLI (18 кас)|Cash registers at the front of OLI (18 registers)|Кассы на входе в OLI (18 касс)
+5ad7242b86f7740a6a3abd43|interchange|Каси при вході в IDEA і в аптеці NecrusPharm|Cash registers at the front of IDEA and in the NecrusPharm pharmacy|Кассы на входе в IDEA и в аптеке NecrusPharm
+5ad7247386f7747487619dc3|interchange|Каси при вході в Goshan|Cash registers at the front of Goshan|Кассы на входе в Goshan
+# --- Ліс, Таможня, Вулиці, Лабораторія, Лабіринт, Криголам
+5d08d21286f774736e7c94c3|woods|Лісопилка: схрон Штурмана на шині біля стосу колод|Sawmill: Shturman's stash on a tire next to a log pile|Лесопилка: тайник Штурмана на шине у штабеля брёвен
+590de4a286f77423d9312a32|customs|Гуртожитки: багажник білого розмальованого авто|Dorms: the trunk of the white scribbled-on car|Общежития: багажник белой разрисованной машины
+63a39f18c2d53c2c6839c1d3|streets-of-tarkov|Готель Pinewood, північна будівля, 2 поверх, кімната 206|Pinewood hotel, northern building, 2nd floor, room 206|Отель Pinewood, северное здание, 2 этаж, комната 206
+5c94bbff86f7747ee735c08f|the-lab|Потрібна, щоб зайти в рейд на Лабораторію|Needed to enter a raid on The Lab|Нужна, чтобы зайти в рейд на Лабораторию
+67ab3d4b83869afd170fdd3f|the-labyrinth,icebreaker|Лабіринт: двері на початку камери 3 і круглі двері в лівій кімнаті камери 5. Криголам: люк на рівні 10|The Labyrinth: the door at the start of chamber 3 and the round door in the left room of chamber 5. Icebreaker: the hatch on level 10|Лабиринт: дверь в начале камеры 3 и круглая дверь в левой комнате камеры 5. Ледокол: люк на уровне 10
+678fa929819ddc4c350c0317|the-labyrinth|Вимикає пару в камері 2|Turns off the steam in chamber 2|Отключает пар в камере 2
+# --- Нічого не відкривають
+593858c486f774253a24cb52|-|Зараз нічого не відкриває: двері насосної на Заводі більше не замкнені|Opens nothing now: the pumping station door on Factory is no longer locked|Сейчас ничего не открывает: дверь насосной на Заводе больше не заперта
+57a349b2245977762b199ec7|-|Зараз нічого не відкриває: двері насосної на Заводі більше не замкнені|Opens nothing now: the pumping station door on Factory is no longer locked|Сейчас ничего не открывает: дверь насосной на Заводе больше не заперта
+591ae8f986f77406f854be45|-|Зараз нічого не відкриває. Колись відмикав синій пікап на лісопилці в Лісі|Opens nothing now. It used to open the blue pickup at the sawmill on Woods|Сейчас ничего не открывает. Раньше отпирал синий пикап на лесопилке в Лесу
+6391fcf5744e45201147080f|-|Замка для цього ключа в грі немає|There is no lock for this key in the game|Замка для этого ключа в игре нет
+59148f8286f7741b951ea113|-|Замка для цього ключа в грі немає|There is no lock for this key in the game|Замка для этого ключа в игре нет
+5a0f075686f7745bcc42ee12|-|Замка для цього ключа в грі немає|There is no lock for this key in the game|Замка для этого ключа в игре нет
+5d80cb8786f774405611c7d9|-|Замка для цього ключа в грі немає|There is no lock for this key in the game|Замка для этого ключа в игре нет
+63a39e5b234195315d4020bf|-|Не використовується: замка в грі немає|Not used: there is no lock in the game|Не используется: замка в игре нет
+63a39ddda3a2b32b5f6e007a|-|Не використовується: замка в грі немає|Not used: there is no lock in the game|Не используется: замка в игре нет
+63a39e6acd6db0635c1975fe|-|Не використовується: замка в грі немає|Not used: there is no lock in the game|Не используется: замка в игре нет
+67c031b79320f644db06f456|-|Сама двері не відкриває|Opens no doors by itself|Сама двери не открывает
+67bdea8667098e658f064695|-|Сама двері не відкриває: спершу її треба активувати|Opens no doors by itself: it has to be activated first|Сама двери не открывает: сначала её нужно активировать
+68e7d904aded99fd1a0624f2|-|Замка для цієї картки вікі не знає|The wiki knows no lock for this keycard|Замка для этой карты вики не знает
+68e7d984308332889e0b5e71|-|Замка для цієї картки вікі не знає|The wiki knows no lock for this keycard|Замка для этой карты вики не знает
+62a09ec84f842e1bd12da3f2|-|Двері не відкриває: це предмет для обміну|Opens no doors: it is a barter item|Двери не открывает: это предмет для обмена

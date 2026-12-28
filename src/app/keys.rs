@@ -70,6 +70,9 @@ pub(super) fn farm(id: &str) -> Option<(usize, Option<i64>)> {
     FARM.iter().position(|(k, _)| *k == id).map(|i| (i, FARM[i].1))
 }
 
+/// Рядок «Усі ключі» замість id мапи.
+pub(super) const ALL: &str = "all";
+
 /// Ключ на вибраній мапі.
 #[derive(Clone)]
 struct KeyRow {
@@ -94,6 +97,7 @@ pub(super) struct KeyState {
     pub sort: KeySort,
     pub query: String,
     pub mine_only: bool,
+    pub all: super::all_keys::AllKeys,
     cached_for: String,
     rows: Vec<KeyRow>,
     /// Старий кеш мап без типів контейнерів — попросили свіжі дані один раз.
@@ -250,7 +254,7 @@ impl App {
 
     pub(super) fn keys_tab(&mut self, ui: &mut egui::Ui) {
         let maps = self.key_maps();
-        if self.key_view.map.as_ref().is_none_or(|id| !maps.iter().any(|m| &m.0 == id)) {
+        if self.key_view.map.as_ref().is_none_or(|id| id != ALL && !maps.iter().any(|m| &m.0 == id)) {
             self.key_view.map = maps.iter().max_by_key(|m| (m.3, m.2)).map(|m| m.0.clone());
         }
         // Кеш мап без типів контейнерів (до v0.4.13) оцінює лише англійські назви — оновити.
@@ -274,6 +278,16 @@ impl App {
                 ui.add_space(6.0);
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     let farm_mode = self.key_view.sort == KeySort::Farm;
+                    let all = self.key_view.map.as_deref() == Some(ALL);
+                    if theme::row(ui, all, 34.0, |ui| {
+                        let text = theme::with_icon(theme::I_KEY, tr("Усі ключі"));
+                        ui.label(RichText::new(text).color(if all { theme::TEXT } else { theme::MUTED }));
+                    })
+                    .clicked()
+                    {
+                        pick = Some(ALL.into());
+                    }
+                    ui.add_space(6.0);
                     for (id, name, n, farms) in &maps {
                         let sel = self.key_view.map.as_deref() == Some(id.as_str());
                         if theme::row(ui, sel, 34.0, |ui| {
@@ -294,6 +308,10 @@ impl App {
             self.keys_recompute();
         }
 
+        if self.key_view.map.as_deref() == Some(ALL) {
+            self.all_keys_body(ui);
+            return;
+        }
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(12)))
             .show(ui, |ui| self.keys_body(ui));
@@ -442,8 +460,10 @@ impl App {
             }
         });
         if let Some(id) = open_item {
-            self.selected_item = Some(id);
-            self.tab = super::Tab::Prices;
+            self.key_view.all.selected = Some(id);
+            self.key_view.query.clear();
+            self.key_view.mine_only = false;
+            self.key_view.map = Some(ALL.into());
         }
         if let Some((id, on)) = own {
             self.progress.set_key(&id, on);

@@ -6,6 +6,7 @@ mod collect;
 mod crafts;
 mod kappa;
 mod profile;
+mod all_keys;
 mod keys;
 mod livemap;
 mod quest_tree;
@@ -463,6 +464,10 @@ impl App {
         }
         if let Some(q) = arg("--item") {
             app.selected_item = find(&q, app.items.data.iter().map(|i| (i.id.as_str(), i.short_name.as_str())));
+        }
+        if args.iter().any(|a| a == "--all-keys") {
+            app.key_view.map = Some(keys::ALL.into());
+            app.key_view.all.selected = arg("--key");
         }
         app.shot = arg("--screenshot").map(|p| (p, false));
         app.overlay_apply_hotkey(&cc.egui_ctx);

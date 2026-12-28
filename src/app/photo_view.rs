@@ -64,17 +64,23 @@ impl PhotoView {
 
     /// Лише місце на мапі, без фото (цілі сюжету).
     pub(super) fn spot(title: &str, goal: &str, map: &str, pos: Pos) -> Self {
+        Self::spots(title, goal, map, vec![pos])
+    }
+
+    /// Кілька місць на одній мапі (двері ключа).
+    pub(super) fn spots(title: &str, goal: &str, map: &str, points: Vec<Pos>) -> Self {
         Self {
             title: title.into(),
             goal: goal.into(),
             photos: Vec::new(),
             index: 0,
-            map: Some((map.into(), vec![pos])),
+            // Поверх підписуємо лише для одного місця: у кількох він може бути різний.
+            noted: points.len() > 1,
+            map: Some((map.into(), points)),
             wiki: None,
             camera: None,
             site: None,
             task: String::new(),
-            noted: false,
         }
     }
 

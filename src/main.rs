@@ -21,6 +21,7 @@ mod photos;
 mod sitephotos;
 mod photo_steps;
 mod place_notes;
+mod key_places;
 mod exit_notes;
 mod circle;
 mod profile;
