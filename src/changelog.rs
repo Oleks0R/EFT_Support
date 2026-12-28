@@ -24,6 +24,21 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.36",
+        changes: &[
+            (
+                "Ключі: список «Усі ключі» з цінами, квестами, для яких вони потрібні, і місцем дверей. Клік по ключу відкриває картку зі шматком мапи.",
+                "Keys: the “All keys” list with prices, the quests that need them and where the doors are. A click on a key opens a card with a piece of the map.",
+                "Ключи: список «Все ключи» с ценами, квестами, для которых они нужны, и местом дверей. Клик по ключу открывает карточку с куском карты.",
+            ),
+            (
+                "Мапи: на Розв'язці й Березі супутникова мапа тепер показує плани верхніх поверхів, а на Березі ще й підземного рівня.",
+                "Maps: on Interchange and Shoreline the satellite map now shows plans of the upper floors, and on Shoreline of the underground level too.",
+                "Карты: на Развязке и Берегу спутниковая карта теперь показывает планы верхних этажей, а на Берегу ещё и подземного уровня.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.35",
         changes: &[
             (
