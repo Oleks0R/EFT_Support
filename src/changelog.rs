@@ -24,6 +24,14 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.38",
+        changes: &[(
+            "Квести: у кроках видно, скільки треба вбити чи принести, — в описі квесту, у плані рейду та на екрані рейду.",
+            "Quests: steps show how many to kill or bring — in the quest description, the raid plan and the raid screen.",
+            "Квесты: в шагах видно, сколько нужно убить или принести, — в описании квеста, в плане рейда и на экране рейда.",
+        )],
+    },
+    Release {
         version: "0.4.37",
         changes: &[
             (
