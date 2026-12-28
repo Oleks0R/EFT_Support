@@ -459,6 +459,8 @@ impl App {
                 .or_else(|| names.iter().find(|(_, n)| n.to_lowercase().contains(&q)))
                 .map(|(id, _)| id.to_string())
         }
+        // Квести з вікі видно одразу, не чекаючи свіжих даних.
+        app.wiki_merge();
         if let Some(q) = arg("--global-search") {
             app.search_preset(&q);
         }
@@ -597,8 +599,7 @@ impl App {
         if self.tasks.data.is_empty() {
             return;
         }
-        let season = self.progress.game_mode == "seasonal";
-        let new = wiki::build(&self.wiki_quests, &self.tasks.data, &self.maps.data, &self.traders.data, &self.items.data, season);
+        let new = wiki::build(&self.wiki_quests, &self.tasks.data, &self.maps.data, &self.traders.data, &self.items.data, &self.progress.game_mode);
         if wiki::migrate(&mut self.progress, &self.tasks.data) {
             self.progress.save();
         }

@@ -107,6 +107,8 @@ pub enum Gate<'a> {
     Chapter(&'static str),
     /// Лише для видання гри.
     Edition(&'static str),
+    /// Умова словами вікі (англійською).
+    Wiki(&'a str),
     /// У даних немає подробиць.
     Unknown,
 }
@@ -124,6 +126,9 @@ pub fn gate<'a>(t: &'a Task, all: &'a [Task], p: &Progress) -> Option<Gate<'a>> 
     }
     if !t.talk_to.is_empty() {
         return Some(Gate::Talk(t.talk_to.iter().map(|x| x.name.as_str()).collect()));
+    }
+    if let Some(text) = t.extra.strip_prefix("wiki:") {
+        return Some(Gate::Wiki(text));
     }
     match t.extra.as_str() {
         "boreas" => return Some(Gate::Chapter("Boreas")),
@@ -158,6 +163,7 @@ pub fn gate_text(t: &Task, all: &[Task], p: &Progress) -> Option<(String, bool)>
         Gate::Prestige(n) => (tf!("престиж {}", n), taken),
         Gate::Chapter(name) => (tf!("сюжетний розділ {}", name), taken),
         Gate::Edition(name) => (tf!("лише для видання {}", name), taken),
+        Gate::Wiki(text) => (text.to_string(), taken),
         Gate::Unknown => (tr("сюжетний прогрес у грі").to_string(), taken),
     })
 }

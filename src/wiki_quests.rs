@@ -1,7 +1,7 @@
-//! Найновіші квести з Escape from Tarkov Wiki (CC BY-NC-SA).
+//! Квести з Escape from Tarkov Wiki (CC BY-NC-SA), яких немає в даних tarkov.dev.
 //!
-//! Після великого оновлення гри нові квести з'являються на вікі за кілька годин, а в даних
-//! tarkov.dev — пізніше. Доки їх там немає, беремо опис зі сторінок вікі. Справжнього id такого
+//! Нові квести з'являються на вікі за кілька годин, а в даних tarkov.dev — пізніше, іноді
+//! через місяці. Тому звіряємо весь список чинних квестів вікі. Доки їх там немає, беремо опис зі сторінок вікі. Справжнього id такого
 //! квесту ми не знаємо, тому він має вигляд `wiki:<назва сторінки>` і з логів гри не позначається.
 
 use std::collections::{HashMap, HashSet};
@@ -15,8 +15,6 @@ use crate::photos::{self, encode, page_title, plain};
 use crate::store::{self, Cached, Progress};
 
 const FILE: &str = "cache_wiki_quests.json";
-/// Оновлення 1.4.0.0 вийшло 26.12.2026; усе старіше вже є в даних tarkov.dev.
-const SINCE: &str = "2026-12-25T00:00:00Z";
 /// Як часто перечитувати вікі (секунди).
 const FRESH: u64 = 3600;
 const PREFIX: &str = "wiki:";
@@ -28,6 +26,16 @@ pub struct Page {
     maps: Vec<String>,
     previous: Vec<String>,
     next: Vec<String>,
+    /// Попередній квест досить узяти, а не здати.
+    accept: bool,
+    /// Умова відкриття словами вікі, якщо це не просто попередній квест.
+    condition: String,
+    /// Квести, з яких можна виконати лише один.
+    rivals: Vec<String>,
+    /// Рівень гравця: PvP і PvE.
+    level: [i64; 2],
+    /// Потрібний престиж.
+    prestige: i64,
     /// Рівень довіри торговця (0 — не вказано).
     loyalty: i64,
     experience: i64,
@@ -61,10 +69,15 @@ fn number(s: &str) -> Option<i64> {
     s.split(|c: char| !c.is_ascii_digit() && c != ',').map(|w| w.replace(',', "")).find(|w| !w.is_empty())?.parse().ok()
 }
 
+/// Кількість у тексті кроку: лише окреме число, а не «V3» чи «7.62x39».
+fn amount(s: &str) -> Option<i64> {
+    s.split_whitespace().find(|w| w.chars().all(|c| c.is_ascii_digit() || c == ',')).and_then(number)
+}
+
 /// Квест зі сторінки вікі; `None` — це не квест EFT або його вже немає в грі.
 fn parse(title: &str, text: &str) -> Option<Page> {
     // Непарні лапки в назві — помилково створений дублікат сторінки.
-    if text.contains("{{Historical") || title.matches('"').count() % 2 == 1 {
+    if text.contains("{{Historical") || text.contains("{{Event content") || title.matches('"').count() % 2 == 1 {
         return None;
     }
     let body = &text[text.find("{{Infobox quest")?..];
@@ -89,7 +102,7 @@ fn parse(title: &str, text: &str) -> Option<Page> {
         return None;
     }
     let mut section = String::new();
-    let (mut steps, mut experience) = (Vec::new(), 0);
+    let (mut steps, mut experience, mut needs) = (Vec::new(), 0, Vec::new());
     for line in body.lines().map(str::trim) {
         if line.starts_with("==") && line.ends_with("==") {
             section = line.trim_matches(['=', ' ']).to_lowercase();
@@ -99,16 +112,36 @@ fn parse(title: &str, text: &str) -> Option<Page> {
                 let text = plain(item);
                 let short = text.trim_start_matches("(Optional)").trim().to_string();
                 steps.push(Step { optional: short.len() < text.len(), text: short, links: links(item) });
+            } else if section == "requirements" && !item.contains("Must be playing in the [[Season") {
+                needs.push(plain(item).trim_end_matches('.').to_string());
             } else if section == "rewards" && experience == 0 && (item.contains("[[EXP]]") || item.contains("[[Experience]]")) {
                 experience = number(item).unwrap_or(0);
             }
         }
     }
+    let before = field("previous");
+    let mut previous = links(before);
+    // «See requirements» веде на цю саму сторінку.
+    previous.retain(|t| t != title);
+    if before.contains(">or<") {
+        previous.clear();
+        needs.push(plain(&before.replace("<br/>", " ").replace("<br>", " ")));
+    }
+    let level = field("pmc level");
+    let pvp = number(level).unwrap_or(0);
+    let pve = level.split_once("PvE").and_then(|(_, x)| number(x)).unwrap_or(pvp);
+    let prestige = title.split_once("(Prestige ").and_then(|(_, x)| number(x)).map_or(0, |n| n - 1);
+    let rivals = text.split_once("{{Multiple choice").and_then(|(_, x)| x.split_once("}}")).map(|(x, _)| links(x)).unwrap_or_default();
     Some(Page {
         title: title.to_string(),
         trader: links(field("given by")).into_iter().next()?,
         maps,
-        previous: links(field("previous")),
+        previous,
+        accept: before.trim_start().starts_with("Accept"),
+        condition: needs.join("; "),
+        rivals,
+        level: [pvp, pve],
+        prestige,
         next: links(field("leads to")),
         loyalty: number(field("ll requirement")).unwrap_or(0),
         experience,
@@ -127,25 +160,40 @@ fn query(client: &reqwest::blocking::Client, params: &str) -> Result<Value, Stri
         .map_err(|e| e.to_string())
 }
 
+/// Усі сторінки категорії вікі.
+fn category(client: &reqwest::blocking::Client, name: &str) -> Result<Vec<String>, String> {
+    let (mut out, mut next) = (Vec::new(), String::new());
+    loop {
+        let v = query(client, &format!("list=categorymembers&cmtitle=Category:{name}&cmnamespace=0&cmlimit=500&cmprop=title{next}"))?;
+        // Без списку не можна вирішити, яких квестів бракує.
+        let list = v["query"]["categorymembers"].as_array().ok_or("вікі: немає списку")?;
+        out.extend(list.iter().filter_map(|x| x["title"].as_str()).map(str::to_string));
+        match v["continue"]["cmcontinue"].as_str() {
+            Some(c) => next = format!("&cmcontinue={}", encode(c)),
+            None => return Ok(out),
+        }
+    }
+}
+
+/// Чи є сторінка серед відомих: «Immunity (quest)» — це квест «Immunity».
+fn known(title: &str, real: &HashSet<String>) -> bool {
+    real.contains(title) || title.strip_suffix(" (quest)").is_some_and(|t| real.contains(t))
+}
+
 fn fetch() -> Result<Vec<Page>, String> {
     let client = reqwest::blocking::Client::builder()
         .user_agent(concat!("EFT-Helper/", env!("CARGO_PKG_VERSION")))
         .timeout(Duration::from_secs(40))
         .build()
         .map_err(|e| e.to_string())?;
-    let list = query(
-        &client,
-        &format!("list=categorymembers&cmtitle=Category:Quests&cmsort=timestamp&cmdir=older&cmlimit=200&cmprop=title&cmend={}", encode(SINCE)),
-    )?;
-    let titles = |v: &Value, kind: &str| -> Vec<String> {
-        v["query"][kind].as_array().into_iter().flatten().filter_map(|x| x["title"].as_str()).map(str::to_string).collect()
-    };
-    let mut wanted = titles(&list, "categorymembers");
+    let real = crate::snapshot::quest_pages()?;
+    let old: HashSet<String> = category(&client, "Historical_content")?.into_iter().collect();
+    let mut wanted = category(&client, "Quests")?;
     let mut asked: HashSet<String> = HashSet::new();
     let mut out: Vec<Page> = Vec::new();
     // Не кожну нову сторінку встигли додати в категорію — йдемо ще й за посиланнями «відкриває».
     for _ in 0..4 {
-        wanted.retain(|t| asked.insert(t.clone()));
+        wanted.retain(|t| !known(t, &real) && !old.contains(t) && asked.insert(t.clone()));
         if wanted.is_empty() {
             break;
         }
@@ -183,7 +231,8 @@ pub fn update() -> Option<Vec<Page>> {
 }
 
 /// Квести вікі, яких ще немає серед справжніх (`tasks` — лише справжні).
-pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader], items: &[Item], season: bool) -> Vec<Task> {
+pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader], items: &[Item], mode: &str) -> Vec<Task> {
+    let season = mode == "seasonal";
     let real = by_title(tasks);
     let pages: Vec<&Page> = pages.iter().filter(|p| !real.contains_key(&p.title) && (season || !p.season)).collect();
     let slug = |s: &str| s.to_lowercase().replace(' ', "-");
@@ -211,7 +260,7 @@ pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader
         let kind = match low.split_whitespace().next().unwrap_or("") {
             "eliminate" | "neutralize" => "shoot",
             "hand" => "giveItem",
-            "stash" | "plant" => "plantItem",
+            "stash" | "plant" | "hide" | "place" => "plantItem",
             "find" | "obtain" => "findItem",
             _ => "visit",
         };
@@ -228,7 +277,7 @@ pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader
             description: s.text.clone(),
             optional: s.optional,
             maps: on,
-            count: if give { number(&s.text).unwrap_or(1) } else { 0 },
+            count: if give { amount(&s.text).unwrap_or(1) } else { 0 },
             found_in_raid: give && low.contains("in raid"),
             items: if give { found.into_iter().cloned().map(Some).collect() } else { Vec::new() },
             ..Default::default()
@@ -245,33 +294,48 @@ pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader
                 .unwrap_or_else(|| Named { id: String::new(), name: p.trader.clone() });
             // Ланцюжок «The Guiding Hand» гра відкриває під час сюжетного розділу «Tour».
             let tour = p.title == "The Guiding Hand - Failed Retreat";
+            let named = |t: &String| match real.get(t) {
+                Some((id, name)) => Some(Named { id: id.to_string(), name: name.to_string() }),
+                None => ours.contains(t.as_str()).then(|| Named { id: format!("{PREFIX}{t}"), name: t.clone() }),
+            };
+            let mut objectives: Vec<Objective> = p.steps.iter().map(|s| objective(p, s)).collect();
+            // Однакові кроки («Hand over the item») мають позначатися окремо.
+            let mut seen: HashMap<String, usize> = HashMap::new();
+            for o in &mut objectives {
+                let n = seen.entry(o.id.clone()).or_default();
+                *n += 1;
+                if *n > 1 {
+                    o.id = format!("{} #{n}", o.id);
+                }
+            }
             Task {
                 id: format!("{PREFIX}{}", p.title),
                 name: p.title.clone(),
                 experience: p.experience,
                 faction_name: "Any".into(),
-                story_gated: tour,
-                extra: if tour { "tour".into() } else { String::new() },
+                min_player_level: p.level[usize::from(mode == "pve")],
+                story_gated: tour || p.prestige > 0 || !p.condition.is_empty(),
+                extra: match p.condition.as_str() {
+                    _ if tour => "tour".into(),
+                    "" => String::new(),
+                    text => format!("{PREFIX}{text}"),
+                },
+                prestige: p.prestige,
+                excluded_by: p.rivals.iter().filter_map(named).map(|t| t.id).collect(),
                 wiki_link: Some(photos::page_url(&p.title)),
                 map: if p.maps.len() == 1 { map(&p.maps[0]) } else { None },
                 task_requirements: p
                     .previous
                     .iter()
-                    .filter_map(|t| {
-                        let task = match real.get(t) {
-                            Some((id, name)) => Named { id: id.to_string(), name: name.to_string() },
-                            None if ours.contains(t.as_str()) => Named { id: format!("{PREFIX}{t}"), name: t.clone() },
-                            None => return None,
-                        };
-                        Some(TaskRequirement { task, status: vec!["complete".into()] })
-                    })
+                    .filter_map(named)
+                    .map(|task| TaskRequirement { task, status: vec![if p.accept { "active" } else { "complete" }.into()] })
                     .collect(),
                 trader_requirements: (p.loyalty > 1)
                     .then(|| TaskTraderReq { trader: who.clone(), kind: "level".into(), value: p.loyalty as f64, compare: ">=".into() })
                     .into_iter()
                     .collect(),
                 trader: who,
-                objectives: p.steps.iter().map(|s| objective(p, s)).collect(),
+                objectives,
                 ..Default::default()
             }
         })
@@ -320,12 +384,57 @@ mod tests {
         assert!(parse("Lay the Cable\"", LAY).is_none(), "дублікат сторінки");
     }
 
+    fn quest(title: &str, head: &str, previous: &str, rest: &str) -> Page {
+        parse(title, &format!("{head}\n{{{{Infobox quest\n|given by =[[Mechanic]]\n|PMC level =PvP: 47<br/>PvE: 45\n|previous ={previous}\n}}}}\n{rest}")).unwrap()
+    }
+
+    #[test]
+    fn reads_unusual_conditions() {
+        let steps = "==Objectives==\n* Hand over the [[A|item]]\n* Hand over the [[B|item]]\n* Hand over the [[C|V3 Flash drive]]";
+        let need = format!("==Requirements==\n* Getting it <font color=\"red\">decoded</font> twice.\n{steps}");
+        let choice = "{{Multiple choice|Either this or [[Other]] from [[Jaeger]].}}";
+        let pages = [
+            quest("Security", "", "[[Security#Requirements|See requirements]]", &need),
+            quest("Amends", "", "[[Security]]<br/>or<br/>[[Other]]", steps),
+            quest("Valuable", choice, "Accept [[Other]]", steps),
+            quest("Other", "", "[[Security]] (+10-30min)", steps),
+            quest("New Beginning (Prestige 5)", "", "", steps),
+        ];
+        let t = build(&pages, &[], &[], &[], &[], "pve");
+        assert!(t[0].task_requirements.is_empty() && t[0].story_gated);
+        assert_eq!(t[0].extra, "wiki:Getting it decoded twice");
+        assert!(t[1].task_requirements.is_empty(), "досить одного з кількох");
+        assert_eq!(t[1].extra, "wiki:Security or Other");
+        assert_eq!(t[2].excluded_by, ["wiki:Other"]);
+        assert_eq!(t[2].task_requirements[0].status, ["active"]);
+        assert_eq!(t[3].task_requirements[0].task.id, "wiki:Security");
+        assert!(!t[3].story_gated);
+        assert_eq!((t[4].prestige, t[4].story_gated, t[4].min_player_level), (4, true, 45));
+        assert_ne!(t[0].objectives[0].id, t[0].objectives[1].id, "однакові кроки позначаються окремо");
+        assert_eq!((amount("Hand over the V3 drive"), amount("Hand over 1,000,000 RUB")), (None, Some(1_000_000)));
+        let real = HashSet::from(["Immunity".to_string()]);
+        assert!(known("Immunity (quest)", &real) && !known("Honest Review", &real));
+        assert!(parse("Event", &format!("{{{{Event content}}}}\n{LAY}")).is_none());
+    }
+
+    /// Справжня вікі: `cargo test live_wiki -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn live_wiki() {
+        let pages = fetch().unwrap();
+        for t in build(&pages, &[], &[], &[], &[], "seasonal") {
+            let req: Vec<_> = t.task_requirements.iter().map(|r| format!("{} {:?}", r.task.name, r.status)).collect();
+            println!("{} | {} | {} кроків | {} | {} | {:?}", t.name, t.trader.name, t.objectives.len(), req.join(", "), t.extra, t.excluded_by);
+        }
+        assert!(pages.iter().any(|p| p.title == "To the Light - Trust but Verify"));
+    }
+
     #[test]
     fn builds_until_real_data_arrives() {
         let maps = [MapInfo { id: "m".into(), name: "Таможня".into(), normalized_name: "customs".into(), ..Default::default() }];
         let pages = pages();
-        assert_eq!(build(&pages, &[], &maps, &[], &[], false).len(), 1, "сезонний квест — лише в сезоні");
-        let got = build(&pages, &[], &maps, &[], &[], true);
+        assert_eq!(build(&pages, &[], &maps, &[], &[], "regular").len(), 1, "сезонний квест — лише в сезоні");
+        let got = build(&pages, &[], &maps, &[], &[], "seasonal");
         assert_eq!(got[0].id, "wiki:Lay the Cable");
         assert_eq!(got[0].task_requirements[0].task.id, "wiki:Peace Begins with Me");
         assert_eq!(got[0].objectives[0].maps[0].name, "Таможня");
@@ -334,7 +443,7 @@ mod tests {
         let mut p = Progress::default();
         p.set_done("wiki:Lay the Cable", true);
         let real = [Task { id: "abc".into(), wiki_link: Some(photos::page_url("Lay the Cable")), ..Default::default() }];
-        assert_eq!(build(&pages, &real, &maps, &[], &[], true).len(), 1);
+        assert_eq!(build(&pages, &real, &maps, &[], &[], "seasonal").len(), 1);
         assert!(migrate(&mut p, &real));
         assert!(p.is_done("abc") && !p.is_done("wiki:Lay the Cable"));
         assert!(!migrate(&mut p, &real));

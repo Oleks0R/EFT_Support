@@ -341,6 +341,18 @@ fn named_map(maps: &Value, maps_tr: &Tr, id: &Value) -> Value {
     }
 }
 
+/// Сторінки вікі всіх квестів tarkov.dev: і PvP, і PvE (частина квестів є лише в одному режимі).
+pub fn quest_pages() -> Result<std::collections::HashSet<String>, String> {
+    let mut out = std::collections::HashSet::new();
+    for mode in ["regular", "pve"] {
+        // Без кешу в пам'яті: з 2 МБ потрібні самі посилання.
+        let raw: Value = download(&format!("{mode}/tasks"))?;
+        let all = raw["data"]["tasks"].as_object().ok_or("tasks: немає квестів")?;
+        out.extend(all.values().filter_map(|t| crate::photos::page_title(t["wikiLink"].as_str()?)));
+    }
+    Ok(out)
+}
+
 fn tasks(mode: &str, lang: &str) -> Result<Value, String> {
     let c = Ctx::load(mode, lang)?;
     let raw = file(mode, "tasks")?;
