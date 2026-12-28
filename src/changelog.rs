@@ -24,6 +24,21 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.37",
+        changes: &[
+            (
+                "Квести: додано 25 квестів, яких немає в tarkov.dev: гілки «To the Light» і «Make Amends», нові квести водія БТР та інші. Їх опис береться з вікі англійською, а виконані треба позначати вручну.",
+                "Quests: added 25 quests missing from tarkov.dev: the “To the Light” and “Make Amends” chains, new BTR Driver quests and more. They are described from the wiki, and you mark them done by hand.",
+                "Квесты: добавлено 25 квестов, которых нет в tarkov.dev: ветки «To the Light» и «Make Amends», новые квесты водителя БТР и другие. Их описание берётся с вики на английском, а выполненные нужно отмечать вручную.",
+            ),
+            (
+                "Квести: застосунок щогодини звіряє з tarkov.dev увесь список вікі, тому нові квести з'являтимуться швидше.",
+                "Quests: every hour the app compares the whole wiki list with tarkov.dev, so new quests appear sooner.",
+                "Квесты: приложение каждый час сверяет с tarkov.dev весь список вики, поэтому новые квесты будут появляться быстрее.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.36",
         changes: &[
             (
