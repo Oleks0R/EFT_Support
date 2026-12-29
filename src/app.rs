@@ -1804,11 +1804,11 @@ impl App {
             && let Some(m) = &map
         {
             // У вузькому вікні мапі лишаємо більше половини місця.
-            let most = (ui.available_width() * 0.45).max(230.0);
+            let most = (ui.available_width() * 0.45).max(260.0);
             egui::Panel::right("raid_screen")
                 .resizable(true)
                 .default_size(400.0f32.min(most))
-                .min_size(230.0)
+                .min_size(260.0)
                 .max_size(most)
                 .frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin::same(12)))
                 .show(ui, |ui| self.raid_screen_panel(ui, m));

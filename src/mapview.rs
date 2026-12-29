@@ -634,7 +634,12 @@ impl MapView {
                     });
                 }
             }
-            theme::search(ui, &mut self.search, tr("Знайти точку…"), 220.0);
+            // Поле саме не переноситься й розпирало б мапу поверх сусідньої панелі.
+            if ui.available_size_before_wrap().x < 270.0 {
+                ui.end_row();
+            }
+            let width = 220.0f32.min(ui.available_width() - 50.0).max(120.0);
+            theme::search(ui, &mut self.search, tr("Знайти точку…"), width);
             if theme::icon_button(ui, theme::I_FIT, tr("Вмістити")).clicked() {
                 self.fitted = false;
             }

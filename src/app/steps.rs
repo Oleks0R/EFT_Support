@@ -154,9 +154,13 @@ pub(super) fn done_button(ui: &mut egui::Ui, done: bool) -> bool {
 pub(super) fn count_row(ui: &mut egui::Ui, task: &Task, number: usize, progress: &crate::store::Progress) -> Option<i64> {
     let o = task.objectives.get(number).filter(|o| o.countable())?;
     let have = progress.step_count(task, number);
-    ui.horizontal(|ui| {
+    // У вузькій панелі екрана рейду — без підпису, інакше ряд розпирає її під мапу.
+    let narrow = ui.available_width() < 210.0;
+    ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
-        ui.label(theme::small(tr("Зроблено:")));
+        if !narrow {
+            ui.label(theme::small(tr("Зроблено:")));
+        }
         let new = collect::counter(ui, &format!("{}#{number}", task.id), have);
         ui.label(theme::small(tf!("з {}", o.count)));
         new
