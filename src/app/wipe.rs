@@ -158,6 +158,8 @@ impl App {
     }
 
     fn wipe_apply(&mut self, w: &WipeState, mode: &str) {
+        self.progress.save();
+        crate::backup::before();
         self.wipe_undo = Some((mode.to_string(), Box::new(self.progress.clone())));
         let (events, newest) = w.log.as_ref().map_or((&[][..], 0), |l| (l.events.as_slice(), l.newest));
         let clean = w.choice == Choice::Clean;

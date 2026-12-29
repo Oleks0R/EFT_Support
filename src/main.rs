@@ -5,6 +5,7 @@ mod i18n;
 mod api;
 mod app;
 mod changelog;
+mod backup;
 mod store;
 mod story;
 mod story_guide;
@@ -271,7 +272,7 @@ fn main() -> eframe::Result<()> {
             Box::new(|cc| Ok(Box::new(installer::Installer::new(cc)))),
         );
     }
-    let progress: store::Progress = store::load_json("progress.json").unwrap_or_default();
+    let progress = backup::load();
     i18n::set(i18n::Lang::from_code(&progress.ui_lang));
     // `--window-size 900x560` — розмір вікна (для перевірки вигляду на малому вікні).
     let size = args

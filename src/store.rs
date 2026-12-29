@@ -570,6 +570,7 @@ impl Progress {
     }
 
     pub fn save(&self) {
+        crate::backup::daily();
         save_json("progress.json", self);
     }
 }

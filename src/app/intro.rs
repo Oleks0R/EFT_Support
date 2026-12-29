@@ -82,7 +82,7 @@ impl App {
 
     pub(super) fn intro_ui(&mut self, ctx: &egui::Context) {
         // Вікно «Почати спочатку» відкривають і з кроків: поки воно є, кроки чекають.
-        if self.wipe.is_some() {
+        if self.wipe.is_some() || self.backups.notice.is_some() {
             return;
         }
         match std::mem::take(&mut self.intro) {

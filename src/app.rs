@@ -1,5 +1,6 @@
 //! Інтерфейс помічника: вкладки «Ціни», «Квести», «Схованка», «Мапи», «Загін».
 
+mod backups;
 mod check;
 mod circle;
 mod collect;
@@ -281,6 +282,7 @@ pub struct App {
     start_hidden: bool,
     session: session::SessionState,
     intro: intro::Intro,
+    backups: backups::BackupState,
     /// Відкрите вікно «Почати спочатку».
     wipe: Option<wipe::WipeState>,
     /// Прогрес до скидання (режим, усе як було).
@@ -308,7 +310,7 @@ pub struct App {
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         theme::apply(&cc.egui_ctx);
-        let progress: Progress = store::load_json("progress.json").unwrap_or_default();
+        let progress = crate::backup::load();
         let (tx, rx) = channel();
         let tag = format!("{}_{}", progress.lang, api::api_mode(&progress.game_mode));
         let mut app = Self {
@@ -361,6 +363,7 @@ impl App {
             start_hidden: false,
             session: Default::default(),
             intro: Default::default(),
+            backups: Default::default(),
             wipe: None,
             wipe_undo: None,
             settings: Default::default(),
@@ -382,6 +385,8 @@ impl App {
         i18n::set(Lang::from_code(&app.progress.ui_lang));
         cc.egui_ctx.set_zoom_factor(app.progress.ui_zoom);
         app.session_restore();
+        app.backups.notice = crate::backup::take_notice();
+        app.backup_args();
         app.profile.names = crate::profile::cached_names(&app.progress.lang);
         app.wiki_merge();
         app.load_alt_names(&cc.egui_ctx);
@@ -1858,6 +1863,7 @@ impl eframe::App for App {
         self.take_screenshot(&ctx);
         self.session_tick(&ctx);
         self.handle_close(&ctx);
+        self.backup_ui(&ctx);
         self.intro_ui(&ctx);
         self.wipe_ui(&ctx);
         self.photo_ui(&ctx);

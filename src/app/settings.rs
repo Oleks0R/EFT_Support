@@ -9,7 +9,7 @@ use crate::{market, store, tray};
 #[derive(Default)]
 pub(super) struct SettingsState {
     /// Результат останньої дії (текст, успіх).
-    status: Option<(String, bool)>,
+    pub status: Option<(String, bool)>,
     /// Стан автозапуску читаємо з реєстру один раз.
     autostart: Option<bool>,
     /// Масштаб, поки повзунок тягнуть: застосовуємо, коли відпустять.
@@ -37,6 +37,8 @@ impl App {
                     self.settings_game(ui, &ctx);
                     ui.add_space(8.0);
                     self.settings_data(ui, &ctx);
+                    ui.add_space(8.0);
+                    self.settings_backups(ui);
                     ui.add_space(8.0);
                     theme::section(ui, theme::I_INFO, tr("Про програму"), |ui| {
                         self.update_settings(ui);
