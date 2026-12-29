@@ -381,12 +381,20 @@ impl Objective {
     pub fn text(&self) -> String {
         let d = &self.description;
         // В описах з вікі число вже є в тексті; «globalVariable» — внутрішня змінна гри.
-        let said = d.split_whitespace().any(|w| w.replace(',', "").parse() == Ok(self.count));
+        let digits: String = d.chars().filter(char::is_ascii_digit).collect();
+        let said = d.split_whitespace().any(|w| w.replace(',', "").parse() == Ok(self.count))
+            // «1 000 000 рублей»
+            || (self.count >= 1000 && digits == self.count.to_string());
         if self.count <= 1 || said || self.r#type == "globalVariable" {
             return d.clone();
         }
         // Нерозривні пробіли: число не лишається саме на новому рядку.
         format!("{d}\u{a0}—\u{a0}{}", crate::app::fmt_count(self.count as f64))
+    }
+
+    /// Чи є що рахувати кнопками «+» і «−» (суму грошей поштучно не рахують).
+    pub fn countable(&self) -> bool {
+        (2..=9_999).contains(&self.count) && self.r#type != "globalVariable"
     }
 
     pub fn items(&self) -> impl Iterator<Item = &ItemRef> {
@@ -520,6 +528,9 @@ pub struct Task {
     /// Лічильник квестів уже набрано (рахує застосунок з прогресу гравця).
     #[serde(skip)]
     pub gate_open: bool,
+    /// Опис узято з вікі: у даних tarkov.dev квесту ще немає.
+    #[serde(skip)]
+    pub from_wiki: bool,
     #[serde(default, deserialize_with = "nn")]
     pub lightkeeper_required: bool,
     #[serde(default)]

@@ -79,6 +79,8 @@ enum QuestView {
     Check,
     /// Збирач фото місць.
     Photos,
+    /// Рівні довіри й репутація торговців.
+    Trust,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -442,6 +444,7 @@ impl App {
         // Для перевірки: мова інтерфейсу на цей запуск і текст у пошуку цін.
         if let Some(l) = arg("--ui-lang") {
             i18n::set(Lang::from_code(&l));
+            app.wiki_merge();
         }
         if let Some(q) = arg("--search") {
             app.item_query = q;
@@ -493,6 +496,9 @@ impl App {
         }
         if let Some(q) = arg("--task") {
             app.selected_task = find(&q, app.tasks.data.iter().map(|t| (t.id.as_str(), t.name.as_str())));
+        }
+        if args.iter().any(|a| a == "--quest-trust") {
+            app.quest_view = QuestView::Trust;
         }
         if args.iter().any(|a| a == "--quest-tree") {
             app.quest_view = QuestView::Tree;
@@ -595,12 +601,12 @@ impl App {
     /// Додати до квестів ті, що є поки лише на вікі.
     fn wiki_merge(&mut self) {
         use crate::wiki_quests as wiki;
-        self.tasks.data.retain(|t| !wiki::is_wiki(&t.id));
+        self.tasks.data.retain(|t| !t.from_wiki);
         if self.tasks.data.is_empty() {
             return;
         }
-        let new = wiki::build(&self.wiki_quests, &self.tasks.data, &self.maps.data, &self.traders.data, &self.items.data, &self.progress.game_mode);
-        if wiki::migrate(&mut self.progress, &self.tasks.data) {
+        let new = wiki::build(&self.wiki_quests, &self.tasks.data, &self.maps.data, &self.traders.data, &self.items.data, &self.progress.game_mode, &self.progress.lang);
+        if wiki::migrate(&mut self.progress, &self.tasks.data, &self.wiki_quests) {
             self.progress.save();
         }
         self.tasks.data.extend(new);
@@ -715,6 +721,7 @@ impl App {
             self.progress.faction = f.to_string();
             raised = true;
         }
+        raised |= quests::raise_trust(&self.tasks.data, &mut self.progress);
         if !implied.is_empty() || raised {
             self.progress.save();
         }
@@ -1064,6 +1071,8 @@ impl App {
         self.progress.ui_lang = l.code().to_string();
         ctx.send_viewport_cmd(egui::ViewportCommand::Title(tr("EFT Помічник").into()));
         self.progress.save();
+        // Кроки квестів з вікі перекладено мовою інтерфейсу.
+        self.wiki_merge();
         // Англійський чи російський інтерфейс — назви з гри тією ж мовою.
         match l {
             Lang::En => Some("en"),
@@ -1473,6 +1482,14 @@ impl App {
                 }
 
                 if ui
+                    .button(theme::with_icon(theme::I_TRADE, tr("Рівні торговців")))
+                    .on_hover_text(tr("Вкажіть рівень довіри й репутацію, щоб «Доступні» показували саме те, що дадуть торговці."))
+                    .clicked()
+                {
+                    self.quest_view = QuestView::Trust;
+                }
+
+                if ui
                     .button(theme::with_icon(theme::I_PHOTO, tr("Зібрати фото місць")))
                     .on_hover_text(tr("Додати до квестів фото з вікі: зберігаєте їх у браузері, а програма розкладає за квестами."))
                     .clicked()
@@ -1615,10 +1632,15 @@ impl App {
                 let details = theme::with_icon(theme::I_INFO, tr("Опис квесту"));
                 let tree = theme::with_icon(theme::I_TREE, tr("Дерево квестів"));
                 let kappa = theme::with_icon(theme::I_TROPHY, tr("Шлях до Каппи"));
+                let mut labels = [details.as_str(), tree.as_str(), kappa.as_str()];
+                // У вузькому вікні — без значків, інакше ряд розпирає панель.
+                if theme::segmented_width(ui, labels.into_iter()) > ui.available_width() {
+                    labels = [tr("Опис квесту"), tr("Дерево квестів"), tr("Шлях до Каппи")];
+                }
                 theme::segmented(
                     ui,
                     &mut self.quest_view,
-                    &[(QuestView::Details, details.as_str()), (QuestView::Tree, tree.as_str()), (QuestView::Kappa, kappa.as_str())],
+                    &[(QuestView::Details, labels[0]), (QuestView::Tree, labels[1]), (QuestView::Kappa, labels[2])],
                 );
                 ui.add_space(8.0);
                 if self.quest_view == QuestView::Tree {
@@ -1635,6 +1657,10 @@ impl App {
                 }
                 if self.quest_view == QuestView::Photos {
                     self.gather_view(ui);
+                    return;
+                }
+                if self.quest_view == QuestView::Trust {
+                    self.trust_view(ui);
                     return;
                 }
                 let task = self
@@ -1777,10 +1803,13 @@ impl App {
         if self.live.raid
             && let Some(m) = &map
         {
+            // У вузькому вікні мапі лишаємо більше половини місця.
+            let most = (ui.available_width() * 0.45).max(230.0);
             egui::Panel::right("raid_screen")
                 .resizable(true)
-                .default_size(400.0)
-                .min_size(280.0)
+                .default_size(400.0f32.min(most))
+                .min_size(230.0)
+                .max_size(most)
                 .frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin::same(12)))
                 .show(ui, |ui| self.raid_screen_panel(ui, m));
         } else if let Some(m) = &map
@@ -2242,9 +2271,14 @@ fn task_details(
             }
         });
 
-        if crate::wiki_quests::is_wiki(&task.id) {
+        if task.from_wiki {
             ui.add_space(6.0);
-            ui.add(egui::Label::new(RichText::new(theme::with_icon(theme::I_INFO, tr("Новий квест: опис узято з вікі англійською, бо в даних tarkov.dev його ще немає. З логів гри він не позначиться — позначайте вручну."))).size(12.5).color(GOLD)).wrap());
+            let text = if crate::wiki_quests::is_wiki(&task.id) {
+                tr("Новий квест: опис узято з вікі, бо в даних tarkov.dev його ще немає. З логів гри він не позначиться — позначайте вручну.")
+            } else {
+                tr("Новий квест: опис узято з вікі, бо в даних tarkov.dev його ще немає.")
+            };
+            ui.add(egui::Label::new(RichText::new(theme::with_icon(theme::I_INFO, text)).size(12.5).color(GOLD)).wrap());
         }
         if ctx.photos.site.enabled
             && let Some(a) = photo_view::site_section(ui, images, task, ctx.photos)

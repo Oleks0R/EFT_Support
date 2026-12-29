@@ -151,7 +151,7 @@ impl App {
     pub(super) fn tracker_push_many(&mut self, ctx: &egui::Context, ids: Vec<String>, state: &'static str) {
         let can_write = self.tt.info.as_ref().is_some_and(|i| i.can("WP"));
         // Квестів з вікі TarkovTracker ще не знає.
-        let ids: Vec<String> = ids.into_iter().filter(|id| !crate::wiki_quests::is_wiki(id)).collect();
+        let ids: Vec<String> = ids.into_iter().filter(|id| !self.only_on_wiki(id)).collect();
         if !self.progress.tracker_sync || !can_write || ids.is_empty() {
             return;
         }
@@ -167,10 +167,14 @@ impl App {
         });
     }
 
+    fn only_on_wiki(&self, id: &str) -> bool {
+        crate::wiki_quests::is_wiki(id) || self.tasks.data.iter().any(|t| t.from_wiki && t.id == id)
+    }
+
     /// Відправити стан квесту (`completed`/`uncompleted`/`active`/`failed`).
     pub(super) fn tracker_push(&mut self, ctx: &egui::Context, task_id: &str, state: &'static str) {
         let can_write = self.tt.info.as_ref().is_some_and(|i| i.can("WP"));
-        if !self.progress.tracker_sync || !can_write || crate::wiki_quests::is_wiki(task_id) {
+        if !self.progress.tracker_sync || !can_write || self.only_on_wiki(task_id) {
             return;
         }
         let Some(token) = self.progress.token().map(str::to_string) else {
@@ -219,21 +223,30 @@ impl App {
                 self.tt.busy = false;
                 match r {
                     Ok(m) => {
-                        let ids: BTreeSet<String> = m
+                        let mut ids: BTreeSet<String> = m
                             .tasks_progress
                             .iter()
                             .filter(|t| t.complete && !t.failed)
                             .map(|t| t.id.clone())
                             .collect();
-                        let failed: BTreeSet<String> =
+                        let mut failed: BTreeSet<String> =
                             m.tasks_progress.iter().filter(|t| t.failed).map(|t| t.id.clone()).collect();
                         let n = ids.len();
-                        let active: BTreeSet<String> = m
+                        let mut active: BTreeSet<String> = m
                             .tasks_progress
                             .iter()
                             .filter(|t| t.active && !t.complete && !t.failed)
                             .map(|t| t.id.clone())
                             .collect();
+                        // Квестів з вікі TarkovTracker не знає: їхні позначки лишаємо.
+                        for t in self.tasks.data.iter().filter(|t| t.from_wiki) {
+                            let p = &self.progress;
+                            for (set, on) in [(&mut ids, p.is_done(&t.id)), (&mut active, p.is_active(&t.id)), (&mut failed, p.failed_recorded(&t.id))] {
+                                if on {
+                                    set.insert(t.id.clone());
+                                }
+                            }
+                        }
                         self.progress.replace_done(ids);
                         self.progress.replace_active(active);
                         self.progress.replace_failed(failed);

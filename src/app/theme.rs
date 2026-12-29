@@ -366,6 +366,13 @@ pub fn nav_item(ui: &mut Ui, selected: bool, icon: &str, label: &str, compact: b
     resp
 }
 
+/// Скільки місця займе `segmented` з такими підписами.
+pub fn segmented_width<'a>(ui: &Ui, labels: impl Iterator<Item = &'a str>) -> f32 {
+    let pad = ui.spacing().button_padding.x * 2.0 + 2.0;
+    let text = |s: &str| ui.painter().layout_no_wrap(s.to_string(), FontId::proportional(13.5), TEXT).size().x;
+    labels.map(|l| text(l) + pad).sum::<f32>() + 8.0
+}
+
 /// Перемикач з кількох варіантів (сегментований).
 pub fn segmented<T: PartialEq + Clone>(ui: &mut Ui, value: &mut T, options: &[(T, &str)]) -> bool {
     let mut changed = false;

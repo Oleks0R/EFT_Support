@@ -143,7 +143,7 @@ impl App {
     }
 
     pub(super) fn live_map_central(&mut self, ui: &mut egui::Ui, map: &MapInfo) {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.heading(RichText::new(&map.name).strong());
             ui.separator();
             ui.selectable_value(&mut self.live.show_info, false, tr("Мапа"));
@@ -304,6 +304,7 @@ impl App {
         let mut open: Option<String> = None;
         let mut photos = None;
         let mut step: Option<(String, usize, bool)> = None;
+        let mut count: Option<(String, usize, i64)> = None;
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             for (i, (t, n, active)) in list.iter().enumerate() {
@@ -348,6 +349,9 @@ impl App {
                             ui.vertical(|ui| {
                                 ui.set_width((ui.available_width() - 44.0).max(80.0));
                                 ui.add(egui::Label::new(super::steps::step_text(o, ready).size(13.0)).wrap());
+                                if !ready && let Some(n) = super::steps::count_row(ui, t, si, &self.progress) {
+                                    count = Some((t.id.clone(), si, n));
+                                }
                             });
                             if super::steps::done_button(ui, ready) {
                                 step = Some((t.id.clone(), si, !ready));
@@ -381,6 +385,9 @@ impl App {
         }
         if let Some((id, i, on)) = step {
             self.set_step(&id, i, on);
+        }
+        if let Some((id, i, n)) = count {
+            self.set_step_count(&id, i, n);
         }
         if let Some(id) = done {
             self.progress.set_done(&id, true);

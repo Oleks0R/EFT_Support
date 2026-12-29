@@ -1,8 +1,10 @@
 //! Квести з Escape from Tarkov Wiki (CC BY-NC-SA), яких немає в даних tarkov.dev.
 //!
 //! Нові квести з'являються на вікі за кілька годин, а в даних tarkov.dev — пізніше, іноді
-//! через місяці. Тому звіряємо весь список чинних квестів вікі. Доки їх там немає, беремо опис зі сторінок вікі. Справжнього id такого
-//! квесту ми не знаємо, тому він має вигляд `wiki:<назва сторінки>` і з логів гри не позначається.
+//! через місяці. Тому звіряємо весь список чинних квестів вікі. Доки їх там немає, беремо опис зі сторінок вікі.
+//! Справжній id і назву російською дає російська вікі (поле `node`). Якщо сторінки там ще немає, id має
+//! вигляд `wiki:<назва сторінки>`, і з логів гри такий квест не позначається.
+//! Переклад кроків і точки на мапі — у `wiki_steps.txt`.
 
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
@@ -10,7 +12,8 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::api::{Item, ItemRef, MapInfo, Named, Objective, Task, TaskRequirement, TaskTraderReq, Trader};
+use crate::api::{Item, ItemRef, MapInfo, Named, Objective, Pos, Task, TaskRequirement, TaskTraderReq, Trader, Zone};
+use crate::i18n::{self, Lang};
 use crate::photos::{self, encode, page_title, plain};
 use crate::store::{self, Cached, Progress};
 
@@ -18,6 +21,9 @@ const FILE: &str = "cache_wiki_quests.json";
 /// Як часто перечитувати вікі (секунди).
 const FRESH: u64 = 3600;
 const PREFIX: &str = "wiki:";
+/// Російська вікі: лише там записано id квестів з гри.
+const API_RU: &str = "https://escapefromtarkov.fandom.com/ru/api.php";
+const STEPS: &str = include_str!("wiki_steps.txt");
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Page {
@@ -42,6 +48,87 @@ pub struct Page {
     /// Лише для сезонного режиму.
     season: bool,
     steps: Vec<Step>,
+    /// Id квесту в грі з російської вікі (порожньо — невідомо).
+    node: String,
+    title_ru: String,
+    /// Кроки російською, якщо їх там стільки ж.
+    steps_ru: Vec<String>,
+}
+
+/// Переклад і точки кроку: текст вікі, українською, російською, точки.
+struct Row {
+    en: &'static str,
+    uk: &'static str,
+    ru: &'static str,
+    points: Vec<(&'static str, Pos)>,
+}
+
+fn point(s: &'static str) -> Option<(&'static str, Pos)> {
+    let (map, at) = s.trim().split_once(':')?;
+    let mut n = at.split(',').map(|x| x.trim().parse::<f64>());
+    Some((map, Pos { x: n.next()?.ok()?, y: n.next()?.ok()?, z: n.next()?.ok()? }))
+}
+
+fn rows() -> &'static Vec<Row> {
+    static ROWS: std::sync::LazyLock<Vec<Row>> = std::sync::LazyLock::new(|| {
+        STEPS
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+            .filter_map(|l| {
+                let mut c = l.split('|').map(str::trim);
+                let (en, uk, ru) = (c.next()?, c.next()?, c.next()?);
+                Some(Row { en, uk, ru, points: c.next().unwrap_or("").split(';').filter_map(point).collect() })
+            })
+            .collect()
+    });
+    &ROWS
+}
+
+fn row(text: &str) -> Option<&'static Row> {
+    rows().iter().find(|r| r.en == text)
+}
+
+/// Текст вікі зрозумілою мовою: українською — для українського інтерфейсу, російською — для назв з гри російською.
+fn say(text: &str, ru: Option<&String>, lang: &str) -> String {
+    let row = row(text);
+    match row {
+        Some(r) if i18n::current() == Lang::Uk => r.uk.to_string(),
+        _ if lang == "ru" => ru.cloned().or_else(|| row.map(|r| r.ru.to_string())).unwrap_or_else(|| text.to_string()),
+        _ => text.to_string(),
+    }
+}
+
+/// Кроки зі сторінки або шаблону російської вікі.
+fn list_ru(text: &str) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .take_while(|l| !l.starts_with("<noinclude") && !l.starts_with("{{navbar"))
+        .filter_map(|l| l.strip_prefix('*'))
+        .map(|l| plain(l.trim_start_matches('*').trim()))
+        .filter(|l| !l.is_empty())
+        .collect()
+}
+
+/// Id квесту й кроки зі сторінки російської вікі.
+fn parse_ru(text: &str) -> (String, Vec<String>) {
+    let node = text
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix('|')?.split_once('='))
+        .find(|(k, _)| k.trim() == "node")
+        .map(|(_, v)| v.trim().to_lowercase())
+        .filter(|v| v.len() == 24 && v.chars().all(|c| c.is_ascii_hexdigit()))
+        .unwrap_or_default();
+    let mut on = false;
+    let mut body = String::new();
+    for l in text.lines() {
+        if l.trim().starts_with("==") {
+            on = l.trim_matches([' ', '=']).starts_with("Цел");
+        } else if on {
+            body.push_str(l);
+            body.push('\n');
+        }
+    }
+    (node, list_ru(&body))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -147,13 +234,18 @@ fn parse(title: &str, text: &str) -> Option<Page> {
         experience,
         season: text.contains("Must be playing in the [[Season"),
         steps,
+        ..Default::default()
     })
     .filter(|p| !p.steps.is_empty())
 }
 
 fn query(client: &reqwest::blocking::Client, params: &str) -> Result<Value, String> {
+    ask(client, photos::API, params)
+}
+
+fn ask(client: &reqwest::blocking::Client, api: &str, params: &str) -> Result<Value, String> {
     client
-        .get(format!("{}?format=json&formatversion=2&action=query&{params}", photos::API))
+        .get(format!("{api}?format=json&formatversion=2&action=query&{params}"))
         .send()
         .and_then(|r| r.error_for_status())
         .and_then(|r| r.json())
@@ -180,6 +272,38 @@ fn known(title: &str, real: &HashSet<String>) -> bool {
     real.contains(title) || title.strip_suffix(" (quest)").is_some_and(|t| real.contains(t))
 }
 
+/// Доповнити квести id, назвою і кроками з російської вікі. Немає її — лишається англійська.
+fn add_russian(client: &reqwest::blocking::Client, pages: &mut [Page]) {
+    let mut names: Vec<String> = Vec::new();
+    for p in pages.iter().filter(|p| !p.title_ru.is_empty()) {
+        names.push(p.title_ru.clone());
+        names.push(format!("Шаблон:{} (цель квеста)", p.title_ru));
+    }
+    let mut texts: HashMap<String, String> = HashMap::new();
+    for chunk in names.chunks(20) {
+        let Ok(v) = ask(client, API_RU, &format!("prop=revisions&rvprop=content&rvslots=main&titles={}", encode(&chunk.join("|")))) else { return };
+        for p in v["query"]["pages"].as_array().into_iter().flatten() {
+            if let (Some(t), Some(text)) = (p["title"].as_str(), p["revisions"][0]["slots"]["main"]["content"].as_str()) {
+                texts.insert(t.to_string(), text.to_string());
+            }
+        }
+    }
+    for p in pages.iter_mut() {
+        let Some(text) = texts.get(&p.title_ru) else {
+            p.title_ru.clear();
+            continue;
+        };
+        let (node, mut steps) = parse_ru(text);
+        if steps.is_empty() {
+            steps = texts.get(&format!("Шаблон:{} (цель квеста)", p.title_ru)).map(|t| list_ru(t)).unwrap_or_default();
+        }
+        p.node = node;
+        if steps.len() == p.steps.len() {
+            p.steps_ru = steps;
+        }
+    }
+}
+
 fn fetch() -> Result<Vec<Page>, String> {
     let client = reqwest::blocking::Client::builder()
         .user_agent(concat!("EFT-Helper/", env!("CARGO_PKG_VERSION")))
@@ -199,12 +323,13 @@ fn fetch() -> Result<Vec<Page>, String> {
         }
         let mut next = Vec::new();
         for chunk in wanted.chunks(40) {
-            let v = query(&client, &format!("redirects=1&prop=revisions&rvprop=content&rvslots=main&titles={}", encode(&chunk.join("|"))))?;
+            let v = query(&client, &format!("redirects=1&prop=revisions%7Clanglinks&lllang=ru&lllimit=500&rvprop=content&rvslots=main&titles={}", encode(&chunk.join("|"))))?;
             for p in v["query"]["pages"].as_array().into_iter().flatten() {
                 let (Some(title), Some(text)) = (p["title"].as_str(), p["revisions"][0]["slots"]["main"]["content"].as_str()) else { continue };
-                if let Some(page) = parse(title, text)
+                if let Some(mut page) = parse(title, text)
                     && !out.iter().any(|x| x.title == page.title)
                 {
+                    page.title_ru = p["langlinks"][0]["title"].as_str().unwrap_or_default().to_string();
                     next.extend(page.next.iter().cloned());
                     out.push(page);
                 }
@@ -212,6 +337,7 @@ fn fetch() -> Result<Vec<Page>, String> {
         }
         wanted = next;
     }
+    add_russian(&client, &mut out);
     Ok(out)
 }
 
@@ -231,10 +357,12 @@ pub fn update() -> Option<Vec<Page>> {
 }
 
 /// Квести вікі, яких ще немає серед справжніх (`tasks` — лише справжні).
-pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader], items: &[Item], mode: &str) -> Vec<Task> {
+pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader], items: &[Item], mode: &str, lang: &str) -> Vec<Task> {
     let season = mode == "seasonal";
     let real = by_title(tasks);
-    let pages: Vec<&Page> = pages.iter().filter(|p| !real.contains_key(&p.title) && (season || !p.season)).collect();
+    let ids: HashSet<&str> = tasks.iter().filter(|t| !t.from_wiki).map(|t| t.id.as_str()).collect();
+    let pages: Vec<&Page> =
+        pages.iter().filter(|p| !real.contains_key(&p.title) && !ids.contains(p.node.as_str()) && (season || !p.season)).collect();
     let slug = |s: &str| s.to_lowercase().replace(' ', "-");
     let map = |title: &str| {
         let s = slug(title);
@@ -255,10 +383,11 @@ pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader
             });
         }
     }
-    let objective = |p: &Page, s: &Step| {
+    let objective = |p: &Page, n: usize, s: &Step| {
         let low = s.text.to_lowercase();
         let kind = match low.split_whitespace().next().unwrap_or("") {
             "eliminate" | "neutralize" => "shoot",
+            "locate" if low.contains("neutralize") => "shoot",
             "hand" => "giveItem",
             "stash" | "plant" | "hide" | "place" => "plantItem",
             "find" | "obtain" => "findItem",
@@ -270,20 +399,36 @@ pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader
         }
         let found: Vec<&ItemRef> = s.links.iter().filter_map(|l| stuff.get(l)).collect();
         let give = matches!(kind, "giveItem" | "plantItem") && found.len() == 1;
+        let zones: Vec<Option<Zone>> = row(&s.text)
+            .iter()
+            .flat_map(|r| &r.points)
+            .filter_map(|(m, at)| Some(Some(Zone { map: Some(map(m)?), position: Some(*at) })))
+            .collect();
+        for m in zones.iter().flatten().filter_map(|z| z.map.as_ref()) {
+            if !on.iter().any(|x| x.id == m.id) {
+                on.push(m.clone());
+            }
+        }
         Objective {
             // Власного id вікі не має: текст кроку в межах квесту — досить сталий ключ.
             id: s.text.clone(),
             r#type: kind.into(),
-            description: s.text.clone(),
+            description: say(&s.text, p.steps_ru.get(n), lang),
+            zones,
             optional: s.optional,
             maps: on,
-            count: if give { amount(&s.text).unwrap_or(1) } else { 0 },
+            count: match amount(&s.text) {
+                Some(n) if give || matches!(kind, "shoot" | "findItem") => n,
+                _ => i64::from(give),
+            },
             found_in_raid: give && low.contains("in raid"),
             items: if give { found.into_iter().cloned().map(Some).collect() } else { Vec::new() },
             ..Default::default()
         }
     };
-    let ours: HashSet<&str> = pages.iter().map(|p| p.title.as_str()).collect();
+    let id = |p: &Page| if p.node.is_empty() { format!("{PREFIX}{}", p.title) } else { p.node.clone() };
+    let name = |p: &Page| if lang == "ru" && !p.title_ru.is_empty() { p.title_ru.clone() } else { p.title.clone() };
+    let ours: HashMap<&str, Named> = pages.iter().map(|p| (p.title.as_str(), Named { id: id(p), name: name(p) })).collect();
     pages
         .iter()
         .map(|p| {
@@ -296,9 +441,9 @@ pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader
             let tour = p.title == "The Guiding Hand - Failed Retreat";
             let named = |t: &String| match real.get(t) {
                 Some((id, name)) => Some(Named { id: id.to_string(), name: name.to_string() }),
-                None => ours.contains(t.as_str()).then(|| Named { id: format!("{PREFIX}{t}"), name: t.clone() }),
+                None => ours.get(t.as_str()).cloned(),
             };
-            let mut objectives: Vec<Objective> = p.steps.iter().map(|s| objective(p, s)).collect();
+            let mut objectives: Vec<Objective> = p.steps.iter().enumerate().map(|(n, s)| objective(p, n, s)).collect();
             // Однакові кроки («Hand over the item») мають позначатися окремо.
             let mut seen: HashMap<String, usize> = HashMap::new();
             for o in &mut objectives {
@@ -309,8 +454,9 @@ pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader
                 }
             }
             Task {
-                id: format!("{PREFIX}{}", p.title),
-                name: p.title.clone(),
+                id: id(p),
+                name: name(p),
+                from_wiki: true,
                 experience: p.experience,
                 faction_name: "Any".into(),
                 min_player_level: p.level[usize::from(mode == "pve")],
@@ -318,7 +464,7 @@ pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader
                 extra: match p.condition.as_str() {
                     _ if tour => "tour".into(),
                     "" => String::new(),
-                    text => format!("{PREFIX}{text}"),
+                    text => format!("{PREFIX}{}", say(text, None, lang)),
                 },
                 prestige: p.prestige,
                 excluded_by: p.rivals.iter().filter_map(named).map(|t| t.id).collect(),
@@ -346,18 +492,22 @@ pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader
 fn by_title(tasks: &[Task]) -> HashMap<String, (&str, &str)> {
     tasks
         .iter()
-        .filter(|t| !is_wiki(&t.id))
+        .filter(|t| !t.from_wiki)
         .filter_map(|t| Some((page_title(t.wiki_link.as_deref()?)?, (t.id.as_str(), t.name.as_str()))))
         .collect()
 }
 
-/// Квест з'явився в даних tarkov.dev — перенести ручні позначки на справжній id.
-pub fn migrate(progress: &mut Progress, tasks: &[Task]) -> bool {
+/// Квест з'явився в даних tarkov.dev або вікі дізналася його id — перенести ручні позначки на справжній id.
+pub fn migrate(progress: &mut Progress, tasks: &[Task], pages: &[Page]) -> bool {
     if !progress.has_tasks(is_wiki) {
         return false;
     }
     let real = by_title(tasks);
-    progress.rename_tasks(|id| real.get(id.strip_prefix(PREFIX)?).map(|(id, _)| id.to_string()))
+    progress.rename_tasks(|id| {
+        let title = id.strip_prefix(PREFIX)?;
+        let node = || pages.iter().find(|p| p.title == title && !p.node.is_empty()).map(|p| p.node.clone());
+        real.get(title).map(|(id, _)| id.to_string()).or_else(node)
+    })
 }
 
 #[cfg(test)]
@@ -400,7 +550,7 @@ mod tests {
             quest("Other", "", "[[Security]] (+10-30min)", steps),
             quest("New Beginning (Prestige 5)", "", "", steps),
         ];
-        let t = build(&pages, &[], &[], &[], &[], "pve");
+        let t = build(&pages, &[], &[], &[], &[], "pve", "en");
         assert!(t[0].task_requirements.is_empty() && t[0].story_gated);
         assert_eq!(t[0].extra, "wiki:Getting it decoded twice");
         assert!(t[1].task_requirements.is_empty(), "досить одного з кількох");
@@ -422,19 +572,65 @@ mod tests {
     #[ignore]
     fn live_wiki() {
         let pages = fetch().unwrap();
-        for t in build(&pages, &[], &[], &[], &[], "seasonal") {
+        for t in build(&pages, &[], &[], &[], &[], "seasonal", "ru") {
             let req: Vec<_> = t.task_requirements.iter().map(|r| format!("{} {:?}", r.task.name, r.status)).collect();
-            println!("{} | {} | {} кроків | {} | {} | {:?}", t.name, t.trader.name, t.objectives.len(), req.join(", "), t.extra, t.excluded_by);
+            println!("{} {} | {} | {} кроків | {} | {} | {:?}", t.id, t.name, t.trader.name, t.objectives.len(), req.join(", "), t.extra, t.excluded_by);
         }
-        assert!(pages.iter().any(|p| p.title == "To the Light - Trust but Verify"));
+        // Нові сторінки, яких ще немає в `wiki_steps.txt`.
+        for p in &pages {
+            for s in p.steps.iter().filter(|s| row(&s.text).is_none()) {
+                println!("без перекладу: {} | {}", p.title, s.text);
+            }
+        }
+        assert!(pages.iter().any(|p| !p.node.is_empty()), "російська вікі дає id");
+    }
+
+    #[test]
+    fn reads_russian_wiki() {
+        let page = "{{Infobox quest\n|given by = [[Миротворец]]\n|node         = 6b13ebdbf644adbfe16e57c1\n}}\n== Цель(и) ==\n* Заложить [[Нож|нож]]\n* Передать предметы\n== Награда ==\n* +15 000 EXP";
+        let (node, steps) = parse_ru(page);
+        assert_eq!(node, "6b13ebdbf644adbfe16e57c1");
+        assert_eq!(steps, ["Заложить нож", "Передать предметы"]);
+        assert_eq!(parse_ru("|node = \n==Цель(и)==\n{{Шаблон}}"), (String::new(), vec![]));
+        assert_eq!(list_ru("* Передать 4 [[СВДС]]\n{{navbar2|x}}\n<noinclude>\n* зайве"), ["Передать 4 СВДС"]);
+
+        // Справжній id: квест позначається з логів, а ручні позначки переходять на нього.
+        let mut pages = pages();
+        pages[0].node = node.clone();
+        pages[0].title_ru = "Протянуть кабель".into();
+        let got = build(&pages, &[], &[], &[], &[], "seasonal", "ru");
+        assert_eq!((got[0].id.as_str(), got[0].name.as_str(), got[0].from_wiki), (node.as_str(), "Протянуть кабель", true));
+        let mut p = Progress::default();
+        p.set_done("wiki:Lay the Cable", true);
+        assert!(migrate(&mut p, &[], &pages) && p.is_done(&node));
+        let known = [Task { id: node, ..Default::default() }];
+        assert_eq!(build(&pages, &known, &[], &[], &[], "seasonal", "ru").len(), 1, "tarkov.dev уже має цей квест");
+    }
+
+    #[test]
+    fn step_table_is_complete() {
+        let mut seen = HashSet::new();
+        for l in STEPS.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
+            let c: Vec<&str> = l.split('|').collect();
+            assert_eq!(c.len(), 4, "{l}");
+            assert!(c[..3].iter().all(|x| !x.trim().is_empty()) && seen.insert(c[0]), "{l}");
+            assert!(c[3].trim().is_empty() || c[3].split(';').all(|p| p.split_once(':').is_some_and(|(_, at)| at.split(',').count() == 3)), "{l}");
+        }
+        let maps = [MapInfo { id: "l".into(), name: "Маяк".into(), normalized_name: "lighthouse".into(), ..Default::default() }];
+        let text = "{{Infobox quest\n|given by =[[BTR Driver]]\n|location =[[Lighthouse]]\n}}\n==Objectives==\n* Scout the UN checkpoint at the main road on [[Lighthouse]]\n* Eliminate 15 [[Scavs]] with any 7.62x54R caliber weapon on [[Lighthouse]]";
+        let t = build(&[parse("Review", text).unwrap()], &[], &maps, &[], &[], "regular", "ru").remove(0);
+        assert_eq!(t.objectives[0].points_on("l").len(), 1);
+        assert!(!t.objectives[0].description.starts_with("Scout"));
+        assert_eq!(t.objectives[1].count, 15);
+        assert!(t.objectives[1].countable());
     }
 
     #[test]
     fn builds_until_real_data_arrives() {
         let maps = [MapInfo { id: "m".into(), name: "Таможня".into(), normalized_name: "customs".into(), ..Default::default() }];
         let pages = pages();
-        assert_eq!(build(&pages, &[], &maps, &[], &[], "regular").len(), 1, "сезонний квест — лише в сезоні");
-        let got = build(&pages, &[], &maps, &[], &[], "seasonal");
+        assert_eq!(build(&pages, &[], &maps, &[], &[], "regular", "ru").len(), 1, "сезонний квест — лише в сезоні");
+        let got = build(&pages, &[], &maps, &[], &[], "seasonal", "ru");
         assert_eq!(got[0].id, "wiki:Lay the Cable");
         assert_eq!(got[0].task_requirements[0].task.id, "wiki:Peace Begins with Me");
         assert_eq!(got[0].objectives[0].maps[0].name, "Таможня");
@@ -443,9 +639,9 @@ mod tests {
         let mut p = Progress::default();
         p.set_done("wiki:Lay the Cable", true);
         let real = [Task { id: "abc".into(), wiki_link: Some(photos::page_url("Lay the Cable")), ..Default::default() }];
-        assert_eq!(build(&pages, &real, &maps, &[], &[], "seasonal").len(), 1);
-        assert!(migrate(&mut p, &real));
+        assert_eq!(build(&pages, &real, &maps, &[], &[], "seasonal", "ru").len(), 1);
+        assert!(migrate(&mut p, &real, &[]));
         assert!(p.is_done("abc") && !p.is_done("wiki:Lay the Cable"));
-        assert!(!migrate(&mut p, &real));
+        assert!(!migrate(&mut p, &real, &[]));
     }
 }

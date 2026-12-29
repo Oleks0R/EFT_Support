@@ -26,6 +26,8 @@ pub(super) enum StepAction {
     Photos(PhotoView),
     /// Позначити крок виконаним або зняти позначку: (номер цілі, виконано).
     Done(usize, bool),
+    /// Скільки вже зроблено в кроці: (номер цілі, число).
+    Count(usize, i64),
     /// Ще раз завантажити фото квесту з eft.su.
     RetrySite,
 }
@@ -148,6 +150,20 @@ pub(super) fn done_button(ui: &mut egui::Ui, done: bool) -> bool {
     }
 }
 
+/// Лічильник «Зроблено: − 7 + з 15» під кроком. Повертає нове число.
+pub(super) fn count_row(ui: &mut egui::Ui, task: &Task, number: usize, progress: &crate::store::Progress) -> Option<i64> {
+    let o = task.objectives.get(number).filter(|o| o.countable())?;
+    let have = progress.step_count(task, number);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        ui.label(theme::small(tr("Зроблено:")));
+        let new = collect::counter(ui, &format!("{}#{number}", task.id), have);
+        ui.label(theme::small(tf!("з {}", o.count)));
+        new
+    })
+    .inner
+}
+
 /// Текст кроку: виконаний — сірий і закреслений.
 pub(super) fn step_text(o: &Objective, done: bool) -> RichText {
     let text = RichText::new(o.text());
@@ -204,6 +220,9 @@ pub(super) fn steps(
                 // Деталі виконаного кроку вже не потрібні.
                 if done {
                     return;
+                }
+                if !closed && let Some(n) = count_row(ui, task, number, ctx.progress) {
+                    action = Some(StepAction::Count(number, n));
                 }
                 let mut meta: Vec<&str> = Vec::new();
                 if only.is_none() {
@@ -277,11 +296,19 @@ impl App {
         }
     }
 
+    pub(super) fn set_step_count(&mut self, task: &str, step: usize, n: i64) {
+        if let Some(t) = self.tasks.data.iter().find(|t| t.id == task) {
+            self.progress.set_step_count(t, step, n);
+            self.progress.save();
+        }
+    }
+
     pub(super) fn step_action(&mut self, task: &str, a: StepAction) {
         match a {
             StepAction::Map(map, objective) => self.show_task_on_map(task, &map, objective),
             StepAction::Photos(v) => self.photo_view = Some(v),
             StepAction::Done(step, on) => self.set_step(task, step, on),
+            StepAction::Count(step, n) => self.set_step_count(task, step, n),
             StepAction::RetrySite => self.photos.site.retry(task),
         }
     }

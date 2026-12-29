@@ -99,6 +99,10 @@ pub struct Progress {
     pub circle: BTreeMap<String, BTreeSet<String>>,
     /// Виконані кроки ще не зданих квестів: режим → квест → кроки.
     pub steps: BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
+    /// Скільки вже зроблено в кроках з кількістю: режим → квест → крок → число.
+    pub counts: BTreeMap<String, BTreeMap<String, BTreeMap<String, i64>>>,
+    /// Рівень довіри й репутація торговців, вказані вручну: режим → торговець.
+    pub trust: BTreeMap<String, BTreeMap<String, Trust>>,
     /// Виконані цілі сюжетних розділів (за режимом гри).
     pub story: BTreeMap<String, BTreeSet<String>>,
     /// Показувати всі квести, а не лише доступні зараз.
@@ -154,6 +158,15 @@ pub struct Trade {
     pub notified: bool,
 }
 
+/// Ставлення торговця. У логах гри й профілі цього немає, тож гравець вказує сам.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Trust {
+    /// Рівень довіри 1–4; 0 — не вказано.
+    pub level: i64,
+    pub reputation: Option<f64>,
+}
+
 impl Default for Progress {
     fn default() -> Self {
         Self {
@@ -199,6 +212,8 @@ impl Default for Progress {
             notify_toast: true,
             circle: BTreeMap::new(),
             steps: BTreeMap::new(),
+            counts: BTreeMap::new(),
+            trust: BTreeMap::new(),
             story: BTreeMap::new(),
         }
     }
@@ -211,6 +226,17 @@ fn set_flag(map: &mut BTreeMap<String, BTreeSet<String>>, mode: &str, id: &str, 
     } else {
         set.remove(id);
     }
+}
+
+/// Перенести записи квестів на нові id.
+fn move_keys<T>(m: &mut BTreeMap<String, T>, new_id: &impl Fn(&str) -> Option<String>) -> bool {
+    let moved: Vec<(String, String)> = m.keys().filter_map(|id| Some((id.clone(), new_id(id)?))).collect();
+    for (old, new) in &moved {
+        if let Some(v) = m.remove(old) {
+            m.entry(new.clone()).or_insert(v);
+        }
+    }
+    !moved.is_empty()
 }
 
 /// Один режим узяти з іншого прогресу (немає там — прибрати й тут).
@@ -243,6 +269,8 @@ impl Progress {
         copy_key(&mut self.story, &from.story, mode);
         copy_key(&mut self.circle, &from.circle, mode);
         copy_key(&mut self.steps, &from.steps, mode);
+        copy_key(&mut self.counts, &from.counts, mode);
+        copy_key(&mut self.trust, &from.trust, mode);
         copy_key(&mut self.hideout_levels, &from.hideout_levels, mode);
         copy_key(&mut self.collected, &from.collected, mode);
         copy_key(&mut self.owned_keys, &from.owned_keys, mode);
@@ -284,6 +312,9 @@ impl Progress {
             if let Some(m) = self.steps.get_mut(mode) {
                 m.remove(task_id);
             }
+            if let Some(m) = self.counts.get_mut(mode) {
+                m.remove(task_id);
+            }
         }
     }
 
@@ -307,6 +338,57 @@ impl Progress {
         }
         if set.is_empty() {
             mode.remove(&task.id);
+        }
+        // Зняли позначку з повного лічильника — бракує одного, інакше він одразу закрився б знову.
+        if !on && self.step_count(task, i) >= o.count {
+            self.put_count(task, i, o.count - 1);
+        }
+    }
+
+    /// Скільки вже зроблено в кроці з кількістю («Диких 7 з 15»).
+    pub fn step_count(&self, task: &Task, i: usize) -> i64 {
+        let Some(m) = self.counts.get(&self.game_mode).and_then(|m| m.get(&task.id)) else { return 0 };
+        let by_id = task.objectives.get(i).filter(|o| !o.id.is_empty()).and_then(|o| m.get(&o.id));
+        by_id.or_else(|| m.get(&format!("#{i}"))).copied().unwrap_or(0)
+    }
+
+    fn put_count(&mut self, task: &Task, i: usize, n: i64) {
+        let Some(o) = task.objectives.get(i) else { return };
+        let mode = self.counts.entry(self.game_mode.clone()).or_default();
+        let m = mode.entry(task.id.clone()).or_default();
+        let by_number = format!("#{i}");
+        m.remove(&by_number);
+        let key = if o.id.is_empty() { by_number } else { o.id.clone() };
+        if n > 0 {
+            m.insert(key, n);
+        } else {
+            m.remove(&key);
+        }
+        if m.is_empty() {
+            mode.remove(&task.id);
+        }
+    }
+
+    /// Записати, скільки зроблено; набрана кількість позначає крок виконаним.
+    pub fn set_step_count(&mut self, task: &Task, i: usize, n: i64) {
+        let Some(need) = task.objectives.get(i).map(|o| o.count) else { return };
+        self.put_count(task, i, n.clamp(0, need));
+        if n >= need {
+            self.set_step(task, i, true);
+        }
+    }
+
+    /// Ставлення торговця, вказане гравцем.
+    pub fn trust(&self, trader: &str) -> Trust {
+        self.trust.get(&self.game_mode).and_then(|m| m.get(trader)).copied().unwrap_or_default()
+    }
+
+    pub fn set_trust(&mut self, trader: &str, t: Trust) {
+        let mode = self.trust.entry(self.game_mode.clone()).or_default();
+        if t == Trust::default() {
+            mode.remove(trader);
+        } else {
+            mode.insert(trader.to_string(), t);
         }
     }
 
@@ -419,7 +501,10 @@ impl Progress {
 
     /// Чи є серед позначених квестів такі, що підходять під `test`.
     pub fn has_tasks(&mut self, test: impl Fn(&str) -> bool) -> bool {
-        self.raid_picked.iter().any(|id| test(id)) || self.task_sets().any(|s| s.iter().any(|id| test(id)))
+        self.raid_picked.iter().any(|id| test(id))
+            || self.steps.values().any(|m| m.keys().any(|id| test(id)))
+            || self.counts.values().any(|m| m.keys().any(|id| test(id)))
+            || self.task_sets().any(|s| s.iter().any(|id| test(id)))
     }
 
     /// Замінити id квестів у всіх позначках; `true` — щось змінилося.
@@ -432,6 +517,12 @@ impl Progress {
                 set.insert(new);
                 changed = true;
             }
+        }
+        for m in self.steps.values_mut() {
+            changed |= move_keys(m, &new_id);
+        }
+        for m in self.counts.values_mut() {
+            changed |= move_keys(m, &new_id);
         }
         for id in &mut self.raid_picked {
             if let Some(new) = new_id(id) {
@@ -506,5 +597,23 @@ mod tests {
         p.game_mode = "regular".into();
         p.set_failed_in("regular", "t", true);
         assert!(!p.step_done(&new, 0), "провалений квест починають спочатку");
+    }
+
+    #[test]
+    fn counts_steps() {
+        let step = Objective { id: "s".into(), count: 3, ..Default::default() };
+        let t = Task { id: "t".into(), objectives: vec![step], ..Default::default() };
+        let mut p = Progress::default();
+        p.set_step_count(&t, 0, 2);
+        assert_eq!((p.step_count(&t, 0), p.step_done(&t, 0)), (2, false));
+        p.set_step_count(&t, 0, 3);
+        assert!(p.step_done(&t, 0), "набрано — крок виконано");
+        p.set_step(&t, 0, false);
+        assert_eq!(p.step_count(&t, 0), 2, "зняли позначку — бракує одного");
+        assert!(p.rename_tasks(|id| (id == "t").then(|| "new".to_string())));
+        let t = Task { id: "new".into(), ..t };
+        assert_eq!(p.step_count(&t, 0), 2);
+        p.set_failed_in("regular", "new", true);
+        assert_eq!(p.step_count(&t, 0), 0);
     }
 }

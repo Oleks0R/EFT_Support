@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use crate::api::{Task, TaskRequirement};
+use crate::api::{Task, TaskRequirement, TaskTraderReq};
 use crate::gamelog::{LogEvent, QuestEvent};
 use crate::i18n::tr;
 use crate::store::Progress;
@@ -72,6 +72,49 @@ pub fn for_faction(t: &Task, p: &Progress) -> bool {
     p.faction.is_empty() || f.is_empty() || f.eq_ignore_ascii_case("any") || f.eq_ignore_ascii_case(&p.faction)
 }
 
+/// Чи вистачає рівня довіри або репутації, які вказав гравець; `None` — він їх не вказав.
+pub fn trust_met(r: &TaskTraderReq, p: &Progress) -> Option<bool> {
+    let t = p.trust(&r.trader.id);
+    let have = match r.kind.as_str() {
+        "level" if t.level > 0 => t.level as f64,
+        "reputation" => t.reputation?,
+        _ => return None,
+    };
+    Some(match r.compare.as_str() {
+        "<" => have < r.value,
+        "<=" => have <= r.value,
+        ">" => have > r.value,
+        _ => have >= r.value,
+    })
+}
+
+/// Якому рівню торговця відповідають узяті квести: гра не дала б їх раніше.
+fn proven_level(all: &[Task], p: &Progress, trader: &str) -> f64 {
+    all.iter()
+        .filter(|x| p.is_done(&x.id) || p.is_active(&x.id))
+        .flat_map(|x| {
+            let own = (x.trader.id == trader).then_some(x.tier as f64);
+            let req = x.trader_requirements.iter().filter(|r| r.kind == "level" && r.trader.id == trader).map(|r| r.value);
+            req.chain(own)
+        })
+        .fold(1.0, f64::max)
+}
+
+/// Вказаний колись рівень торговця застарів: узято квест вищого. `true` — щось піднято.
+pub fn raise_trust(all: &[Task], p: &mut Progress) -> bool {
+    let known: Vec<String> = p.trust.get(&p.game_mode).into_iter().flatten().filter(|(_, t)| t.level > 0).map(|(id, _)| id.clone()).collect();
+    let mut raised = false;
+    for id in known {
+        let (mut t, proven) = (p.trust(&id), proven_level(all, p, &id) as i64);
+        if proven > t.level {
+            t.level = proven;
+            p.set_trust(&id, t);
+            raised = true;
+        }
+    }
+    raised
+}
+
 /// `level` — рівень гравця; 0 означає «невідомо», тоді рівень не перевіряємо.
 pub fn state(t: &Task, p: &Progress, level: i64) -> State {
     if p.is_done(&t.id) {
@@ -83,6 +126,7 @@ pub fn state(t: &Task, p: &Progress, level: i64) -> State {
     } else if (t.story_gated && !t.gate_open)
         || t.excluded_by.iter().any(|x| p.is_done(x))
         || (level > 0 && t.min_player_level > level)
+        || t.trader_requirements.iter().any(|r| trust_met(r, p) == Some(false))
         || !t.task_requirements.iter().all(|r| requirement_met(r, p))
     {
         State::Locked
@@ -168,11 +212,15 @@ pub fn gate_text(t: &Task, all: &[Task], p: &Progress) -> Option<(String, bool)>
     })
 }
 
-/// Позначити квести, для яких уже набрано потрібну кількість: гра їх уже показує в торговця.
+/// Позначити квести, для яких уже набрано потрібну кількість (або репутація досить низька): гра їх уже показує в торговця.
 pub fn open_gates(tasks: &mut [Task], p: &Progress) {
     let open: Vec<bool> = tasks
         .iter()
-        .map(|t| matches!(gate(t, tasks, p), Some(Gate::Quests { need, have, .. }) if have >= need))
+        .map(|t| match gate(t, tasks, p) {
+            Some(Gate::Quests { need, have, .. }) => have >= need,
+            Some(Gate::BadKarma { .. }) => t.trader_requirements.iter().all(|r| trust_met(r, p) == Some(true)),
+            _ => false,
+        })
         .collect();
     for (t, o) in tasks.iter_mut().zip(open) {
         t.gate_open = o;
@@ -182,21 +230,11 @@ pub fn open_gates(tasks: &mut [Task], p: &Progress) {
 /// Умови торговців, яких програма не може підтвердити: рівень довіри вищий за той,
 /// що видно з узятих квестів, або репутація.
 pub fn unproven_trust(t: &Task, all: &[Task], p: &Progress) -> Vec<String> {
-    let proven = |trader: &str| {
-        all.iter()
-            .filter(|x| p.is_done(&x.id) || p.is_active(&x.id))
-            .flat_map(|x| {
-                let own = (x.trader.id == trader).then_some(x.tier as f64);
-                let req = x.trader_requirements.iter().filter(|r| r.kind == "level" && r.trader.id == trader).map(|r| r.value);
-                req.chain(own)
-            })
-            .fold(1.0, f64::max)
-    };
     t.trader_requirements
         .iter()
-        .filter(|r| !r.compare.starts_with('<'))
+        .filter(|r| !r.compare.starts_with('<') && trust_met(r, p) != Some(true))
         .filter_map(|r| match r.kind.as_str() {
-            "level" if proven(&r.trader.id) < r.value => Some(tf!("{}: рівень довіри {}", r.trader.name, r.value)),
+            "level" if proven_level(all, p, &r.trader.id) < r.value => Some(tf!("{}: рівень довіри {}", r.trader.name, r.value)),
             "reputation" => Some(tf!("{}: репутація від {}", r.trader.name, r.value)),
             _ => None,
         })
@@ -293,6 +331,7 @@ pub fn unsure<'a>(tasks: &'a [Task], p: &Progress, level: i64) -> (Vec<&'a Task>
         .iter()
         .filter(|t| for_faction(t, p) && !p.is_done(&t.id) && !p.is_failed(&t.id) && !p.is_active(&t.id) && !p.is_seen(&t.id))
         .filter(|t| level <= 0 || t.min_player_level <= level)
+        .filter(|t| !t.trader_requirements.iter().any(|r| trust_met(r, p) == Some(false)))
         .filter(|t| t.task_requirements.iter().all(|r| requirement_met(r, p)) && !t.excluded_by.iter().any(|x| p.is_done(x)))
         .partition(|t| (!t.story_gated || t.gate_open) && t.trader_requirements.is_empty())
 }
@@ -517,10 +556,26 @@ mod tests {
         p.set_active_in("regular", "other", true);
         assert!(unproven_trust(&goal, &all, &p).is_empty(), "взято квест того ж рівня довіри");
 
+        // Рівень і репутація, які вказав гравець.
+        use crate::store::Trust;
+        p.set_trust("skier", Trust { level: 2, reputation: Some(-2.0) });
+        assert_eq!(state(&goal, &p, 0), State::Locked, "рівня торговця замало");
+        assert!(raise_trust(&all, &mut p) && p.trust("skier").level == 3, "узято квест третього рівня");
+        assert_eq!(state(&goal, &p, 0), State::Available);
+        goal.trader_requirements = vec![req("reputation", ">=", 0.2)];
+        assert_eq!(unproven_trust(&goal, &all, &p).len(), 1);
+        p.set_trust("skier", Trust { level: 3, reputation: Some(0.2) });
+        assert!(unproven_trust(&goal, &all, &p).is_empty() && state(&goal, &p, 0) == State::Available);
+
         goal.story_gated = true;
         goal.trader_requirements = vec![req("reputation", "<=", -1.0)];
         assert!(matches!(gate(&goal, &all, &p), Some(Gate::BadKarma { .. })));
         assert_eq!(state(&goal, &p, 0), State::Locked);
+        p.set_trust("skier", Trust { level: 3, reputation: Some(-1.5) });
+        let mut one = vec![goal.clone()];
+        open_gates(&mut one, &p);
+        assert_eq!(state(&one[0], &p, 0), State::Available, "репутація досить низька");
+        p.set_trust("skier", Trust::default());
         goal.prestige = 2;
         assert_eq!(gate(&goal, &all, &p), Some(Gate::Prestige(2)));
 

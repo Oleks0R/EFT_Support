@@ -738,23 +738,17 @@ impl App {
 
         match map {
             Some(map) => {
-                ui.horizontal(|ui| {
-                    ui.label(theme::title(tf!("План рейду: {}", map.name)));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button(theme::with_icon(theme::I_MAPS, tr("Відкрити на мапі"))).clicked() {
-                            actions.push(RaidAction::OpenMap(map.id.clone()));
-                        }
-                    });
+                title_row(ui, &tf!("План рейду: {}", map.name), |ui| {
+                    if ui.button(theme::with_icon(theme::I_MAPS, tr("Відкрити на мапі"))).clicked() {
+                        actions.push(RaidAction::OpenMap(map.id.clone()));
+                    }
                 });
             }
             None => {
-                ui.horizontal(|ui| {
-                    ui.label(theme::title(tr("План на вибрані квести")));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button(tr("Очистити план")).clicked() {
-                            actions.push(RaidAction::ClearPicked);
-                        }
-                    });
+                title_row(ui, tr("План на вибрані квести"), |ui| {
+                    if ui.button(tr("Очистити план")).clicked() {
+                        actions.push(RaidAction::ClearPicked);
+                    }
                 });
                 // Мапи вибраних квестів: скільки квестів на кожній.
                 let mut maps: Vec<(String, String, usize)> = Vec::new();
@@ -972,7 +966,9 @@ impl App {
             if list.is_empty() {
                 ui.label(theme::muted(tr("Таких квестів немає.")));
             }
-            for (t, places) in list {
+            // Квести без точок на цій мапі («убити», «знайти») — одним рядком, який розгортається.
+            let (shown, brief): (Vec<_>, Vec<_>) = list.iter().partition(|(t, _)| map.is_none_or(|m| has_points(t, &m.id, progress)));
+            for (t, places) in shown {
                 theme::card(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
                         let name = RichText::new(&t.name).family(theme::semibold()).size(16.0);
@@ -999,6 +995,26 @@ impl App {
                 });
                 ui.add_space(8.0);
             }
+            if brief.is_empty() {
+                return;
+            }
+            theme::card(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(theme::small(tf!("Без точок на цій мапі: {}", brief.len())));
+                for (t, _) in brief {
+                    let head = RichText::new(format!("{} · {}", t.name, t.trader.name));
+                    egui::CollapsingHeader::new(head).id_salt(("brief", &t.id)).show(ui, |ui| {
+                        let step = ui.push_id(&t.id, |ui| steps::steps(ui, images, t, map.map(|m| m.id.as_str()), &ctx)).inner;
+                        if let Some(a) = step {
+                            actions.push(RaidAction::Step(t.id.clone(), a));
+                        }
+                        if ui.link(theme::with_icon(theme::I_INFO, tr("Відкрити квест"))).clicked() {
+                            actions.push(RaidAction::OpenTask(t.id.clone()));
+                        }
+                    });
+                }
+            });
+            ui.add_space(8.0);
         };
         // У вузькому вікні колонки були б нечитабельні — тоді групи одна під одною.
         if ui.available_width() < 620.0 {
@@ -1020,6 +1036,25 @@ impl App {
         });
     }
 }
+/// Заголовок і кнопка праворуч; не вміщаються поруч — кнопка сама переноситься нижче.
+fn title_row(ui: &mut egui::Ui, title: &str, button: impl FnOnce(&mut egui::Ui)) {
+    let galley = egui::WidgetText::from(theme::title(title)).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Heading);
+    if ui.available_width() > galley.size().x + 200.0 {
+        ui.horizontal(|ui| {
+            ui.label(theme::title(title));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), button);
+        });
+    } else {
+        ui.add(egui::Label::new(theme::title(title)).wrap());
+        ui.horizontal(button);
+    }
+}
+
+/// Чи є в квесті ще не виконаний крок з точкою на цій мапі.
+fn has_points(task: &Task, map_id: &str, p: &Progress) -> bool {
+    task.objectives.iter().enumerate().any(|(i, o)| !p.step_done(task, i) && !o.points_on(map_id).is_empty())
+}
+
 /// Згортний список квестів, які могли бути взяті до появи логів. Повертає підтверджений.
 pub(super) fn doubt_list(ui: &mut egui::Ui, doubt: &[Task]) -> Option<String> {
     if doubt.is_empty() {

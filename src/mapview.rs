@@ -618,7 +618,21 @@ impl MapView {
                         opts.push((Some(i), crate::place_notes::floor_name(&meta.key, &l.name)));
                     }
                 }
-                theme::segmented(ui, &mut self.layer, &opts);
+                // Поверхи не вміщаються в ряд — переносимо; не вміщаються й так — список, який розгортається.
+                let need = theme::segmented_width(ui, opts.iter().map(|o| o.1));
+                if ui.available_size_before_wrap().x < need {
+                    ui.end_row();
+                }
+                if ui.available_width() > need {
+                    theme::segmented(ui, &mut self.layer, &opts);
+                } else {
+                    let now = opts.iter().find(|o| o.0 == self.layer).map_or(ground, |o| o.1);
+                    egui::ComboBox::from_id_salt("map_layer").selected_text(now).show_ui(ui, |ui| {
+                        for (v, label) in &opts {
+                            ui.selectable_value(&mut self.layer, *v, *label);
+                        }
+                    });
+                }
             }
             theme::search(ui, &mut self.search, tr("Знайти точку…"), 220.0);
             if theme::icon_button(ui, theme::I_FIT, tr("Вмістити")).clicked() {

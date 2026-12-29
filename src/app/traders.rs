@@ -1,11 +1,14 @@
 //! Смуга торговців над вкладкою «Квести», як у грі: портрет, кількість доступних квестів
 //! і прогрес. Клік відбирає квести торговця, повторний клік знімає відбір.
 
+use std::collections::BTreeMap;
+
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, Vec2};
 
 use super::{App, GOLD, theme};
 use crate::i18n::tr;
 use crate::quests::{self, State};
+use crate::store::Trust;
 
 /// Порядок торговців як у грі; невідомі — після них, за кількістю квестів.
 const ORDER: &[&str] = &[
@@ -130,6 +133,82 @@ impl App {
         });
         if let Some(name) = pick {
             self.task_trader = name;
+        }
+    }
+
+    /// Рівні довіри й репутація торговців: гравець вказує їх раз, бо логи гри їх не містять.
+    pub(super) fn trust_view(&mut self, ui: &mut egui::Ui) {
+        struct Row {
+            name: String,
+            level: bool,
+            reputation: bool,
+            /// Скільки квестів закрито лише через це ставлення.
+            blocked: usize,
+        }
+        let mut rows: BTreeMap<String, Row> = BTreeMap::new();
+        for t in self.tasks.data.iter().filter(|t| quests::for_faction(t, &self.progress)) {
+            for r in &t.trader_requirements {
+                let row = rows.entry(r.trader.id.clone()).or_insert_with(|| Row { name: r.trader.name.clone(), level: false, reputation: false, blocked: 0 });
+                row.level |= r.kind == "level";
+                row.reputation |= r.kind == "reputation";
+                row.blocked += usize::from(!quests::closed(t, &self.progress) && quests::trust_met(r, &self.progress) == Some(false));
+            }
+        }
+        let rank = |id: &str| ORDER.iter().position(|o| *o == id).unwrap_or(ORDER.len());
+        let mut rows: Vec<(String, Row)> = rows.into_iter().filter(|(id, r)| !id.is_empty() && (r.level || r.reputation)).collect();
+        rows.sort_by_key(|(id, _)| rank(id));
+
+        ui.label(theme::title(tr("Рівні торговців")));
+        ui.add(egui::Label::new(theme::muted(tr("Гра не пише рівень довіри й репутацію в логи. Вкажіть їх раз — і квести, до яких ще не вистачає, зникнуть з «Доступних». Рівень піднімається сам, коли ви берете квест вищого рівня."))).wrap());
+        ui.add_space(8.0);
+        let mut set: Option<(String, Trust)> = None;
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            for (id, r) in &rows {
+                let now = self.progress.trust(id);
+                let mut t = now;
+                theme::card(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal_wrapped(|ui| {
+                        super::collect::icon(&mut self.images, ui, Some(&portrait(id)), 40.0);
+                        ui.add_sized([120.0, 20.0], egui::Label::new(egui::RichText::new(&r.name).family(theme::semibold())).truncate());
+                        if r.level {
+                            ui.label(theme::small(tr("Рівень довіри")));
+                            theme::segmented(ui, &mut t.level, &[(0, "—"), (1, "1"), (2, "2"), (3, "3"), (4, "4")]);
+                            ui.add_space(8.0);
+                        }
+                        if r.reputation {
+                            ui.label(theme::small(tr("Репутація")));
+                            let mut v = t.reputation.unwrap_or(0.0);
+                            let known = t.reputation.is_some();
+                            let drag = egui::DragValue::new(&mut v)
+                                .range(-20.0..=20.0)
+                                .speed(0.01)
+                                .fixed_decimals(2)
+                                .custom_formatter(move |v, _| if known || v != 0.0 { format!("{v:.2}") } else { "—".into() });
+                            if ui.add(drag).on_hover_text(tr("Клацніть і введіть число, як у грі, напр. 0.35")).changed() {
+                                t.reputation = Some(v);
+                            }
+                            if known && theme::icon_button(ui, theme::I_CLOSE, tr("Не враховувати")).clicked() {
+                                t.reputation = None;
+                            }
+                        }
+                        if r.blocked > 0 {
+                            ui.label(theme::small(tf!("ще закрито квестів: {}", r.blocked)));
+                        }
+                    });
+                });
+                if t != now {
+                    set = Some((id.clone(), t));
+                }
+                ui.add_space(6.0);
+            }
+        });
+        if let Some((id, t)) = set {
+            self.progress.set_trust(&id, t);
+            // Рівень не може бути нижчим за той, що видно з узятих квестів.
+            quests::raise_trust(&self.tasks.data, &mut self.progress);
+            self.progress.save();
+            self.implied_sig = Default::default();
         }
     }
 

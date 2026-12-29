@@ -1,0 +1,110 @@
+# Кроки нових квестів, яких ще немає в даних tarkov.dev: текст вікі|українською|російською|точки
+# Точки: локація:x,y,z (кілька — через «;»). Зняті з мап вікі, тож показують місце, а не сантиметр.
+Hand over the item|Здати предмет|Передать предмет|
+Hand over the found items|Здати знайдені предмети|Передать найденные предметы|
+Do not attack UNTAR officers|Не нападати на бійців UNTAR|Не нападать на бойцов UNTAR|
+# Honest Review
+Scout the intersection at the village on Lighthouse|Відвідати зупинку БТР на перехресті в селі на Маяку|Посетить остановку БТР на перекрёстке в деревне на Маяке|lighthouse:-185,6,-234
+Scout the UN checkpoint at the main road on Lighthouse|Відвідати зупинку БТР біля блокпоста ООН на головній дорозі на Маяку|Посетить остановку БТР у блокпоста ООН на главной дороге на Маяке|lighthouse:21,8,122
+Scout the parking between the two main buildings at the water treatment plant on Lighthouse|Відвідати зупинку БТР на парковці між двома корпусами очисних споруд на Маяку|Посетить остановку БТР на парковке между двумя корпусами очистных сооружений на Маяке|lighthouse:-154,6,-732
+Share your feedback with the BTR Driver|Розповісти водієві БТР про свої враження|Рассказать водителю БТР о своих впечатлениях|
+# I'm Something of a BTR Myself
+Eliminate 15 Scavs with any 7.62x54R caliber weapon on Lighthouse|Убити 15 Диких на Маяку з будь-якої зброї калібру 7,62x54R|Убить 15 Диких на Маяке из любого оружия калибра 7,62x54R|
+Report back to the BTR Driver|Повернутися до водія БТР|Вернуться к водителю БТР|
+# Pay the Fare!
+Find the item in raid : Pipe grip wrench|Знайти в рейді: трубний ключ|Найти в рейде: трубный ключ|
+Find the item in raid : Ratchet wrench|Знайти в рейді: ключ-тріскачку|Найти в рейде: ключ-трещотку|
+Find the item in raid : Electric drill|Знайти в рейді: електродриль|Найти в рейде: электродрель|
+Tell Mechanic that you found transport to the icebreaker in the Boreas story chapter|розповісти Механіку, що ви знайшли транспорт до криголама (сюжетний розділ Boreas)|рассказать Механику, что вы нашли транспорт до ледокола (сюжетная глава Boreas)|
+# Make Amends
+Hand over the 4 found in raid SVDS sniper rifles|Здати 4 знайдені в рейді снайперські гвинтівки СВДС|Передать 4 найденные в рейде снайперские винтовки СВДС|
+Hand over 1,000,000 RUB to Mechanic|Передати Механіку 1,000,000 рублів|Передать Механику 1,000,000 рублей|
+Getting the Digital secure DSP radio transmitter decoded the first time|уперше декодувати цифровий захищений DSP радіопередавач|впервые декодировать цифровой защищённый DSP радиопередатчик|
+# New Beginning
+Eliminate 45 PMC operatives|Убити 45 бійців ЧВК|Убить 45 бойцов ЧВК|
+Eliminate 50 PMC operatives|Убити 50 бійців ЧВК|Убить 50 бойцов ЧВК|
+Eliminate 100 Rogues|Убити 100 Відступників|Убить 100 Отступников|
+Eliminate any boss|Убити будь-якого боса|Убить любого босса|
+Locate and neutralize any Boss with a headshot|Знайти й убити будь-якого боса пострілом у голову|Найти и убить любого босса выстрелом в голову|
+Eliminate 5 hooded men|Убити 5 людей у каптурах|Убить 5 людей в капюшонах|
+Survive and extract from The Lab|Вижити й вийти з Лабораторії|Выжить и выйти с Лаборатории|
+Survive and extract from Customs|Вижити й вийти з Таможні|Выжить и выйти с Таможни|
+Survive and extract from Reserve|Вижити й вийти з Резерву|Выжить и выйти с Резерва|
+Use the transit from Streets of Tarkov to Interchange|Перейти з Вулиць Таркова на Розв'язку|Совершить переход с Улиц Таркова на Развязку|
+Use the transit from Interchange to Customs|Перейти з Розв'язки на Таможню|Совершить переход с Развязки на Таможню|interchange:280,23,435
+Use the transit from Customs to Reserve|Перейти з Таможні на Резерв|Совершить переход с Таможни на Резерв|customs:651,2,125
+Hand over the found in raid item: BEAR operative figurine|Здати знайдений у рейді предмет: фігурка бійця BEAR|Передать найденный в рейде предмет: фигурка бойца BEAR|
+Hand over the found in raid item: Politician Mutkevich figurine|Здати знайдений у рейді предмет: фігурка депутата Муткевича|Передать найденный в рейде предмет: фигурка депутата Муткевича|
+Hand over the found in raid item: Killa figurine|Здати знайдений у рейді предмет: фігурка Кілли|Передать найденный в рейде предмет: фигурка Киллы|
+Hand over the found in raid item: Reshala figurine|Здати знайдений у рейді предмет: фігурка Решали|Передать найденный в рейде предмет: фигурка Решалы|
+Hand over the found in raid item: Ryzhy figurine|Здати знайдений у рейді предмет: фігурка Рижого|Передать найденный в рейде предмет: фигурка Рыжего|
+Hand over the found in raid item: Scav figurine|Здати знайдений у рейді предмет: фігурка Дикого|Передать найденный в рейде предмет: фигурка Дикого|
+Hand over the found in raid item: Tagilla figurine|Здати знайдений у рейді предмет: фігурка Тагілли|Передать найденный в рейде предмет: фигурка Тагиллы|
+Hand over the found in raid item: USEC operative figurine|Здати знайдений у рейді предмет: фігурка бійця USEC|Передать найденный в рейде предмет: фигурка бойца USEC|
+Hand over the found in raid item: Cultist figurine|Здати знайдений у рейді предмет: фігурка Сектанта|Передать найденный в рейде предмет: фигурка Сектанта|
+Hand over the found in raid item: Den figurine|Здати знайдений у рейді предмет: фігурка Дена|Передать найденный в рейде предмет: фигурка Дэна|
+# Сезон UNTAR Control
+Eliminate 5 Scavs on Ground Zero, Interchange, Streets of Tarkov, Customs, Woods, Shoreline or Lighthouse|Убити 5 Диких на Епіцентрі, Розв'язці, Вулицях Таркова, Таможні, Лісі, Березі чи Маяку|Убить 5 Диких на Эпицентре, Развязке, Улицах Таркова, Таможне, Лесу, Берегу или Маяке|
+Stash any Electronics or Energy Elements item at the tables near the Ural truck at the Customs transit on Interchange|Закласти будь-який предмет з електроніки чи елементів живлення на столах біля «Урала» коло переходу на Таможню (Розв'язка)|Заложить любой предмет из электроники или элементов питания на столах у «Урала» возле перехода на Таможню (Развязка)|interchange:285,23,396
+Stash any Electronics or Energy Elements item in the storage area of the UNTAR camp south of ULTRA mall on Interchange|Закласти будь-який предмет з електроніки чи елементів живлення на складі табору UNTAR на південь від ТЦ ULTRA (Розв'язка)|Заложить любой предмет из электроники или элементов питания на складе лагеря UNTAR к югу от ТЦ ULTRA (Развязка)|interchange:-130,22,244
+Stash any Electronics or Energy Elements item at the UN Checkpoint extract on Customs|Закласти будь-який предмет з електроніки чи елементів живлення біля виходу «Блокпост ООН» на Таможні|Заложить любой предмет из электроники или элементов питания у выхода «Блокпост ООН» на Таможне|customs:-336,2,-86
+Stash any Electronics or Energy Elements item in the shack at the UNTAR observation post above new gas station on Customs|Закласти будь-який предмет з електроніки чи елементів живлення в будці спостережного посту UNTAR над новою заправкою на Таможні|Заложить любой предмет из электроники или элементов питания в будке наблюдательного поста UNTAR над новой заправкой на Таможне|customs:500,12,110
+Locate and obtain the UNTAR mobile unit's intelligence reports on Woods|Знайти й забрати розвіддані мобільної групи UNTAR на Лісі (бункер на північній стежці до гори або бункер Диких біля села)|Найти и забрать разведданные мобильной группы UNTAR на Лесу (бункер на северной тропе к горе или бункер Диких у деревни)|
+Eliminate any 10 targets on Woods|Убити 10 будь-яких цілей на Лісі|Убить 10 любых целей на Лесу|
+Locate and Neutralize any 3 Bosses|Знайти й убити 3 будь-яких босів|Найти и убить 3 любых боссов|
+Stash an RB-PSP1 key or RB-PSP2 key in the lockers between the PSP Warehouse on Reserve|Закласти ключ РБ-ПСП1 або РБ-ПСП2 у шафках між складами ПСП на Резерві|Заложить ключ РБ-ПСП1 или РБ-ПСП2 в шкафчиках между складами ПСП на Резерве|
+Stash an RB-PSV1 key or RB-PSV2 key in the yellow forklift near the PSV2 Warehouse on Reserve|Закласти ключ РБ-ПСВ1 або РБ-ПСВ2 у жовтому навантажувачі біля складу ПСВ2 на Резерві|Заложить ключ РБ-ПСВ1 или РБ-ПСВ2 в жёлтом погрузчике у склада ПСВ2 на Резерве|
+Survive and extract from Reserve through the Exit to Woods|Вижити й вийти з Резерву через вихід у бік Лісу|Выжить и выйти с Резерва через выход в сторону Леса|reserve:37,-6,-222
+Find 10 Scav weapons not associated with UNTAR in raid|Знайти в рейді 10 одиниць зброї Диких, не пов'язаної з UNTAR|Найти в рейде 10 единиц оружия Диких, не связанного с UNTAR|
+Hand over the weapons|Здати зброю|Передать оружие|
+Find 10 Scav body armors not associated with UNTAR in raid|Знайти в рейді 10 бронежилетів Диких, не пов'язаних з UNTAR|Найти в рейде 10 бронежилетов Диких, не связанных с UNTAR|
+Hand over the body armors|Здати бронежилети|Передать бронежилеты|
+Find 10 Scav backpacks not associated with UNTAR in raid|Знайти в рейді 10 рюкзаків Диких, не пов'язаних з UNTAR|Найти в рейде 10 рюкзаков Диких, не связанных с UNTAR|
+Hand over the backpacks|Здати рюкзаки|Передать рюкзаки|
+Find 10 Scav chest rigs or plate carriers not associated with UNTAR in raid|Знайти в рейді 10 розвантажок чи плитоносок Диких, не пов'язаних з UNTAR|Найти в рейде 10 разгрузок или плитоносок Диких, не связанных с UNTAR|
+Hand over the chest rigs or plate carriers|Здати розвантажки чи плитоноски|Передать разгрузки или плитоноски|
+Find 10 face masks in raid|Знайти в рейді 10 масок|Найти в рейде 10 масок|
+Hand over the face masks|Здати маски|Передать маски|
+# Кінець шляху
+Find the item in raid: NODE-3 logistics hub invoices|Знайти в рейді: накладні логістичного вузла NODE-3|Найти в рейде: накладные логистического узла NODE-3|
+Find the item in raid: 2 NODE-3 facility server|Знайти в рейді 2 сервери об'єкта NODE-3|Найти в рейде 2 сервера объекта NODE-3|
+Find the item in raid: 3 Tunnel map|Знайти в рейді 3 мапи тунелів|Найти в рейде 3 карты туннелей|
+Hand over the found in raid item: 6 NODE-3 patient medical records|Здати 6 знайдених у рейді медичних карток пацієнтів NODE-3|Передать 6 найденных в рейде медицинских карт пациентов NODE-3|
+# No One Walks Away from This Business
+Mark the Trailer Park extract with an MS2000 Marker on Customs|Позначити маячком MS2000 вихід «Трейлерний парк» на Таможні|Отметить маячком MS2000 выход «Трейлерный парк» на Таможне|customs:-316,-2,-233
+Mark the Road to Customs extract with an MS2000 Marker on Shoreline|Позначити маячком MS2000 вихід «Дорога на Таможню» на Березі|Отметить маячком MS2000 выход «Дорога на Таможню» на Берегу|shoreline:-859,-42,0
+Locate and obtain Ragman's case marked by the GPS|Знайти й забрати кейс Барахольника, позначений на GPS (замкнений східний котедж на Березі)|Найти и забрать кейс Барахольщика, отмеченный на GPS (запертый восточный коттедж на Берегу)|
+Hand over the case|Здати кейс|Передать кейс|
+Eliminate 10 Scavs at the cottage village on Shoreline|Убити 10 Диких у котеджному селищі на Березі|Убить 10 Диких в коттеджном посёлке на Берегу|shoreline:94,-48,62
+# The Guiding Hand
+Investigate the Woods transit area on Reserve|Оглянути місце переходу на Ліс на Резерві|Осмотреть место перехода на Лес на Резерве|reserve:216,-6,-202
+Investigate the first guard barracks on Reserve|Оглянути першу казарму охорони на Резерві|Осмотреть первую казарму охраны на Резерве|reserve:156,-6,-232
+Investigate the second guard barracks on Reserve|Оглянути другу казарму охорони на Резерві|Осмотреть вторую казарму охраны на Резерве|reserve:189,-6,-211
+Find traces of Povodoyr at the transition areas between Lighthouse and Shoreline|Знайти сліди Поводиря біля переходу між Маяком і Берегом|Найти следы Поводыря у перехода между Маяком и Берегом|lighthouse:-338,18,-166
+Find traces of Povodoyr at the transition areas between Lighthouse and Woods|Знайти сліди Поводиря біля переходу між Лісом і Маяком|Найти следы Поводыря у перехода между Лесом и Маяком|woods:496,-17,348
+Find traces of Povodoyr at the transition areas between Customs and Reserve|Знайти сліди Поводиря біля переходу між Таможнею і Резервом|Найти следы Поводыря у перехода между Таможней и Резервом|customs:651,2,125
+Complete all three Povodyr's trials|Пройти всі три випробування Поводиря|Пройти все три испытания Поводыря|
+Stash a Killer's knife at the sandbags near the Mountain Pass exit on Lighthouse|Закласти ніж убивці біля мішків з піском коло виходу «Стежка через перевал» на Маяку|Заложить нож убийцы у мешков с песком возле выхода «Тропа через перевал» на Маяке|lighthouse:-189,41,-64
+Stash a Killer's knife at the red sand container near the Cliff Descent exit on Reserve|Закласти ніж убивці біля червоного ящика з піском коло виходу «Спуск зі скелі» на Резерві|Заложить нож убийцы у красного ящика с песком возле выхода «Спуск со скалы» на Резерве|reserve:-9,21,208
+Stash a Killer's knife at the spruce tree next to the Climber's Trail exit on Shoreline|Закласти ніж убивці біля ялини коло виходу «Стежка альпініста» на Березі|Заложить нож убийцы у ели возле выхода «Тропа альпиниста» на Берегу|shoreline:-214,-1,-362
+Eliminate 2 PMC operatives without dying on Woods, Lighthouse, or Reserve|Убити 2 бійців ЧВК, не загинувши, на Лісі, Маяку чи Резерві|Убить 2 бойцов ЧВК, не погибнув, на Лесу, Маяке или Резерве|
+Eliminate 3 any target during 22:00 to 06:00 on Woods|Убити 3 будь-які цілі з 22:00 до 06:00 на Лісі|Убить 3 любые цели с 22:00 до 06:00 на Лесу|
+Eliminate 3 any target during 22:00 to 06:00 on Interchange|Убити 3 будь-які цілі з 22:00 до 06:00 на Розв'язці|Убить 3 любые цели с 22:00 до 06:00 на Развязке|
+Eliminate 3 any target during 22:00 to 06:00 on Lighthouse|Убити 3 будь-які цілі з 22:00 до 06:00 на Маяку|Убить 3 любые цели с 22:00 до 06:00 на Маяке|
+Eliminate 3 any target during 22:00 to 06:00 on Customs|Убити 3 будь-які цілі з 22:00 до 06:00 на Таможні|Убить 3 любые цели с 22:00 до 06:00 на Таможне|
+Use the transit from Woods to End of the Line|Перейти з Лісу на Кінець шляху|Совершить переход с Леса на Конец пути|woods:-268,8,-411;woods:-157,53,-272
+Follow the symbols and find Boris|Іти за символами й знайти Бориса|Следовать за символами и найти Бориса|
+Find Boris's last message|Знайти останнє повідомлення Бориса (кімнатка під диспетчерською станції)|Найти последнее сообщение Бориса (комнатка под диспетчерской станции)|
+Investigate the place where Povodyr held his prisoners|Оглянути місце, де Поводир тримав полонених|Осмотреть место, где Поводырь держал пленных|
+Investigate Povodyr's torture room|Оглянути катівню Поводиря|Осмотреть пыточную Поводыря|
+Locate and obtain the Rostekhnadzor report on the facility beneath the mountain|Знайти й забрати звіт Ростехнагляду про об'єкт під горою (диспетчерська станції, під перекинутим столом)|Найти и забрать отчёт Ростехнадзора об объекте под горой (диспетчерская станции, под опрокинутым столом)|
+Locate and obtain a tunnel map providing direct access to the bunker|Знайти й забрати мапу тунелів з прямим проходом до бункера|Найти и забрать карту туннелей с прямым проходом в бункер|
+Hand over the report|Здати звіт|Передать отчёт|
+Locate and obtain the internal TerraGroup data on the facility|Знайти й забрати внутрішні дані TerraGroup про об'єкт (диспетчерська станції, на тумбі)|Найти и забрать внутренние данные TerraGroup об объекте (диспетчерская станции, на тумбе)|
+Hand over the data|Здати дані|Передать данные|
+Eliminate 5 Povodyr's followers|Убити 5 послідовників Поводиря|Убить 5 последователей Поводыря|
+Search the laboratory lobby on End of the Line|Обшукати вестибюль лабораторії на Кінці шляху|Обыскать вестибюль лаборатории на Конце пути|
+Search the laboratory checkpoint on End of the Line|Обшукати пропускний пункт лабораторії на Кінці шляху|Обыскать пропускной пункт лаборатории на Конце пути|
+Search the laboratory operating room on End of the Line|Обшукати операційну лабораторії на Кінці шляху|Обыскать операционную лаборатории на Конце пути|
+Locate and obtain a clue about where the documents might be|Знайти й забрати підказку, де можуть бути документи|Найти и забрать подсказку, где могут быть документы|
+Hand over the found clue|Здати знайдену підказку|Передать найденную подсказку|

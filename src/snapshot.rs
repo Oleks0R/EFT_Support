@@ -353,10 +353,51 @@ pub fn quest_pages() -> Result<std::collections::HashSet<String>, String> {
     Ok(out)
 }
 
+/// Квести `other`, яких бракує в `own`: tarkov.dev часом додає новий квест спершу лише в один режим.
+/// Справді різні для PvP і PvE квести мають позначку «[PVE ZONE]» або спільну сторінку вікі, престиж теж свій.
+fn missing_tasks(own: &Value, other: &Value, names: &Tr) -> Vec<(String, Value)> {
+    let list = |v: &Value| v["data"]["tasks"].as_object().cloned().unwrap_or_default();
+    let page = |t: &Value| t["wikiLink"].as_str().and_then(crate::photos::page_title);
+    let have = list(own);
+    let pages: std::collections::HashSet<String> = have.values().filter_map(page).collect();
+    list(other)
+        .into_iter()
+        .filter(|(id, t)| {
+            !have.contains_key(id)
+                && !t["requiredPrestige"].is_string()
+                && !names.tv(&t["name"]).contains(" ZONE]")
+                && page(t).is_some_and(|p| !pages.contains(&p))
+        })
+        .collect()
+}
+
+/// Дані квестів режиму разом з тими, що є поки лише в іншому.
+fn all_tasks(mode: &str, lang: &str) -> Result<(Value, Tr), String> {
+    let mut raw = (*file(mode, "tasks")?).clone();
+    let mut names = Tr(tr(mode, "tasks", lang)?.0.clone());
+    let other = if mode == "pve" { "regular" } else { "pve" };
+    if let (Ok(o), Ok(t)) = (file(other, "tasks"), tr(other, "tasks", lang)) {
+        let extra = missing_tasks(&raw, &o, &t);
+        if !extra.is_empty() {
+            for (k, v) in &t.0 {
+                names.0.entry(k.clone()).or_insert_with(|| v.clone());
+            }
+            if let (Some(to), Some(from)) = (raw["data"]["questItems"].as_object_mut(), o["data"]["questItems"].as_object()) {
+                for (k, v) in from {
+                    to.entry(k.clone()).or_insert_with(|| v.clone());
+                }
+            }
+            if let Some(to) = raw["data"]["tasks"].as_object_mut() {
+                to.extend(extra);
+            }
+        }
+    }
+    Ok((raw, names))
+}
+
 fn tasks(mode: &str, lang: &str) -> Result<Value, String> {
     let c = Ctx::load(mode, lang)?;
-    let raw = file(mode, "tasks")?;
-    let ttr = tr(mode, "tasks", lang)?;
+    let (raw, ttr) = all_tasks(mode, lang)?;
     let maps = file(mode, "maps")?;
     let mtr = tr(mode, "maps", lang)?;
     let all = &raw["data"]["tasks"];
@@ -475,6 +516,41 @@ fn tasks(mode: &str, lang: &str) -> Result<Value, String> {
         })
         .collect();
     Ok(Value::Array(out))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn borrows_only_missing_quests() {
+        let set = |list: &[(&str, &str, &str)]| {
+            let tasks: serde_json::Map<String, Value> =
+                list.iter().map(|(id, name, page)| (id.to_string(), json!({ "id": id, "name": name, "wikiLink": crate::photos::page_url(page) }))).collect();
+            json!({ "data": { "tasks": tasks } })
+        };
+        let own = set(&[("a", "Debut", "Debut"), ("b", "Balance [PVP ZONE]", "Balance")]);
+        let other = set(&[("a", "Debut", "Debut"), ("c", "To the Light", "To the Light"), ("d", "Balance [PVE ZONE]", "Balance"), ("e", "Other [PVE ZONE]", "Other")]);
+        let got: Vec<String> = missing_tasks(&own, &other, &Tr(HashMap::new())).into_iter().map(|x| x.0).collect();
+        assert_eq!(got, ["c"]);
+    }
+
+    /// Справжні дані: `cargo test live_missing -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn live_missing() {
+        for mode in ["regular", "pve"] {
+            let own = file(mode, "tasks").unwrap();
+            let other = if mode == "pve" { "regular" } else { "pve" };
+            let (raw, names) = all_tasks(mode, "ru").unwrap();
+            let all = raw["data"]["tasks"].as_object().unwrap();
+            println!("== {mode} + {}: {} -> {}", other, own["data"]["tasks"].as_object().unwrap().len(), all.len());
+            for (id, t) in all.iter().filter(|(id, _)| own["data"]["tasks"].get(id.as_str()).is_none()) {
+                let lost: Vec<&str> = arr(&t["taskRequirements"]).iter().filter_map(|r| r["task"].as_str()).filter(|r| !all.contains_key(*r)).collect();
+                println!("{id} {} {:?}", names.tv(&t["name"]), lost);
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- схованка

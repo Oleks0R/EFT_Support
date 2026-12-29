@@ -275,7 +275,7 @@ impl App {
         if self.key_view.all.selected.is_some() {
             egui::Panel::right("key_details")
                 .resizable(true)
-                .default_size(400.0f32.min(ui.available_width() * 0.52))
+                .default_size(400.0f32.min(ui.available_width() * 0.48))
                 .min_size(300.0)
                 .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(12)))
                 .show(ui, |ui| self.key_details(ui, &mut act));
@@ -374,11 +374,13 @@ impl App {
         let mut pick = None;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show_rows(ui, 66.0, rows.len(), |ui, range| {
             ui.spacing_mut().item_spacing.y = 4.0;
+            // У вузькому списку ціна йде в другий рядок, щоб назва вміщалася.
+            let narrow = ui.available_width() < 430.0;
             for k in &rows[range] {
                 let sel = all.selected.as_ref() == Some(&k.id);
                 let resp = theme::row(ui, sel, 66.0, |ui| {
-                    collect::icon(images, ui, k.icon.as_deref(), 44.0);
-                    let mid = (ui.available_width() - 135.0).max(60.0);
+                    collect::icon(images, ui, k.icon.as_deref(), if narrow { 32.0 } else { 44.0 });
+                    let mid = (ui.available_width() - if narrow { 4.0 } else { 135.0 }).max(60.0);
                     ui.allocate_ui(egui::vec2(mid, 62.0), |ui| {
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 2.0;
@@ -386,12 +388,20 @@ impl App {
                             let name = if own { format!("{}  {}", k.name, theme::I_DONE) } else { k.name.clone() };
                             let col = if own { GREEN } else { theme::TEXT };
                             ui.add(egui::Label::new(RichText::new(name).family(theme::semibold()).color(col)).truncate().selectable(false));
-                            ui.add(egui::Label::new(theme::small(k.where_short())).truncate().selectable(false));
+                            if narrow {
+                                let price = k.flea.map_or_else(|| tr(if k.no_flea { "не для барахолки" } else { "ключ без ціни" }).to_string(), fmt_rub);
+                                ui.add(egui::Label::new(RichText::new(format!("{price} · {}", k.where_short())).size(12.5).color(GOLD)).truncate().selectable(false));
+                            } else {
+                                ui.add(egui::Label::new(theme::small(k.where_short())).truncate().selectable(false));
+                            }
                             let (text, open) = quest_line(k, &closed, &|s| progress.story_done(s));
                             let col = if open { GOLD } else { theme::MUTED };
                             ui.add(egui::Label::new(RichText::new(text).size(12.5).color(col)).truncate().selectable(false));
                         });
                     });
+                    if narrow {
+                        return;
+                    }
                     ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
                         ui.spacing_mut().item_spacing.y = 2.0;
                         ui.add_space(8.0);
@@ -409,7 +419,7 @@ impl App {
                         }
                     });
                 });
-                if resp.clicked() {
+                if resp.on_hover_text(&k.name).clicked() {
                     pick = Some(k.id.clone());
                 }
             }
