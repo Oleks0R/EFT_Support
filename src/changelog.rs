@@ -24,6 +24,41 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.39",
+        changes: &[
+            (
+                "Квести: повернулися 19 квестів, які зникли з PvP, зокрема «На світло» і «Загладити провину».",
+                "Quests: 19 quests that had disappeared from PvP are back, including “To the Light” and “Make Amends”.",
+                "Квесты: вернулись 19 квестов, которые пропали из PvP, в том числе «На свет» и «Загладить вину».",
+            ),
+            (
+                "Квести: лічильник «+» і «−» біля кроків, де треба вбити чи принести кілька. Набралося — крок позначається сам.",
+                "Quests: a “+” and “−” counter at steps that need several kills or items. When the number is reached, the step is marked by itself.",
+                "Квесты: счётчик «+» и «−» у шагов, где нужно убить или принести несколько. Набралось — шаг отмечается сам.",
+            ),
+            (
+                "Квести: кнопка «Рівні торговців». Вкажіть рівні довіри й репутацію — і «Доступні» покаже лише те, що справді можна взяти.",
+                "Quests: the “Trader levels” button. Set loyalty levels and reputation, and “Available” hides quests you cannot take yet.",
+                "Квесты: кнопка «Уровни торговцев». Укажите уровни лояльности и репутацию — и «Доступные» скроет квесты, которые ещё нельзя взять.",
+            ),
+            (
+                "Нові квести з вікі: кроки перекладено українською та російською, для більшості є приблизні точки на мапі.",
+                "New quests from the wiki: steps are translated into Ukrainian and Russian, and most have approximate points on the map.",
+                "Новые квесты с вики: шаги переведены на украинский и русский, для большинства есть примерные точки на карте.",
+            ),
+            (
+                "Резервні копії прогресу: щодня, з автоматичним відновленням, якщо файл пошкодиться. Відновити вручну можна в налаштуваннях.",
+                "Progress backups: made daily, with automatic recovery if the file gets damaged. You can restore one by hand in the settings.",
+                "Резервные копии прогресса: ежедневно, с автоматическим восстановлением, если файл повредится. Восстановить вручную можно в настройках.",
+            ),
+            (
+                "План рейду коротший: квести без точок на мапі зібрано в одну картку. Мапи, ключі та квести краще вміщаються у вузьке вікно.",
+                "A shorter raid plan: quests without points on the map are gathered in one card. Maps, keys and quests fit narrow windows better.",
+                "План рейда короче: квесты без точек на карте собраны в одну карточку. Карты, ключи и квесты лучше помещаются в узкое окно.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.38",
         changes: &[(
             "Квести: у кроках видно, скільки треба вбити чи принести, — в описі квесту, у плані рейду та на екрані рейду.",
