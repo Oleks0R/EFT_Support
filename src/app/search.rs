@@ -90,11 +90,13 @@ impl App {
             self.tasks
                 .data
                 .iter()
-                .filter(|t| quests::for_faction(t, &self.progress))
                 .filter_map(|t| {
                     let s = score(q, &t.name, self.alt_tasks.get(&t.id))?;
                     let (_, _, label) = state_look(quests::state(t, &self.progress, level));
-                    let detail = format!("{} · {}", t.trader.name, label);
+                    let mut detail = format!("{} · {}", t.trader.name, label);
+                    if !quests::for_faction(t, &self.progress) {
+                        detail = format!("{detail} · {}", tf!("лише для {}", t.faction_name.to_uppercase()));
+                    }
                     Some((s, Hit { target: Target::Quest(t.id.clone()), name: t.name.clone(), detail }))
                 })
                 .collect(),

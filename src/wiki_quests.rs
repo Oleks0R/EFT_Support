@@ -24,6 +24,15 @@ const PREFIX: &str = "wiki:";
 /// Російська вікі: лише там записано id квестів з гри.
 const API_RU: &str = "https://escapefromtarkov.fandom.com/ru/api.php";
 const STEPS: &str = include_str!("wiki_steps.txt");
+/// Назви з гри для квестів, у яких ще немає сторінки в російській вікі.
+const TITLES: &[(&str, &str)] = &[
+    ("Cheer Up (2026)", "Точка опоры"),
+    ("Christmas Dinner (2026)", "Новогодний стол"),
+    ("Holiday Beyond the Means (2026)", "Праздник не по средствам"),
+    ("No One Walks Away from This Business", "Из этого бизнеса не уходят"),
+    ("The Guiding Hand - Failed Retreat", "На поводу. Сорванный отход"),
+    ("The Guiding Hand - Trails", "На поводу. Тропы"),
+];
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Page {
@@ -136,6 +145,26 @@ struct Step {
     text: String,
     links: Vec<String>,
     optional: bool,
+    /// Скільки треба в сезонному режимі, якщо не стільки ж (0 — так само).
+    seasonal: i64,
+}
+
+/// «Hand over 5 (2 in PvP S) found…» → («Hand over 5 found…», 2).
+fn split_seasonal(text: &str) -> (String, i64) {
+    let cut = || {
+        let (head, rest) = text.split_once(" (")?;
+        let (inside, tail) = rest.split_once(")")?;
+        Some((format!("{head}{tail}"), inside.strip_suffix(" in PvP S")?.trim().parse().ok()?))
+    };
+    cut().unwrap_or_else(|| (text.to_string(), 0))
+}
+
+/// Рік у назві потрібен лише вікі: «Точка опоры (2026)».
+fn without_year(title: &str) -> &str {
+    match title.rsplit_once(" (") {
+        Some((name, y)) if y.len() == 5 && y.starts_with("20") => name,
+        _ => title,
+    }
 }
 
 pub fn is_wiki(id: &str) -> bool {
@@ -164,7 +193,12 @@ fn amount(s: &str) -> Option<i64> {
 /// Квест зі сторінки вікі; `None` — це не квест EFT або його вже немає в грі.
 fn parse(title: &str, text: &str) -> Option<Page> {
     // Непарні лапки в назві — помилково створений дублікат сторінки.
-    if text.contains("{{Historical") || text.contains("{{Event content") || title.matches('"').count() % 2 == 1 {
+    if text.contains("{{Historical") || title.matches('"').count() % 2 == 1 {
+        return None;
+    }
+    // Квести подій: лише цьогорічні (з роком у назві) та сезонні, решта — недоглянуті старі сторінки й Arena.
+    let season = text.contains("Must be playing in the [[Season");
+    if text.contains("{{Event content") && !season && without_year(title) == title {
         return None;
     }
     let body = &text[text.find("{{Infobox quest")?..];
@@ -197,8 +231,10 @@ fn parse(title: &str, text: &str) -> Option<Page> {
             let item = item.trim_start_matches('*').trim();
             if section == "objectives" && !item.is_empty() {
                 let text = plain(item);
-                let short = text.trim_start_matches("(Optional)").trim().to_string();
-                steps.push(Step { optional: short.len() < text.len(), text: short, links: links(item) });
+                let short = text.trim_start_matches("(Optional)").trim();
+                let optional = short.len() < text.len();
+                let (text, seasonal) = split_seasonal(short);
+                steps.push(Step { optional, text, links: links(item), seasonal });
             } else if section == "requirements" && !item.contains("Must be playing in the [[Season") {
                 needs.push(plain(item).trim_end_matches('.').to_string());
             } else if section == "rewards" && experience == 0 && (item.contains("[[EXP]]") || item.contains("[[Experience]]")) {
@@ -232,7 +268,7 @@ fn parse(title: &str, text: &str) -> Option<Page> {
         next: links(field("leads to")),
         loyalty: number(field("ll requirement")).unwrap_or(0),
         experience,
-        season: text.contains("Must be playing in the [[Season"),
+        season,
         steps,
         ..Default::default()
     })
@@ -413,12 +449,15 @@ pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader
             // Власного id вікі не має: текст кроку в межах квесту — досить сталий ключ.
             id: s.text.clone(),
             r#type: kind.into(),
-            description: say(&s.text, p.steps_ru.get(n), lang),
+            description: match (season && s.seasonal > 0, amount(&s.text)) {
+                (true, Some(all)) => say(&s.text, p.steps_ru.get(n), lang).replacen(&all.to_string(), &s.seasonal.to_string(), 1),
+                _ => say(&s.text, p.steps_ru.get(n), lang),
+            },
             zones,
             optional: s.optional,
             maps: on,
             count: match amount(&s.text) {
-                Some(n) if give || matches!(kind, "shoot" | "findItem") => n,
+                Some(n) if give || matches!(kind, "shoot" | "findItem") => if season && s.seasonal > 0 { s.seasonal } else { n },
                 _ => i64::from(give),
             },
             found_in_raid: give && low.contains("in raid"),
@@ -427,7 +466,11 @@ pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader
         }
     };
     let id = |p: &Page| if p.node.is_empty() { format!("{PREFIX}{}", p.title) } else { p.node.clone() };
-    let name = |p: &Page| if lang == "ru" && !p.title_ru.is_empty() { p.title_ru.clone() } else { p.title.clone() };
+    let name = |p: &Page| {
+        let known = || TITLES.iter().find(|x| x.0 == p.title).map(|x| x.1);
+        let ru = (lang == "ru").then(|| Some(p.title_ru.as_str()).filter(|t| !t.is_empty()).or_else(known)).flatten();
+        without_year(ru.unwrap_or(&p.title)).to_string()
+    };
     let ours: HashMap<&str, Named> = pages.iter().map(|p| (p.title.as_str(), Named { id: id(p), name: name(p) })).collect();
     pages
         .iter()
@@ -437,8 +480,6 @@ pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader
                 .find(|t| t.normalized_name == slug(&p.trader))
                 .map(|t| Named { id: t.id.clone(), name: t.name.clone() })
                 .unwrap_or_else(|| Named { id: String::new(), name: p.trader.clone() });
-            // Ланцюжок «The Guiding Hand» гра відкриває під час сюжетного розділу «Tour».
-            let tour = p.title == "The Guiding Hand - Failed Retreat";
             let named = |t: &String| match real.get(t) {
                 Some((id, name)) => Some(Named { id: id.to_string(), name: name.to_string() }),
                 None => ours.get(t.as_str()).cloned(),
@@ -460,9 +501,8 @@ pub fn build(pages: &[Page], tasks: &[Task], maps: &[MapInfo], traders: &[Trader
                 experience: p.experience,
                 faction_name: "Any".into(),
                 min_player_level: p.level[usize::from(mode == "pve")],
-                story_gated: tour || p.prestige > 0 || !p.condition.is_empty(),
+                story_gated: p.prestige > 0 || !p.condition.is_empty(),
                 extra: match p.condition.as_str() {
-                    _ if tour => "tour".into(),
                     "" => String::new(),
                     text => format!("{PREFIX}{}", say(text, None, lang)),
                 },
@@ -564,7 +604,7 @@ mod tests {
         assert_eq!((amount("Hand over the V3 drive"), amount("Hand over 1,000,000 RUB")), (None, Some(1_000_000)));
         let real = HashSet::from(["Immunity".to_string()]);
         assert!(known("Immunity (quest)", &real) && !known("Honest Review", &real));
-        assert!(parse("Event", &format!("{{{{Event content}}}}\n{LAY}")).is_none());
+        assert!(parse("Event", &format!("{{{{Event content}}}}\n{}", LAY.replace("Must be playing", ""))).is_none());
     }
 
     /// Справжня вікі: `cargo test live_wiki -- --ignored --nocapture`.
@@ -605,6 +645,22 @@ mod tests {
         assert!(migrate(&mut p, &[], &pages) && p.is_done(&node));
         let known = [Task { id: node, ..Default::default() }];
         assert_eq!(build(&pages, &known, &[], &[], &[], "seasonal", "ru").len(), 1, "tarkov.dev уже має цей квест");
+    }
+
+    #[test]
+    fn reads_event_quests() {
+        let page = "{{Event content}}\n{{Infobox quest\n|given by =[[Prapor]]\n}}\n==Objectives==\n* Hand over 5 (2 in PvP S) found in raid items: [[Can of green peas]]";
+        let p = parse("Christmas Dinner (2026)", page).unwrap();
+        assert_eq!((p.steps[0].text.as_str(), p.steps[0].seasonal), ("Hand over 5 found in raid items: Can of green peas", 2));
+        assert!(parse("Afterparty", page).is_none(), "стара сторінка події");
+        assert!(parse("Christmas Dinner (2024)", &format!("{{{{Historical content}}}}{page}")).is_none());
+        let pages = [p];
+        let one = |mode: &str, lang: &str| build(&pages, &[], &[], &[], &[], mode, lang).remove(0);
+        assert_eq!(one("regular", "ru").name, "Новогодний стол");
+        assert_eq!(one("regular", "en").name, "Christmas Dinner");
+        let text = one("seasonal", "en").objectives[0].description.clone();
+        assert!(text.contains(" 2 ") && !text.contains('5'), "{text}");
+        assert_eq!(split_seasonal("Fuel tank (100% resource)").1, 0);
     }
 
     #[test]

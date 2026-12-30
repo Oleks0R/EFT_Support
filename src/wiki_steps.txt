@@ -108,3 +108,36 @@ Search the laboratory checkpoint on End of the Line|Обшукати пропу�
 Search the laboratory operating room on End of the Line|Обшукати операційну лабораторії на Кінці шляху|Обыскать операционную лаборатории на Конце пути|
 Locate and obtain a clue about where the documents might be|Знайти й забрати підказку, де можуть бути документи|Найти и забрать подсказку, где могут быть документы|
 Hand over the found clue|Здати знайдену підказку|Передать найденную подсказку|
+# Нові формулювання вікі
+Locate and neutralize any 3 Bosses|Знайти й убити 3 будь-яких босів|Найти и убить 3 любых боссов|
+Eliminate 10 Scavs on Shoreline|Убити 10 Диких на Березі|Убить 10 Диких на Берегу|
+Purchase and equip a UNTAR radio|Купити й спорядити рацію UNTAR|Купить и надеть рацию UNTAR|
+Stash any energy element item at the tables near the Ural truck at the Customs transit on Interchange|Закласти будь-який елемент живлення на столах біля «Урала» коло переходу на Таможню (Розв'язка)|Заложить любой элемент питания на столах у «Урала» возле перехода на Таможню (Развязка)|interchange:285,23,396
+Stash any energy element item in the storage area of the UNTAR camp south of ULTRA mall on Interchange|Закласти будь-який елемент живлення на складі табору UNTAR на південь від ТЦ ULTRA (Розв'язка)|Заложить любой элемент питания на складе лагеря UNTAR к югу от ТЦ ULTRA (Развязка)|interchange:-130,22,244
+Stash any energy element item at the UN Checkpoint extract on Customs|Закласти будь-який елемент живлення біля виходу «Блокпост ООН» на Таможні|Заложить любой элемент питания у выхода «Блокпост ООН» на Таможне|customs:-336,2,-86
+Stash any energy element item in the shack at the UNTAR observation post above new gas station on Customs|Закласти будь-який елемент живлення в будці спостережного посту UNTAR над новою заправкою на Таможні|Заложить любой элемент питания в будке наблюдательного поста UNTAR над новой заправкой на Таможне|customs:500,12,110
+# Новорічні квести
+Hand over 5 found in raid items: Salty Dog beef sausage|Здати 5 знайдених у рейді: палка яловичої ковбаси «Солоний Пес»|Передать 5 найденных в рейде: палка говяжьей колбасы «Соленый Пёс»|
+Hand over 5 found in raid items: Can of green peas|Здати 5 знайдених у рейді: банка зеленого горошку|Передать 5 найденных в рейде: банка зеленого горошка|
+Hand over 5 found in raid items: Jar of DevilDog mayo|Здати 5 знайдених у рейді: банка майонезу DevilDog|Передать 5 найденных в рейде: банка майонеза DevilDog|
+Hand over 1 found in raid item: Bottle of Tarkovskaya vodka|Здати 1 знайдену в рейді: пляшка горілки «Тарковська»|Передать 1 найденную в рейде: бутылка водки «Тарковская»|
+Hand over 1 found in raid item: Bottle of Dan Jackiel whiskey|Здати 1 знайдену в рейді: пляшка віскі Dan Jackiel|Передать 1 найденную в рейде: бутылка виски Dan Jackiel|
+Hand over 3 found in raid items: Jar of pickles|Здати 3 знайдені в рейді: банка з огірками|Передать 3 найденные в рейде: банка с огурцами|
+Christmas Tree level 1|Збудувати в схованці новорічну ялинку 1 рівня|Построить в убежище новогоднюю ёлку 1 уровня|
+Eliminate 10 PMC operatives while dressed as Ded Moroz or Santa (hat and beard)|Убити 10 бійців ЧВК у костюмі Діда Мороза чи Санти (шапка й борода)|Убить 10 бойцов ЧВК в костюме Деда Мороза или Санты (шапка и борода)|
+Eliminate 5 Scavs in the forest area during 22:00-10:00 on Woods|Убити 5 Диких у лісовій зоні з 22:00 до 10:00 на Лісі|Убить 5 Диких в лесной зоне с 22:00 до 10:00 на Лесу|
+Eliminate 5 Scavs in the forest area during 22:00-10:00 on Shoreline|Убити 5 Диких у лісовій зоні з 22:00 до 10:00 на Березі|Убить 5 Диких в лесной зоне с 22:00 до 10:00 на Берегу|
+Eliminate 5 Scavs in the forest area during 22:00-10:00 on Lighthouse|Убити 5 Диких у лісовій зоні з 22:00 до 10:00 на Маяку|Убить 5 Диких в лесной зоне с 22:00 до 10:00 на Маяке|
+Eliminate 5 Scavs in the forest area during 22:00-10:00 on Customs|Убити 5 Диких у лісовій зоні з 22:00 до 10:00 на Таможні|Убить 5 Диких в лесной зоне с 22:00 до 10:00 на Таможне|
+# Зимові квести сезону
+Assemble and hand over an HK G36 with a SilencerCo Hybrid 46 suppressor, Walther MRS reflex sight, and black Magpul RVG foregrip|Зібрати й здати HK G36 з глушником SilencerCo Hybrid 46, прицілом Walther MRS і чорною рукояткою Magpul RVG|Собрать и передать HK G36 с глушителем SilencerCo Hybrid 46, прицелом Walther MRS и чёрной рукояткой Magpul RVG|
+Hand over any UNTAR helmet|Здати будь-який шолом UNTAR|Передать любой шлем UNTAR|
+Hand over any UNTAR body armor|Здати будь-який бронежилет UNTAR|Передать любой бронежилет UNTAR|
+Hand over any 10 found in raid medicine items|Здати 10 будь-яких медичних предметів, знайдених у рейді|Передать 10 любых медицинских предметов, найденных в рейде|
+Hand over the item: Expeditionary fuel tank (100% resource)|Здати експедиційну паливну каністру (ресурс 100%)|Передать экспедиционную топливную канистру (ресурс 100%)|
+Hand over the item: Metal fuel tank (100% resource)|Здати металеву паливну каністру (ресурс 100%)|Передать металлическую топливную канистру (ресурс 100%)|
+Hand over any 7 found in raid backpacks|Здати 7 будь-яких рюкзаків, знайдених у рейді|Передать 7 любых рюкзаков, найденных в рейде|
+Eliminate 30 Scavs while using 5.56x45 caliber weapons|Убити 30 Диких зі зброї калібру 5,56x45|Убить 30 Диких из оружия калибра 5,56x45|
+Hand over any 5 5.45x39, 7.62x39, or 7.62x54R ammo packs|Здати 5 будь-яких пачок набоїв 5,45x39, 7,62x39 чи 7,62x54R|Передать 5 любых пачек патронов 5,45x39, 7,62x39 или 7,62x54R|
+Hand over any 5 found in raid canned food|Здати 5 будь-яких консервів, знайдених у рейді|Передать 5 любых консервов, найденных в рейде|
+Locate and neutralize Kaban|Знайти й убити Кабана|Найти и убить Кабана|

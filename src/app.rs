@@ -426,6 +426,9 @@ impl App {
         if let Some(m) = arg("--map") {
             app.selected_map = Some(m);
         }
+        if let Some(q) = arg("--quest-query") {
+            app.task_query = q;
+        }
         app.live.raid = args.iter().any(|a| a == "--raid-screen");
         if args.iter().any(|a| a == "--loot") {
             app.live.view.shown.insert(crate::mapview::LayerKind::Loot);
@@ -610,6 +613,7 @@ impl App {
         if self.tasks.data.is_empty() {
             return;
         }
+        crate::quest_fixes::apply(&mut self.tasks.data, &self.progress.lang);
         let new = wiki::build(&self.wiki_quests, &self.tasks.data, &self.maps.data, &self.traders.data, &self.items.data, &self.progress.game_mode, &self.progress.lang);
         if wiki::migrate(&mut self.progress, &self.tasks.data, &self.wiki_quests) {
             self.progress.save();
@@ -1543,11 +1547,12 @@ impl App {
                 let q = fold(self.task_query.trim());
                 let level = self.progress.level();
                 let show_all = self.progress.quests_all;
-                let list: Vec<&Task> = self
+                let mut list: Vec<&Task> = self
                     .tasks
                     .data
                     .iter()
-                    .filter(|t| quests::for_faction(t, &self.progress))
+                    // Пошук за назвою знаходить будь-який квест: і виконаний, і закритий, і іншої фракції.
+                    .filter(|t| !q.is_empty() || quests::for_faction(t, &self.progress))
                     .filter(|t| name_matches(&q, &t.id, &t.name, "", &self.alt_tasks))
                     .filter(|t| self.task_trader.is_empty() || t.trader.name == self.task_trader)
                     .filter(|t| {
@@ -1559,6 +1564,9 @@ impl App {
                     })
                     .filter(|t| !self.kappa_only || t.kappa_required)
                     .filter(|t| {
+                        if !q.is_empty() {
+                            return true;
+                        }
                         match quests::state(t, &self.progress, level) {
                             State::Done => self.progress.show_done_quests,
                             State::Active | State::Available => true,
@@ -1568,6 +1576,12 @@ impl App {
                     })
                     .collect();
 
+                if !q.is_empty() {
+                    list.sort_by_key(|t| {
+                        let open = matches!(quests::state(t, &self.progress, level), State::Active | State::Available);
+                        (!quests::for_faction(t, &self.progress), !open)
+                    });
+                }
                 ui.label(theme::small(tf!("Квестів: {}", list.len())));
                 let known: BTreeSet<&str> = self.tasks.data.iter().map(|t| t.id.as_str()).collect();
                 let unknown = self
@@ -1598,7 +1612,7 @@ impl App {
                                 ui.vertical(|ui| {
                                     ui.spacing_mut().item_spacing.y = 0.0;
                                     let mut name = RichText::new(&t.name);
-                                    if matches!(st, State::Done | State::Locked | State::Failed) {
+                                    if matches!(st, State::Done | State::Locked | State::Failed) || !quests::for_faction(t, progress) {
                                         name = name.color(theme::MUTED);
                                     }
                                     ui.add(egui::Label::new(name).truncate());
@@ -1607,6 +1621,9 @@ impl App {
                                     } else {
                                         t.trader.name.clone()
                                     };
+                                    if !quests::for_faction(t, progress) {
+                                        info = format!("{info} · {}", tf!("лише для {}", t.faction_name.to_uppercase()));
+                                    }
                                     let trust = if st == State::Available { quests::unproven_trust(t, all_tasks, progress) } else { Vec::new() };
                                     if !trust.is_empty() {
                                         info = format!("{info} · {}", tr("звірте довіру"));

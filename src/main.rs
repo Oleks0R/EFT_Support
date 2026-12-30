@@ -29,6 +29,7 @@ mod profile;
 mod wiki_quests;
 mod market;
 mod tray;
+mod quest_fixes;
 mod quests;
 mod tiers;
 mod raidlog;
