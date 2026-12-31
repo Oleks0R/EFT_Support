@@ -1,0 +1,267 @@
+# Що за дверима, які відкриває ключ. Переказ за Escape from Tarkov Wiki (CC BY-NC-SA), 31.12.2026.
+# =код | вид (c — контейнер, l — вид луту) | українською | English | по-русски
+# id ключа | коди через пробіл: «2*wb62» — два ящики, «#id» — предмет, що може з'явитися, «:205» — далі про кімнату 205
+# !id ключа | примітка українською | English | по-русски
+=wb44|c|збройовий ящик 4×4|weapon box 4×4|оружейный ящик 4×4
+=wb62|c|збройовий ящик 6×2|weapon box 6×2|оружейный ящик 6×2
+=wb64|c|збройовий ящик 6×4|weapon box 6×4|оружейный ящик 6×4
+=wb66|c|збройовий ящик 6×6|weapon box 6×6|оружейный ящик 6×6
+=rack|c|стійка зі зброєю|weapon rack|стойка с оружием
+=locker|c|збройова шафа|weapon locker|оружейный шкаф
+=nade|c|ящик із гранатами|grenade box|ящик с гранатами
+=ammobox|c|ящик із набоями|ammo box|ящик с патронами
+=bag|c|спортивна сумка|sports bag|спортивная сумка
+=toolbox|c|ящик з інструментами|toolbox|ящик с инструментами
+=jacket|c|куртка|jacket|куртка
+=drawer|c|тумба|drawer|тумба
+=safe|c|сейф|safe|сейф
+=banksafe|c|банківський сейф|bank safe|банковский сейф
+=bankcash|c|банківська каса|bank cash register|банковская касса
+=cash|c|каса|cash register|касса
+=medcase|c|медичний кейс|medcase|медицинский кейс
+=medbag|c|медична сумка|medbag|медицинская сумка
+=medcrate|c|ящик із медициною|medical supply crate|ящик с медициной
+=pc|c|системний блок|PC block|системный блок
+=crate|c|дерев'яний ящик|wooden crate|деревянный ящик
+=tech|c|технічний ящик|technical supply crate|технический ящик
+=ration|c|ящик із пайками|ration supply crate|ящик с пайками
+=suitcase|c|пластикова валіза|plastic suitcase|пластиковый чемодан
+=body|c|тіло|dead body|тело
+=val|l|цінності|valuables|ценности
+=food|l|їжа та напої|food and drinks|еда и напитки
+=money|l|гроші|money|деньги
+=stim|l|стимулятори|stimulants|стимуляторы
+=med|l|медицина|medical supplies|медицина
+=mods|l|модулі зброї|weapon mods|модули оружия
+=elec|l|електроніка|electronics|электроника
+=ammo|l|набої|ammo|патроны
+=cards|l|ключі та ключ-карти|keys and keycards|ключи и ключ-карты
+=plates|l|бронепластини|armor plates|бронепластины
+=energy|l|елементи живлення|energy elements|элементы питания
+=fuel|l|пальне й горючі матеріали|fuel and flammables|топливо и горючие материалы
+=tools|l|інструменти|tools|инструменты
+=misc|l|господарські та будівельні товари|household and building materials|хозяйственные и строительные товары
+=info|l|інформаційні предмети|info items|информационные предметы
+=cont|l|кейси й контейнери|cases and containers|кейсы и контейнеры
+=guns|l|зброя|weapons|оружие
+=armor|l|броня, шоломи та навушники|armor, helmets and headsets|броня, шлемы и наушники
+=poster|l|плакати|posters|плакаты
+=rare|l|рідкісний лут|rare loot|редкий лут
+6582dbe43a2e5248357dbe9a|val food misc elec medbag pc #6582dbf0b8d7830efc45016f
+63a3a93f8a56922e82001f5d|2*wb62 val guns cont money cards
+6a33c17933cff6b88c08902e|elec
+63a39e49cd6db0635c1975fc|2*drawer safe
+6398fd8ad3de3849057f5128|crate bag toolbox elec val
+64ccc1fe088064307e14a6f7|safe pc jacket 2*drawer bag val misc food
+69bb3ec9f609db77390b0e1a|:12 elec med food :15 elec food bag :16 med stim food :18 val food bag :19 info :22 val food bag :23 val elec food bag :27 food
+69bb3e54d6c67f6265004ab9|bag val food med stim
+63a397d3af870e651d58e65b|tech crate 2*wb62 wb66 wb64 pc mods misc
+63a399193901f439517cafb6|2*drawer pc val
+68c165f1903341d88b092b2a|2*bag pc 2*toolbox 2*safe locker val med ammo food misc :bedroom val bag safe
+63a39fdf1e21260da44a0256|nade wb66 wb62 mods
+63a39fc0af870e651d58e6ae|val elec stim
+6761a6f90575f25e020816a4|2*wb66 bag 2*drawer 2*safe #5c12613b86f7743bbe2c3f76
+69bb3f278af9f360ee010a7a|2*pc elec
+69bb3f7df94327bc0f0230c9|medbag med stim #5c0530ee86f774697952d952 #69bb4673d6c67f6265004aca
+64ccc1d4a0f13c24561edf27|val elec food ammo
+64ccc1f4ff54fb38131acf27|val elec med stim
+63a71e922b25f7513905ca20|val food ammo misc
+63a71e86b7f4570d3a293169|pc elec misc
+64ccc1ec1779ad6ba200a137|val elec
+63a71e781031ac76fe773c7d|val
+63a39c7964283b5e9c56b280|guns mods ammo 2*pc safe
+62987cb98081af308d7558c8|safe drawer pc wb44 ammo elec food med val
+63a39cb1c9b3aa4b61683ee2|2*jacket medcase bag med
+61a64428a8c6aa1b795f0ba1|medcase body toolbox med val food guns
+679bab714e9ca6b3d80586b4|val cont
+5a0eb6ac86f7743124037a28|#5c1d0d6d86f7744bb2683e1f pc 3*bag 2*locker 2*safe jacket val food money misc guns
+68e96180901b9b10270f1eed|food
+59136a4486f774447a1ed172|#5780cf7f2459777de4559322 #591383f186f7744a4c5edcf3 #591382d986f774465a6413a7 #5914578086f774123569ffa4 #5672c92d4bdc2d180f8b4567 #59148c8a86f774197930e983 #5780cf9e2459777df90dcb73 #593aa4be86f77457f56379f8 #5780cf722459777a5108b9a1 #5780cf692459777de4559321 #5913611c86f77479e0084092 #5780d0532459777a5108b9a2 rack wb64 2*ammobox mods
+664d4b0103ef2c61246afb56|money val food mods body guns armor
+5938994586f774523a425196|food
+591383f186f7744a4c5edcf3|toolbox 2*jacket
+591382d986f774465a6413a7|safe food misc
+5914578086f774123569ffa4|drawer pc money ammo
+59136e1e86f774432f15d133|safe #590c621186f774138d11ea29 #5b43575a86f77424f443fe62 #5d1b36a186f7742523398433 #590c645c86f77412b01304d9 #5733279d245977289b77ec24 #5c12613b86f7743bbe2c3f76 val
+59387a4986f77401cc236e62|medcase safe pc
+5672c92d4bdc2d180f8b4567|2*jacket #5910968f86f77425cf569c32 guns food med
+5938504186f7740991483f30|2*bag
+59148c8a86f774197930e983|locker
+5938603e86f77435642354f4|#5448fee04bdc2dbc018b4567 #5c0fa877d174af02a012e1cf #5d1b385e86f774252167b98a #5d1b33a686f7742523398398 #6a3557f841667bc4bb00fea4 #60098b1705871270cd5352a1
+5780cf942459777df90dcb72|safe ammo #5938504186f7740991483f30
+5780cf9e2459777df90dcb73|guns mods
+5780cfa52459777dfb276eb1|#591afe0186f77431bd616a11 jacket bag money
+593aa4be86f77457f56379f8|guns crate #5c12613b86f7743bbe2c3f76
+5780cda02459777b272ede61|money poster guns
+5780cf722459777a5108b9a1|money
+5780cf7f2459777de4559322|val guns cont money cards
+5780cf692459777de4559321|money guns
+68e95d71a3d110355b03e529|food drawer
+5ad5db3786f7743568421cce|2*medbag bag jacket med val #5c052e6986f7746b207bc3c9 #5c0530ee86f774697952d952
+5448ba0b4bdc2d02308b456c|#5938144586f77473c2087145 jacket
+63a39667c9b3aa4b61683e98|5*pc bag val food misc energy
+63a71ed21031ac76fe773c7f|jacket 3*drawer safe 2*pc
+59136f6f86f774447a1ed173|nade
+5780d0652459777df90dcb74|safe guns #5913877a86f774432f15d444 money ammo wb44
+5913877a86f774432f15d444|medbag medcase
+664d3dd590294949fe2d81b7|#5c1d0dc586f7744baf2e7b79 #5d80ca9086f774403a401e40 plates ammo 2*jacket bag guns armor
+5a0ea64786f7741707720468|medbag medcase bag #5c0530ee86f774697952d952 #57347ca924597744596b4e71 money med elec
+5a144bdb86f7741d374bbde0|:205 2*medcase bag locker money :206 #5c1d0efb86f7744baf2e7b7b 2*wb62 2*wb44 guns rare med
+5a0ee4b586f7743698200d22|:206 #5c1d0efb86f7744baf2e7b7b 2*wb62 2*wb44 guns rare med :205 2*medcase bag locker money
+5a13f24186f77410e57c5626|:222 #59faff1d86f7746c51718c9c guns wb64 rack nade toolbox val :226 wb64 #5c0530ee86f774697952d952 guns money food med :balcony locker
+5a13f35286f77413ef1436b0|:226 wb64 #5c0530ee86f774697952d952 guns money food med :222 #59faff1d86f7746c51718c9c guns wb64 rack nade toolbox val :balcony locker
+5a145d4786f7744cbb6f4a12|:306 #5c0530ee86f774697952d952 guns #544a5cde4bdc2d39388b456b 4*pc wb44 rare money :308 rack guns medcase money
+5a145d7b86f7744cbb6f4a13|:306 #5c0530ee86f774697952d952 guns #544a5cde4bdc2d39388b456b 4*pc wb44 rare money :308 rack guns medcase money
+5a0eec9686f77402ac5c39f2|2*bag val
+5a0eecf686f7740350630097|:313 #5c0530ee86f774697952d952 wb64 medbag med money :314 wb62 guns med mods money
+5a0eed4386f77405112912aa|:314 wb62 guns med mods money :313 #5c0530ee86f774697952d952 wb64 medbag med mods money
+5a145ebb86f77458f1796f05|#5c1d0efb86f7744baf2e7b7b wb64 wb62 medbag guns mods
+5a0eee1486f77402aa773226|:328 #5c0530ee86f774697952d952 #57347ca924597744596b4e71 elec guns pc bag mods money :room money
+5eff09cd30a7dc22fd1ddfed|pc suitcase med val #5c0530ee86f774697952d952 #57347ca924597744596b4e71
+5a0ea79b86f7741d4a35298e|:~227 misc tools money jacket :~327 misc tools
+5a0dc45586f7742f6b0b73e3|med money #5c0530ee86f774697952d952 #5c1d0c5f86f7744bb2683cf0
+5a0dc95c86f77452440fc675|#5c1d0d6d86f7744bb2683e1f #5c1d0c5f86f7744bb2683cf0 food 2*bag
+5a144dfd86f77445cb5a0982|:203 #5c1d0efb86f7744baf2e7b7b #5c0530ee86f774697952d952 guns medbag medcase wb62 toolbox bag med money :205 #5c0530ee86f774697952d952 #57347ca924597744596b4e71 toolbox medcase med food
+5a0ec6d286f7742c0b518fb5|:205 #5c0530ee86f774697952d952 #57347ca924597744596b4e71 toolbox medcase med food :203 #5c1d0efb86f7744baf2e7b7b #5c0530ee86f774697952d952 guns medbag medcase wb62 toolbox bag med money
+5a0ee30786f774023b6ee08f|wb62 2*wb44 2*nade guns elec med food mods #5c0530ee86f774697952d952
+5a13eebd86f7746fd639aa93|:218 #5c1d0efb86f7744baf2e7b7b 2*locker 2*crate guns money food ammo :221 wb64 guns money med :222 3*bag 2*medbag guns money
+5a13ef0686f7746e5a411744|#5c1d0c5f86f7744bb2683cf0 locker wb64 armor guns money ammo med
+5a0ee34586f774023b6ee092|wb44 2*wb62 crate val med money
+5a0ee37f86f774023657a86f|:221 wb64 guns money med :222 3*bag 2*medbag guns money :218 #5c1d0efb86f7744baf2e7b7b 2*locker 2*crate guns money food ammo
+5a1452ee86f7746f33111763|:222 3*bag 2*medbag guns money :221 wb64 guns money med :218 #5c1d0efb86f7744baf2e7b7b 2*locker 2*crate guns money food ammo
+5a13ef7e86f7741290491063|:301 #57347ca924597744596b4e71 #5c0530ee86f774697952d952 :304 wb66 2*pc elec med money #57347ca924597744596b4e71 guns #5c0530ee86f774697952d952
+5a13f46386f7741dd7384b04|#5c1d0c5f86f7744bb2683cf0 money med guns 2*body
+5d8e15b686f774445103b190|2*wb44 wb66 wb64 toolbox mods #5c12613b86f7743bbe2c3f76
+61a6444b8c141d68246e2d2f|jacket bag food val #5c05308086f7746b2101e90b
+63a39f6e64283b5e9c56b289|2*body val food stim elec ammo misc
+679baa4f59b8961f370dd683|#678fa929819ddc4c350c0317
+679baa5a59b8961f370dd685|#67ab3d4b83869afd170fdd3f
+5efde6b4f5448336730dbd61|med jacket #5af0534a86f7743b6f354284 stim
+5addaffe86f77470b455f900|mods plates ammo 2*wb44 wb66 2*cash guns armor
+5ad5d7d286f77450166e0a89|#5addaffe86f77470b455f900
+664d3de85f2355673b09aed5|#5c1d0efb86f7744baf2e7b7b val elec mods plates stim bag #57347ca924597744596b4e71 #5e2aee0a86f774755a234b62 #5d03775b86f774203e7e0c4b #5c0126f40db834002a125382 #601948682627df266209af05 #5c010e350db83400232feec7 #5c012ffc0db834001d23f03f guns armor
+6a8d581fe74010bf70069d83|cont val mods ammo food stim bag medcase jacket
+61aa5b518f5e7a39b41416e2|val elec stim money
+5913915886f774123603c392|#593aa4be86f77457f56379f8 2*nade 2*ammobox locker
+6582dc4b6ba9e979af6b79f4|val ammo body bag guns
+64ccc25f95763a1ae376e447|val guns cont money cards
+5ad5d64486f774079b080af8|med stim
+5e42c81886f7742a01529f57|mods guns wb44 wb64 wb66 rare
+5e42c83786f7742a021fdf3c|mods val wb44 wb64 wb62 guns armor
+679baace4e9ca6b3d80586b2|val elec tools stim med #679b992329acd1f2f60985a5
+6761a6ccd9bbb27ad703c48a|bag 2*wb44 #5d03794386f77420415576f5 val #5d0378d486f77420421a5ff4
+6939948dc2ceb9acd7082eb2|#5d03794386f77420415576f5 #6389c8c5dbfd5e4b95197e6b #69dd0de23dfe95d9e70b5ebb info
+5ad5ccd186f774446d5706e9|pc
+5ad5cfbd86f7742c825d6104|pc
+62987da96188c076bc0d8c51|val elec medbag body
+64ccc268c41e91416064ebc7|val food
+63a39f08cd6db0635c197600|suitcase food elec energy fuel
+61aa5aed32a4743c3453d319|#5c12613b86f7743bbe2c3f76 guns
+5938144586f77473c2087145|wb62 ammo
+5780d07a2459777de4559324|3*jacket
+5ad5d49886f77455f9731921|crate wb44 guns
+63a39e1d234195315d4020bd|pc val elec
+63a71eb5b7f4570d3a29316b|val elec
+62987c658081af308d7558c6|val elec tools mods jacket wb44 pc
+5d80c78786f774403a401e3e|2*pc elec bag #5c05308086f7746b2101e90b #5c12620d86f7743f8b198b72 #5d03775b86f774203e7e0c4b ammobox #5bc9b720d4351e450201234b
+5d80c88d86f77440556dbf07|3*toolbox misc tools mods #5c12613b86f7743bbe2c3f76 crate jacket
+5d80c66d86f774405611c7d6|mods 5*rack
+5d80c60f86f77440373c4ece|val guns cont money cards
+5d8e3ecc86f774414c78d05e|2*toolbox #5d1b2f3f86f774252167a52c #5d03794386f77420415576f5 #5bc9c377d4351e3bac12251b
+5d8e0db586f7744450412a42|2*drawer #5c12613b86f7743bbe2c3f76
+5d8e0e0e86f774321140eb56|2*locker 2*safe wb62 #5c12613b86f7743bbe2c3f76
+5d947d4e86f774447b415895|med bag
+5d80c93086f7744036212b41|jacket toolbox #5c12613b86f7743bbe2c3f76
+5d80c95986f77440351beef3|jacket crate #5c12613b86f7743bbe2c3f76 #5d03794386f77420415576f5 ammo
+5d80cbd886f77470855c26c2|tools drawer #5d03794386f77420415576f5 #5c12613b86f7743bbe2c3f76
+5d80ca9086f774403a401e40|2*drawer rack guns mods ammo toolbox wb44 #5c12613b86f7743bbe2c3f76 #5d03794386f77420415576f5
+5d80cab086f77440535be201|2*rack ammobox toolbox #5d03794386f77420415576f5 tools mods
+5d80c6c586f77440351beef1|drawer #5c12613b86f7743bbe2c3f76 val
+5d80c8f586f77440373c4ed0|val drawer #5c12613b86f7743bbe2c3f76
+5d80ccac86f77470841ff452|3*rack mods ammo 2*drawer #5c12613b86f7743bbe2c3f76
+5d80ccdd86f77474f7575e02|mods ammo drawer wb44 wb62
+5d80cd1a86f77402aa362f42|3*rack mods ammo 2*drawer
+5ede7a8229445733cb4c18e2|val guns cont money cards 3*drawer
+68e9654d72488961110dbf69|val elec food #5c12613b86f7743bbe2c3f76
+5d80cb3886f77440556dbf09|4*ration medcrate tech toolbox food fuel
+5d95d6fa86f77424484aa5e9|medcrate 2*ration 2*tech
+5d80cb5686f77440545d1286|3*medcrate 2*ration tech
+5d95d6be86f77424444eb3a7|3*medcrate tech
+5da5cdcd86f774529238fb9b|rack guns 2*drawer
+5ede7b0c6d23e5473e6e8c66|mods ammo 3*drawer #5c12613b86f7743bbe2c3f76 elec
+5da46e3886f774653b7a83fe|toolbox elec
+5d947d3886f774447b415893|med stim
+5d9f1fa686f774726974a992|wb66 wb62 wb64 2*nade ammo mods elec #5d03794386f77420415576f5 #5d0379a886f77420407aa271 #5d03775b86f774203e7e0c4b #5d03784a86f774203e7e0c4d #5d0375ff86f774186372f685 #60391b0fb847c71012789415
+5d80c6fc86f774403a401e3c|3*rack mods ammo
+5d80c62a86f7744036212b3f|val guns cont money cards
+6582dc5740562727a654ebb1|val elec energy
+6582dbf0b8d7830efc45016f|val food bag armor
+68c14b734a7e0bada00f8fd4|locker val
+68e95f4fa4a577e907015787|jacket guns #601948682627df266209af05 #5c010e350db83400232feec7 val stim
+62a9cb937377a65d7b070cef|#62987da96188c076bc0d8c51 wb62 wb44 toolbox ammobox #59faff1d86f7746c51718c9c mods
+61a64492ba05ef10d62adcc1|wb62 wb44 wb66 mods
+61aa81fcb225ac1ead7957c3|2*toolbox mods jacket #5d03794386f77420415576f5
+64d4b23dc1b37504b41ac2b6|cards val med info tools fuel stim food ammo guns
+664d3db6db5dea2bad286955|#5c1d0d6d86f7744bb2683e1f val mods elec bag guns armor
+5a0eb38b86f774153b320eb0|#5c1d0d6d86f7744bb2683e1f guns money food
+68cc09872bdcc15c010c2668|5*pc safe elec food #5c12613b86f7743bbe2c3f76
+63a39c69af870e651d58e6aa|2*drawer pc safe bag fuel misc
+62987dfc402c7f69bf010923|cont guns mods ammo
+63a39ce4cd6db0635c1975fa|drawer safe food fuel
+64ccc2111779ad6ba200a139|bankcash banksafe
+5780d0532459777a5108b9a2|#5a145d4786f7744cbb6f4a12 bag 3*pc safe jacket #544a5cde4bdc2d39388b456b armor #5c12613b86f7743bbe2c3f76
+67ee7680562d5057e60ccc3a|suitcase
+5c1f79a086f7746ed066fb8f|val mods med drawer
+5c1d0c5f86f7744bb2683cf0|#5c1d0efb86f7744baf2e7b7b #5c0530ee86f774697952d952 2*medcase med
+5c1d0dc586f7744baf2e7b79|3*medcase 2*wb44 med stim mods ammo #5c1d0f4986f7744bb01837fa #5c12613b86f7743bbe2c3f76 #6389c8c5dbfd5e4b95197e6b guns
+5c1d0efb86f7744baf2e7b7b|ammo mods guns #590de71386f774347051a052 #590de7e986f7741b096e5f32 #5c12613b86f7743bbe2c3f76
+5c1e495a86f7743109743dfb|#5c052fb986f7746b2101e909 mods 2*wb66 wb44 money guns #6389c8c5dbfd5e4b95197e6b #5c12613b86f7743bbe2c3f76 val
+5c1d0d6d86f7744bb2683e1f|#5c1d0efb86f7744baf2e7b7b locker pc drawer mods val
+5c1e2a1e86f77431ea0ea84c|#5c1d0c5f86f7744bb2683cf0 2*pc drawer safe wb64 val #5c12613b86f7743bbe2c3f76
+6711039f9e648049e50b3307|val guns #5c12613b86f7743bbe2c3f76 #6389c8c5dbfd5e4b95197e6b
+5c1e2d1f86f77431e9280bee|wb44 wb66 guns mods ammo
+64ccc206793ca11c8f450a38|#5c12613b86f7743bbe2c3f76 drawer
+658199aa38c79576a2569e13|3*pc 4*drawer food
+64ccc24de61ea448b507d34d|ammo wb66 wb44 pc 2*crate nade locker 2*rack
+66acd6702b17692df20144c0|2*safe jacket toolbox medbag locker #5c0530ee86f774697952d952 #59faff1d86f7746c51718c9c
+5e42c71586f7747f245e1343|val med stim
+658199972dc4e60f6d556a2f|body ammobox toolbox nade wb44 wb62
+6581998038c79576a2569e11|money safe drawer
+61aa5b7db225ac1ead7957c1|val #5c05308086f7746b2101e90b #5c05300686f7746dce784e5d #5c052f6886f7746b1e3db148 #6389c8fb46b54c634724d847
+66265d7be65f224b2e17c6aa|val money
+61aa5ba8018e9821b7368da9|val #5c05308086f7746b2101e90b #5c05300686f7746dce784e5d #5c052f6886f7746b1e3db148 #6389c8fb46b54c634724d847
+5da743f586f7744014504f72|2*wb44 2*crate #5d1b371186f774253763a656 #5d1b36a186f7742523398433 mods misc
+664d3ddfdda2e85aca370d75|#5c1e495a86f7743109743dfb val mods plates stim 2*bag #5c0530ee86f774697952d952 #5af0534a86f7743b6f354284 #57347ca924597744596b4e71 guns armor
+62987e26a77ec735f90a2995|tech toolbox elec poster val
+64ccc246ff54fb38131acf29|drawer med
+591afe0186f77431bd616a11|wb66 med misc mods
+63a39dfe3901f439517cafba|bag jacket val
+68e960db934bf7b02d005dab|val misc food
+63a39df18a56922e82001f25|bag energy elec food val
+!6a33c17933cff6b88c08902e|Рубильник, який вмикає виходи. На дошці — код, що відмикає всі кодові замки на мапі; у кожному рейді він новий|A switch that enables the extractions. The whiteboard has the code for every keypad on the map; it changes each raid|Рубильник, который включает выходы. На доске — код, открывающий все кодовые замки на карте; в каждом рейде он новый
+!64ce572331dd890873175115|Прохід у будівлю компанії «Аспект»|Access to the Aspect company building|Проход в здание компании «Аспект»
+!64ccc1fe088064307e14a6f7|Ключа від замкненого сейфа в грі поки немає|There is no key for the locked safe in the game yet|Ключа от запертого сейфа в игре пока нет
+!6866ad3853330f9b83064cf9|Прохід до будівлі насосної станції|The way to the pumping station building|Проход к зданию насосной станции
+!63a397d3af870e651d58e65b|Там же двері кабінету директора автосалону — потрібен окремий ключ|The car dealership director's office is inside; it needs its own key|Там же дверь кабинета директора автосалона — нужен отдельный ключ
+!68c165f1903341d88b092b2a|У замкненій спальні за картиною — сейф. Він відкривається чорною ключ-картою Лабораторії, використання картки не витрачається|In the locked bedroom, behind the painting, is a safe. It opens with the black Labs keycard and does not use up a charge|В запертой спальне за картиной — сейф. Он открывается чёрной ключ-картой Лаборатории, использование карты не тратится
+!63a71e922b25f7513905ca20|Усередині є ще двері кабінету — потрібен окремий ключ|There is also an office door inside; it needs its own key|Внутри есть ещё дверь кабинета — нужен отдельный ключ
+!62987cb98081af308d7558c8|Ключа від замкненого сейфа в грі поки немає|There is no key for the locked safe in the game yet|Ключа от запертого сейфа в игре пока нет
+!5448ba0b4bdc2d02308b456c|Виходи «Ворота біля медичного намету» та «Підвали», а також кімната на 3 поверсі офісів|The “Med Tent Gate” and “Cellars” extractions, and a room on the 3rd floor of the offices|Выходы «Ворота у медицинской палатки» и «Подвалы», а также комната на 3 этаже офисов
+!679baa2c61f588ae2b062a24|Кнопка, яка зливає отруйний басейн|A button that drains the toxic pool|Кнопка, которая сливает ядовитый бассейн
+!679baa4f59b8961f370dd683|Другий поверх, де лежить маховик вентиля|The 2nd floor, where the valve handwheel is|Второй этаж, где лежит маховик вентиля
+!679baa5a59b8961f370dd685|Місце, де лежить газовий пальник BBQ-S43|The area with the BBQ-S43 gas torch|Место, где лежит газовая горелка BBQ-S43
+!679baa9091966fe40408f149|Шлях до важеля, який вимикає пастку з дробовиком|The way to the lever that disables the shotgun trap|Путь к рычагу, который отключает ловушку с дробовиком
+!5ad5d7d286f77450166e0a89|За цими дверима — ще одна ґратчаста, для неї потрібен ключ від внутрішніх ґрат Kiba Arms. Увесь лут за нею|Behind it is a second grate door that needs the Kiba Arms inner grate key. All the loot is behind that one|За этой дверью — ещё одна решётчатая, для неё нужен ключ от внутренней решётки Kiba Arms. Весь лут за ней
+!679b9716597ba2ed120c3d3f|Перехід до «Лабіринту»|Transit to The Labyrinth|Переход в «Лабиринт»
+!5937ee6486f77408994ba448|Порожньо, якщо не взято квест «Проверка на вшивость» (Background Check)|Nothing unless the quest Background Check is active|Пусто, если не взят квест «Проверка на вшивость» (Background Check)
+!5e42c81886f7742a01529f57|Вихід Saferoom Exfil на паркуванні, секція C. Усередині — важіль, який відкриває зелений контейнер TerraGroup Object-14 зі зброєю|The Saferoom Exfil extraction in parking lot section C. Inside is a lever that opens the green TerraGroup Object-14 container with weapons|Выход Saferoom Exfil на парковке, секция C. Внутри — рычаг, который открывает зелёный контейнер TerraGroup Object-14 с оружием
+!6866adbe09b973bf45094339|Вихід «Катер „Зубр“». Коли зайдете, почнеться відлік 3 хвилин|The “Zubr Boat” extraction. Entering starts a 3 minute timer|Выход «Катер „Зубр“». Когда войдёте, начнётся отсчёт 3 минут
+!68e63b56ad8cba49190ea529|Порожньо, якщо не йде сюжетний розділ «Blue Fire»|Nothing unless the story chapter Blue Fire is active|Пусто, если не идёт сюжетная глава «Blue Fire»
+!6aa2f73005eae7bedb0ad83e|Прохід на кранове подвір'я|The crane yard|Проход на крановый двор
+!63a39fd1c9b3aa4b61683efb|Луту немає. Звідси можна зістрибнути на сходовий майданчик або одразу на перший поверх|No loot, but you can jump onto the stair landing or straight down to the first floor|Лута нет. Отсюда можно спрыгнуть на лестничную площадку или сразу на первый этаж
+!68cc09872bdcc15c010c2668|Сейф відкривається важелем, коли ввімкнути живлення з кодової панелі. У ньому лише аудіокасета для сюжетного розділу «They Are Already Here»|The safe opens with a lever after you turn on the power at the keypad. It only holds the audio tape for the story chapter They Are Already Here|Сейф открывается рычагом, когда включить питание с кодовой панели. В нём только аудиокассета для сюжетной главы «They Are Already Here»
+!67ee7680562d5057e60ccc3a|Усередині є двері під зелену ключ-карту квартири A.P.|Inside is a door for the green A.P. apartment keycard|Внутри есть дверь под зелёную ключ-карту квартиры A.P.
+!5c1d0efb86f7744baf2e7b7b|Там само двері складу зброї — потрібен окремий ключ|The arsenal storage room is inside; it needs its own key|Там же дверь склада оружия — нужен отдельный ключ
+!593962ca86f774068014d9af|Порожньо, якщо не взято квест «Вымогатель» (The Extortionist)|Nothing unless the quest The Extortionist is active|Пусто, если не взят квест «Вымогатель» (The Extortionist)
+!591afe0186f77431bd616a11|Вихід ZB-014: працює, якщо горить зелений фаєр|The ZB-014 extraction: open when the green flare is lit|Выход ZB-014: работает, если горит зелёный фаер
+!6aa2f6565d82e97ee9076820|Вихід «ЗБ-013»|The “ZB-013” extraction|Выход «ЗБ-013»

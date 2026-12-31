@@ -197,7 +197,7 @@ impl App {
 
         // Номер і колір квесту — за його місцем у списку праворуч.
         let order: Vec<String> = self.map_quests(map).iter().map(|(t, _)| t.id.clone()).collect();
-        let App { live, images, progress, tasks, .. } = self;
+        let App { live, images, progress, tasks, items, .. } = self;
         let marks: Vec<QuestMark> = order
             .iter()
             .enumerate()
@@ -212,7 +212,15 @@ impl App {
         const SEASON: [&str; 8] =
             ["ground-zero", "ground-zero-21", "interchange", "customs", "woods", "shoreline", "lighthouse", "streets-of-tarkov"];
         live.view.seasonal = progress.game_mode == "seasonal" && SEASON.contains(&map.normalized_name.as_str());
-        match live.view.show(ui, images, &meta, map, &marks, &has_key) {
+        let doors = super::doors::Doors { map, items: &items.data, tasks: &tasks.data, progress };
+        let door = |ui: &mut egui::Ui, images: &mut crate::images::ImageCache, l: &crate::api::Lock| doors.show(ui, images, l);
+        match live.view.show(ui, images, &meta, map, &marks, &has_key, &door) {
+            Some(mapview::MapAction::OwnKey(id, on)) => {
+                self.progress.set_key(&id, on);
+                self.progress.save();
+            }
+            Some(mapview::MapAction::OpenKey(id)) => self.open_key(id),
+            Some(mapview::MapAction::CloseDoor) => {}
             Some(mapview::MapAction::OpenTask(id)) => {
                 self.open_task(id);
             }

@@ -139,6 +139,21 @@ fn near(a: &Pos, b: &Pos) -> bool {
     dx * dx + dz * dz <= RADIUS * RADIUS && (a.y - b.y).abs() <= FLOOR
 }
 
+/// Контейнери біля дверей: (назва, скільки), від найціннішого.
+pub(super) fn boxes_near(map: &MapInfo, door: &Pos) -> Vec<(String, usize)> {
+    let mut out: Vec<(String, usize, f64)> = Vec::new();
+    for c in map.loot_containers.iter().filter(|c| c.pos().is_some_and(|p| near(&p, door))) {
+        let w = weight(c);
+        match out.iter_mut().find(|x| x.0 == c.label()) {
+            Some(x) => x.1 += 1,
+            None if w > 0.0 => out.push((c.label().to_string(), 1, w)),
+            None => {}
+        }
+    }
+    out.sort_by(|a, b| b.2.total_cmp(&a.2));
+    out.into_iter().map(|(n, c, _)| (n, c)).collect()
+}
+
 /// Ключі мапи з оцінкою луту поруч з їхніми дверима.
 fn score_keys(map: &MapInfo) -> Vec<KeyRow> {
     // id ключа → (ключ, дверей, індекси контейнерів поруч).
@@ -200,6 +215,13 @@ pub(super) fn farm_keys(map: &MapInfo) -> Vec<(crate::api::ItemRef, Option<i64>)
 }
 
 impl App {
+    /// Відкрити опис ключа у вкладці «Ключі».
+    pub(super) fn open_key(&mut self, id: String) {
+        self.key_view.map = Some(ALL.into());
+        self.key_view.all.selected = Some(id);
+        self.tab = super::Tab::Keys;
+    }
+
     /// Мапи, де є замки з ключами; дублікати (нічна Фабрика тощо) — окремо, як у грі.
     fn key_maps(&self) -> Vec<(String, String, usize, usize)> {
         self.maps

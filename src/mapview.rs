@@ -363,6 +363,10 @@ pub struct MapView {
     exit_popup: Option<ExitPopup>,
     /// Відкрити віконце виходу з цією назвою (для `--exit-popup`).
     pub open_exit: Option<String>,
+    /// Відкриті віконцем двері: номер замка на мапі й де він.
+    door: Option<(usize, Vec2)>,
+    /// Відкрити віконце дверей з цим ключем (для `--door-popup`).
+    pub open_door: Option<String>,
     /// Для перевірки: поверх, який обрати, щойно мапа відкриється.
     pub open_floor: Option<usize>,
     /// Відкрити віконце цього квесту, щойно його точки з'являться (для `--quest-popup`).
@@ -425,6 +429,8 @@ impl Default for MapView {
             seasonal: false,
             exit_popup: None,
             open_exit: None,
+            door: None,
+            open_door: None,
             open_floor: None,
             open_popup: None,
             open_objective: None,
@@ -512,6 +518,24 @@ pub enum MapAction {
     Done(String),
     /// Позначити крок квесту: (квест, номер цілі, виконано).
     Step(String, usize, bool),
+    /// Позначити, чи є ключ.
+    OwnKey(String, bool),
+    OpenKey(String),
+    CloseDoor,
+}
+
+/// Малює вміст віконця дверей.
+pub type DoorBody<'a> = dyn Fn(&mut egui::Ui, &mut ImageCache, &crate::api::Lock) -> Option<MapAction> + 'a;
+
+/// Номер замка, якому належить позначка.
+fn lock_of(m: &Marker, map: &MapInfo) -> Option<usize> {
+    let same = |p: Pos| p.x == m.game.x && p.y == m.game.y && p.z == m.game.z;
+    let at = |l: &crate::api::Lock| l.position.is_some_and(same);
+    let named = |l: &crate::api::Lock| l.key.as_ref().is_some_and(|k| k.name == m.label);
+    if m.kind != LayerKind::Lock {
+        return None;
+    }
+    map.locks.iter().position(|l| at(l) && named(l)).or_else(|| map.locks.iter().position(at))
 }
 
 /// Квест, чиї точки малюємо: номер і колір — такі самі, як у списку праворуч.
@@ -818,6 +842,7 @@ impl MapView {
         map: &MapInfo,
         quests: &[QuestMark],
         has_key: &dyn Fn(&str) -> bool,
+        door: &DoorBody,
     ) -> Option<MapAction> {
         if self.map_id != map.id {
             self.map_id = map.id.clone();
@@ -827,6 +852,7 @@ impl MapView {
             self.highlight_task = None;
             self.popup = None;
             self.exit_popup = None;
+            self.door = None;
         }
         if meta.tile_path.is_none() {
             self.use_svg = true;
@@ -1032,6 +1058,8 @@ impl MapView {
                     ui.weak(tr("Клік — що треба зробити"));
                 } else if kind.exit_side().is_some() {
                     ui.weak(tr("Клік — умови виходу"));
+                } else if kind == LayerKind::Lock {
+                    ui.weak(tr("Клік — який ключ потрібен і що всередині"));
                 }
             });
             if resp.clicked() {
@@ -1040,11 +1068,13 @@ impl MapView {
                     _ => None,
                 };
                 self.exit_popup = m.kind.exit_side().map(|_| ExitPopup::new(m, &markers, &map.normalized_name));
+                self.door = lock_of(m, map).map(|n| (n, m.pos));
             }
         } else if resp.clicked() {
             // Клік по порожньому місцю закриває віконце.
             self.popup = None;
             self.exit_popup = None;
+            self.door = None;
             self.pin = None;
         }
         if let Some(pin) = self.pin.as_ref().filter(|p| p.map == map.id) {
@@ -1077,8 +1107,15 @@ impl MapView {
             self.focus = Some(m.pos);
             self.open_exit = None;
         }
+        if let Some(name) = &self.open_door
+            && let Some(m) = markers.iter().find(|m| m.kind == LayerKind::Lock && m.label.contains(name.as_str()))
+        {
+            self.door = lock_of(m, map).map(|n| (n, m.pos));
+            self.focus = Some(m.pos);
+            self.open_door = None;
+        }
         self.exit_window(ui, rect, map);
-        let clicked = self.quest_popup(ui, rect, quests);
+        let clicked = self.quest_popup(ui, rect, quests).or(self.door_window(ui, rect, map, images, door));
 
         if !query.is_empty() {
             let n = markers.iter().filter(|m| matches(m)).count();
@@ -1098,6 +1135,39 @@ impl MapView {
             Color32::from_gray(150),
         );
         clicked
+    }
+
+    /// Віконце дверей: який ключ потрібен і що всередині.
+    fn door_window(&mut self, ui: &mut egui::Ui, rect: Rect, map: &MapInfo, images: &mut ImageCache, body: &DoorBody) -> Option<MapAction> {
+        let (n, pos) = self.door?;
+        let lock = map.locks.get(n).filter(|_| self.shown.contains(&LayerKind::Lock));
+        let Some(lock) = lock.filter(|_| !ui.input(|i| i.key_pressed(egui::Key::Escape))) else {
+            self.door = None;
+            return None;
+        };
+        let pin = self.to_screen(rect, pos);
+        let rect = rect.intersect(ui.clip_rect());
+        let width = (rect.width() - 16.0).clamp(240.0, 350.0);
+        let action = egui::Area::new(egui::Id::new("door_popup"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(popup_spot(rect, pin, width))
+            .constrain_to(rect.shrink(6.0))
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style())
+                    .fill(Color32::from_rgb(24, 26, 30))
+                    .stroke(Stroke::new(1.5, LayerKind::Lock.color()))
+                    .inner_margin(egui::Margin::same(12))
+                    .show(ui, |ui| {
+                        ui.set_width(width - 24.0);
+                        body(ui, images, lock)
+                    })
+                    .inner
+            })
+            .inner;
+        if matches!(action, Some(MapAction::CloseDoor)) {
+            self.door = None;
+        }
+        action
     }
 
     /// Віконце виходу: хто може вийти і що для цього треба.
