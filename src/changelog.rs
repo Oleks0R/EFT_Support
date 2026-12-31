@@ -24,6 +24,31 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.40",
+        changes: &[
+            (
+                "Квести: прибрано застарілі вимоги рівня у понад 200 квестів, зокрема «Конвоир» і «Непреклонный».",
+                "Quests: outdated level requirements removed from more than 200 quests, including “Escort” and “Relentless”.",
+                "Квесты: убраны устаревшие требования уровня у более чем 200 квестов, в том числе «Конвоир» и «Непреклонный».",
+            ),
+            (
+                "Квести: пошук за назвою знаходить будь-який квест — і виконаний, і ще закритий, і квест іншої фракції.",
+                "Quests: searching by name finds any quest, including completed, locked and other-faction ones.",
+                "Квесты: поиск по названию находит любой квест — и выполненный, и ещё закрытый, и квест другой фракции.",
+            ),
+            (
+                "Додано новорічні квести, а для режиму «Сезон» — зимові.",
+                "New Year quests added, plus winter quests for the Season mode.",
+                "Добавлены новогодние квесты, а для режима «Сезон» — зимние.",
+            ),
+            (
+                "Квести «Новое начало» підписано номером престижу, а «На поводу» та «Из этого бизнеса не уходят» мають російські назви.",
+                "“New Beginning” quests now show their prestige number, and several new quests have Russian names.",
+                "Квесты «Новое начало» подписаны номером престижа, а «На поводу» и «Из этого бизнеса не уходят» получили русские названия.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.39",
         changes: &[
             (
