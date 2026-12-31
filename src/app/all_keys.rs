@@ -290,9 +290,7 @@ impl App {
                 self.progress.save();
             }
             Some(Act::Quest(id)) => {
-                self.selected_task = Some(id);
-                self.quest_view = super::QuestView::Details;
-                self.tab = super::Tab::Quests;
+                self.open_task(id);
             }
             Some(Act::Story) => self.tab = super::Tab::Story,
             Some(Act::Item(id)) => {

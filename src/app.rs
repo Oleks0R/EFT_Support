@@ -237,6 +237,8 @@ pub struct App {
     task_map: String,
     kappa_only: bool,
     selected_task: Option<String>,
+    /// Прокрутити список до вибраного квесту.
+    reveal_task: bool,
     quest_view: QuestView,
     tree: quest_tree::TreeState,
 
@@ -330,6 +332,7 @@ impl App {
             task_map: String::new(),
             kappa_only: false,
             selected_task: None,
+            reveal_task: false,
             quest_view: QuestView::Details,
             tree: Default::default(),
             selected_station: None,
@@ -507,6 +510,15 @@ impl App {
         }
         if args.iter().any(|a| a == "--quest-trust") {
             app.quest_view = QuestView::Trust;
+        }
+        // Для перевірки: перехід до квесту з іншої вкладки, коли лишились чужі фільтри й екран.
+        if args.iter().any(|a| a == "--open-task")
+            && let Some(id) = app.selected_task.take()
+        {
+            app.quest_view = QuestView::Trust;
+            app.kappa_only = true;
+            app.task_query = "xyz".into();
+            app.open_task(id);
         }
         if args.iter().any(|a| a == "--quest-tree") {
             app.quest_view = QuestView::Tree;
@@ -1172,6 +1184,27 @@ impl App {
     }
     // ------------------------------------------------------------ ЦІНИ
 
+    /// Перейти до квесту з будь-якої вкладки: його опис праворуч, а сам він видимий у списку.
+    fn open_task(&mut self, id: String) {
+        if let Some(t) = self.tasks.data.iter().find(|t| t.id == id) {
+            // Фільтри, що сховали б цей квест, скидаємо.
+            if !name_matches(&fold(self.task_query.trim()), &t.id, &t.name, "", &self.alt_tasks) {
+                self.task_query.clear();
+            }
+            if self.task_trader != t.trader.name {
+                self.task_trader.clear();
+            }
+            if !on_map(t, &self.task_map) {
+                self.task_map.clear();
+            }
+            self.kappa_only &= t.kappa_required;
+        }
+        self.selected_task = Some(id);
+        self.reveal_task = true;
+        self.quest_view = QuestView::Details;
+        self.tab = Tab::Quests;
+    }
+
     fn prices_tab(&mut self, ui: &mut egui::Ui) {
         if let Some(id) = self.selected_item.clone() {
             match self.items.data.iter().find(|i| i.id == id).cloned() {
@@ -1191,9 +1224,7 @@ impl App {
                     match act {
                         Some(ItemAction::Close) => self.selected_item = None,
                         Some(ItemAction::Quest(id)) => {
-                            self.selected_task = Some(id);
-                            self.quest_view = QuestView::Details;
-                            self.tab = Tab::Quests;
+                            self.open_task(id);
                         }
                         Some(ItemAction::Map(map)) => {
                             self.live.view.search = item.name.clone();
@@ -1555,13 +1586,7 @@ impl App {
                     .filter(|t| !q.is_empty() || quests::for_faction(t, &self.progress))
                     .filter(|t| name_matches(&q, &t.id, &t.name, "", &self.alt_tasks))
                     .filter(|t| self.task_trader.is_empty() || t.trader.name == self.task_trader)
-                    .filter(|t| {
-                        self.task_map.is_empty()
-                            || t.map.as_ref().is_some_and(|m| m.name == self.task_map)
-                            || t.objectives
-                                .iter()
-                                .any(|o| o.maps.iter().any(|m| m.name == self.task_map))
-                    })
+                    .filter(|t| self.task_map.is_empty() || on_map(t, &self.task_map))
                     .filter(|t| !self.kappa_only || t.kappa_required)
                     .filter(|t| {
                         if !q.is_empty() {
@@ -1599,9 +1624,14 @@ impl App {
                 let progress = &self.progress;
                 let all_tasks = &self.tasks.data;
                 let selected_task = self.selected_task.clone();
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false, false])
-                    .show_rows(ui, 42.0, list.len(), |ui, range| {
+                let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]);
+                if std::mem::take(&mut self.reveal_task)
+                    && let Some(n) = list.iter().position(|t| Some(&t.id) == selected_task.as_ref())
+                {
+                    let row = 42.0 + ui.spacing().item_spacing.y;
+                    area = area.vertical_scroll_offset((n as f32 * row - (ui.available_height() - row) / 2.0).max(0.0));
+                }
+                area.show_rows(ui, 42.0, list.len(), |ui, range| {
                         ui.spacing_mut().item_spacing.y = 2.0;
                         for t in &list[range] {
                             let st = quests::state(t, progress, level);
@@ -1722,7 +1752,7 @@ impl App {
             }
             self.selected_task = clicked;
             // На екранах Каппи й звірки вибраний квест не видно — показуємо його опис.
-            if matches!(self.quest_view, QuestView::Kappa | QuestView::Check | QuestView::Photos) {
+            if matches!(self.quest_view, QuestView::Kappa | QuestView::Check | QuestView::Photos | QuestView::Trust) {
                 self.quest_view = QuestView::Details;
             }
         }
@@ -2544,6 +2574,11 @@ fn ago(ts: u64) -> String {
 }
 
 /// Пошук за назвою, скороченням і назвою другою мовою (`q` уже пропущено через `fold`).
+/// Чи є в квесту щось на мапі з такою назвою.
+fn on_map(t: &Task, map: &str) -> bool {
+    t.map.as_ref().is_some_and(|m| m.name == map) || t.objectives.iter().any(|o| o.maps.iter().any(|m| m.name == map))
+}
+
 fn name_matches(q: &str, id: &str, name: &str, short: &str, alt: &HashMap<String, String>) -> bool {
     q.is_empty()
         || fold(name).contains(q)

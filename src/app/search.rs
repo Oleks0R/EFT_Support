@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, Key, Modifiers, RichText};
 
-use super::{App, GOLD, QuestView, Tab, fmt_rub, quests, state_look, theme};
+use super::{App, GOLD, Tab, fmt_rub, quests, state_look, theme};
 use crate::i18n::{fold, tr};
 use crate::story_tr::tr_story;
 
@@ -174,9 +174,7 @@ impl App {
                 self.selected_item = Some(id);
             }
             Target::Quest(id) => {
-                self.tab = Tab::Quests;
-                self.quest_view = QuestView::Details;
-                self.selected_task = Some(id);
+                self.open_task(id);
             }
             Target::Map(id) => {
                 self.tab = Tab::Maps;

@@ -336,8 +336,7 @@ impl App {
             self.tab = super::Tab::Prices;
         }
         if let Some(id) = open_quest {
-            self.selected_task = Some(id);
-            self.tab = super::Tab::Quests;
+            self.open_task(id);
         }
     }
 }

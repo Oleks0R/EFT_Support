@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, RichText};
 
-use super::{theme, App, GOLD, GREEN, Msg, Payload, RED, Tab};
+use super::{theme, App, GOLD, GREEN, Msg, Payload, RED};
 use crate::api::Task;
 use crate::i18n::{fold, tr};
 use crate::tracker::{self, Member, TaskStatus, Team, TokenInfo};
@@ -332,8 +332,7 @@ impl App {
                 SquadAction::RefreshTeam => self.tracker_refresh_team(&ctx),
                 SquadAction::Import => self.tracker_import(&ctx),
                 SquadAction::OpenTask(id) => {
-                    self.selected_task = Some(id);
-                    self.tab = Tab::Quests;
+                    self.open_task(id);
                 }
                 SquadAction::SetSync(on) => {
                     self.progress.tracker_sync = on;

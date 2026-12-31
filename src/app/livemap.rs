@@ -214,8 +214,7 @@ impl App {
         live.view.seasonal = progress.game_mode == "seasonal" && SEASON.contains(&map.normalized_name.as_str());
         match live.view.show(ui, images, &meta, map, &marks, &has_key) {
             Some(mapview::MapAction::OpenTask(id)) => {
-                self.selected_task = Some(id);
-                self.tab = Tab::Quests;
+                self.open_task(id);
             }
             Some(mapview::MapAction::Step(id, step, on)) => self.set_step(&id, step, on),
             Some(mapview::MapAction::Done(id)) => {
@@ -399,8 +398,7 @@ impl App {
             }
         }
         if let Some(id) = open {
-            self.selected_task = Some(id);
-            self.tab = Tab::Quests;
+            self.open_task(id);
         }
     }
 

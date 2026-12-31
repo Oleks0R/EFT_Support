@@ -10,7 +10,7 @@ use eframe::egui::{self, RichText};
 use super::collect::{counter, icon};
 use super::steps::{self, StepAction, StepCtx};
 use crate::store::Progress;
-use super::{theme, App, GOLD, GREEN, Msg, Payload, RED, Tab, name_matches};
+use super::{theme, App, GOLD, GREEN, Msg, Payload, RED, name_matches};
 use crate::api::{ItemRef, MapInfo, Objective, Task};
 use crate::gamelog::{self, LogUpdate, QuestEvent};
 use crate::i18n::{fold, tr};
@@ -484,8 +484,7 @@ impl App {
         for a in actions {
             match a {
                 RaidAction::OpenTask(id) => {
-                    self.selected_task = Some(id);
-                    self.tab = Tab::Quests;
+                    self.open_task(id);
                 }
                 RaidAction::OpenMap(id) => self.open_live_map(&id),
                 RaidAction::Step(id, a) => self.step_action(&id, a),
