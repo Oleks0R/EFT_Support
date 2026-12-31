@@ -24,6 +24,26 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.41",
+        changes: &[
+            (
+                "Мапи: натисніть на замок, щоб побачити, який ключ потрібен, скільки він коштує і що всередині.",
+                "Maps: click a lock to see which key it needs, what the key costs and what is inside.",
+                "Карты: нажмите на замок, чтобы увидеть, какой ключ нужен, сколько он стоит и что внутри.",
+            ),
+            (
+                "Мапи: у віконці дверей видно квести, для яких потрібен ключ, і можна позначити, що він у вас є.",
+                "Maps: the door window lists the quests that need the key and lets you mark that you have it.",
+                "Карты: в окошке двери видны квесты, для которых нужен ключ, и можно отметить, что он у вас есть.",
+            ),
+            (
+                "Кнопка «Відкрити квест» на мапі та в інших вкладках тепер відкриває саме вибраний квест.",
+                "The “Open quest” button on the map and in other tabs now opens the quest you picked.",
+                "Кнопка «Открыть квест» на карте и в других вкладках теперь открывает именно выбранный квест.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.40",
         changes: &[
             (
