@@ -16,16 +16,19 @@ pub(super) struct Page {
     map: Option<String>,
     boss: Option<String>,
     chapter: Option<String>,
+    wiki: Option<String>,
 }
 
 pub(super) struct History {
     pages: Vec<Page>,
     pos: usize,
+    /// Натиснута кнопка в інтерфейсі: 	rue — вперед.
+    asked: Option<bool>,
 }
 
 impl Default for History {
     fn default() -> Self {
-        Self { pages: Vec::new(), pos: 0 }
+        Self { pages: Vec::new(), pos: 0, asked: None }
     }
 }
 
@@ -46,6 +49,10 @@ impl History {
             self.pages.remove(0);
         }
         self.pos = self.pages.len() - 1;
+    }
+
+    pub(super) fn go(&mut self, forward: bool) {
+        self.asked = Some(forward);
     }
 
     fn back(&mut self) -> Option<Page> {
@@ -75,6 +82,7 @@ impl App {
             map: self.selected_map.clone(),
             boss: self.boss_view.selected.clone(),
             chapter: self.story.selected.clone(),
+            wiki: self.wiki.selected.clone(),
         }
     }
 
@@ -88,6 +96,7 @@ impl App {
         self.selected_map = p.map;
         self.boss_view.selected = p.boss;
         self.story.selected = p.chapter;
+        self.wiki.selected = p.wiki;
     }
 
     /// Викликати раз на кадр, після малювання: кнопки «назад/вперед» і запис переходів.
@@ -99,6 +108,8 @@ impl App {
                 i.pointer.button_pressed(egui::PointerButton::Extra2) || (alt && i.key_pressed(egui::Key::ArrowRight)),
             )
         });
+        let asked = self.history.asked.take();
+        let (back, forward) = (back || asked == Some(false), forward || asked == Some(true));
         // Спершу записуємо те, що змінилось за цей кадр, потім ідемо назад чи вперед.
         let page = self.current_page();
         self.history.visit(page);
@@ -131,6 +142,7 @@ mod tests {
             map: None,
             boss: None,
             chapter: None,
+            wiki: None,
         }
     }
 

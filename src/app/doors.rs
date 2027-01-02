@@ -98,7 +98,7 @@ impl Doors<'_> {
                     .on_hover_text(tr("За Escape from Tarkov Wiki (CC BY-NC-SA) і tarkov.dev"))
                     .clicked()
             {
-                let _ = open::that(w);
+                crate::wiki::open(w);
             }
         });
         act

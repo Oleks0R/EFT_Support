@@ -184,7 +184,7 @@ impl App {
                     if let Some(w) = &c.wiki_link
                         && theme::icon_button(ui, theme::I_LINK, tr("Відкрити у Wiki")).clicked()
                     {
-                        let _ = open::that(w);
+                        crate::wiki::open(w);
                     }
                 });
                 ui.horizontal_wrapped(|ui| {

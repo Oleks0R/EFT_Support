@@ -1235,7 +1235,7 @@ impl MapView {
                                 .on_hover_text(tr("За Escape from Tarkov Wiki (CC BY-NC-SA) і tarkov.dev"))
                                 .clicked()
                         {
-                            let _ = open::that(w);
+                            crate::wiki::open(w);
                         }
                     });
             });
@@ -1362,7 +1362,7 @@ impl MapView {
                             if let Some(w) = &task.wiki_link
                                 && ui.button(theme::with_icon(theme::I_LINK, "Wiki")).clicked()
                             {
-                                let _ = open::that(w);
+                                crate::wiki::open(w);
                             }
                         });
                     });

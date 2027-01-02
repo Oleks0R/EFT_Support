@@ -85,7 +85,7 @@ fn place_row(ui: &mut egui::Ui, task: &Task, number: usize, text: &str) {
         };
         let r = ui.add(label.sense(egui::Sense::click())).on_hover_cursor(egui::CursorIcon::PointingHand);
         if r.on_hover_text(tr("За Escape from Tarkov Wiki (CC BY-NC-SA). Клік — відкрити сторінку квесту.")).clicked() {
-            let _ = open::that(link);
+            crate::wiki::open(link);
         }
     });
 }

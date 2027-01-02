@@ -32,6 +32,7 @@ mod steps;
 mod trade;
 mod traders;
 mod update;
+mod wiki;
 mod wipe;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -58,6 +59,7 @@ enum Tab {
     Bosses,
     Settings,
     Story,
+    Wiki,
     Armor,
     Quests,
     Raid,
@@ -302,8 +304,12 @@ pub struct App {
     hideout: hideout::HideoutState,
     upd: update::UpdateState,
     trade: trade::TradeState,
+    wiki: wiki::WikiState,
     /// `--screenshot <файл>`: зберегти знімок вікна й закритися (для README).
     shot: Option<(String, bool)>,
+    /// `--click "x,y;x,y"` разом із `--screenshot`: натиснути там перед знімком (для перевірки).
+    /// Третє число — прокрутити коліщатком замість натискання.
+    clicks: std::collections::VecDeque<(f64, egui::Event)>,
 
     /// Назви предметів і квестів другою мовою (id → рядок для пошуку).
     alt_items: HashMap<String, String>,
@@ -382,6 +388,8 @@ impl App {
             hideout: Default::default(),
             upd: Default::default(),
             trade: Default::default(),
+            wiki: Default::default(),
+            clicks: Default::default(),
             shot: None,
             alt_items: HashMap::new(),
             alt_tasks: HashMap::new(),
@@ -415,6 +423,7 @@ impl App {
                 "bosses" => Tab::Bosses,
                 "settings" => Tab::Settings,
                 "story" => Tab::Story,
+                "wiki" => Tab::Wiki,
                 "armor" => Tab::Armor,
                 "raid" => Tab::Raid,
                 "hideout" => Tab::Hideout,
@@ -429,6 +438,14 @@ impl App {
         }
         if let Some(m) = arg("--map") {
             app.selected_map = Some(m);
+        }
+        // `--wiki "Customs"` — стаття, `--wiki-search "..."` — пошук (для перевірки).
+        if let Some(t) = arg("--wiki") {
+            let key = if t.get(2..3).is_some_and(|c| c == ":" || c == "!") { t } else { format!("en:{t}") };
+            app.wiki_open(key, arg("--wiki-anchor").unwrap_or_default());
+        }
+        if let Some(q) = arg("--wiki-search") {
+            app.wiki_search(&q);
         }
         if let Some(q) = arg("--quest-query") {
             app.task_query = q;
@@ -488,6 +505,24 @@ impl App {
             app.key_view.all.selected = arg("--key");
         }
         app.shot = arg("--screenshot").map(|p| (p, false));
+        if let Some(list) = arg("--click").filter(|_| app.shot.is_some()) {
+            for (i, c) in list.split(';').enumerate() {
+                let n: Vec<f32> = c.split(',').filter_map(|x| x.parse().ok()).collect();
+                let (t, Some(&[x, y])) = (6.0 + i as f64, n.first_chunk::<2>()) else { continue };
+                let pos = egui::pos2(x, y);
+                app.clicks.push_back((t, egui::Event::PointerMoved(pos)));
+                if let Some(d) = n.get(2) {
+                    app.clicks.push_back((
+                        t + 0.2,
+                        egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, *d), phase: egui::TouchPhase::Move, modifiers: Default::default() },
+                    ));
+                    continue;
+                }
+                for (dt, pressed) in [(0.2, true), (0.3, false)] {
+                    app.clicks.push_back((t + dt, egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }));
+                }
+            }
+        }
         app.overlay_apply_hotkey(&cc.egui_ctx);
         // Для перевірки: `--overlay ledx` одразу відкриває вікно цін з цим запитом.
         if let Some(q) = arg("--overlay") {
@@ -909,13 +944,24 @@ impl App {
                             (Tab::Crafts, theme::I_CRAFT, tr("Крафт і бартер")),
                         ],
                     ),
-                    (tr("Арсенал"), &[(Tab::Ammo, theme::I_AMMO, tr("Набої")), (Tab::Armor, theme::I_SHIELD, tr("Броня"))]),
+                    (
+                        tr("Довідник"),
+                        &[
+                            (Tab::Ammo, theme::I_AMMO, tr("Набої")),
+                            (Tab::Armor, theme::I_SHIELD, tr("Броня")),
+                            (Tab::Wiki, theme::I_GLOBE, tr("Вікі")),
+                        ],
+                    ),
                 ];
                 // Пункти меню прокручуються, якщо низьке вікно: інакше нижній блок налазить на них.
                 let bottom_h = ctx.data(|d| d.get_temp::<f32>(egui::Id::new("nav_bottom_h"))).unwrap_or(230.0);
+                let room = (ui.available_height() - bottom_h - 8.0).max(60.0);
+                // У нижчому вікні пункти трохи тісніші, щоб останні не ховались.
+                let count: usize = groups.iter().map(|g| g.1.len()).sum();
+                let item_h = ((room - groups.len() as f32 * 28.0) / count as f32 - 2.0).clamp(25.0, 34.0);
                 egui::ScrollArea::vertical()
                     .id_salt("nav_scroll")
-                    .max_height((ui.available_height() - bottom_h - 8.0).max(60.0))
+                    .max_height(room)
                     .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                     .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
@@ -928,7 +974,7 @@ impl App {
                         ui.add_space(2.0);
                     }
                     for &(t, icon, label) in tabs {
-                        if theme::nav_item(ui, self.tab == t, icon, label, compact).clicked() {
+                        if theme::nav_item(ui, self.tab == t, icon, label, compact, item_h).clicked() {
                             self.tab = t;
                         }
                     }
@@ -950,7 +996,7 @@ impl App {
                             self.progress.save();
                         }
                     });
-                    if theme::nav_item(ui, self.tab == Tab::Settings, theme::I_SETTINGS, tr("Налаштування"), compact).clicked() {
+                    if theme::nav_item(ui, self.tab == Tab::Settings, theme::I_SETTINGS, tr("Налаштування"), compact, 34.0).clicked() {
                         self.tab = Tab::Settings;
                     }
                     ui.separator();
@@ -1891,6 +1937,15 @@ impl App {
     }
 }
 impl eframe::App for App {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
+        if let Some((at, _)) = self.clicks.front() {
+            if ctx.input(|i| i.time) >= *at {
+                input.events.extend(self.clicks.pop_front().map(|c| c.1));
+            }
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
+    }
+
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.overlay_logic(ctx);
         self.gather_tick();
@@ -1932,6 +1987,7 @@ impl eframe::App for App {
             Tab::Bosses => self.bosses_tab(ui),
             Tab::Settings => self.settings_tab(ui),
             Tab::Story => self.story_tab(ui),
+            Tab::Wiki => self.wiki_tab(ui),
             Tab::Armor => self.armor_tab(ui),
             Tab::Quests => self.quests_tab(ui),
             Tab::Raid => self.raid_tab(ui),
@@ -1941,6 +1997,7 @@ impl eframe::App for App {
             Tab::Stats => self.stats_tab(ui),
             Tab::Profile => self.profile_tab(ui),
         }
+        self.wiki_asked(&ctx);
     }
 }
 
@@ -2150,7 +2207,7 @@ fn item_details(
             if let Some(w) = &item.wiki_link
                 && ui.button(theme::with_icon(theme::I_LINK, "Wiki")).clicked()
             {
-                let _ = open::that(w);
+                crate::wiki::open(w);
             }
             if let Some(l) = &item.link
                 && ui.button(theme::with_icon(theme::I_LINK, "tarkov.dev")).clicked()
@@ -2430,7 +2487,7 @@ fn task_details(
         if let Some(w) = &task.wiki_link {
             ui.add_space(8.0);
             if ui.button(theme::with_icon(theme::I_LINK, tr("Відкрити у Wiki"))).clicked() {
-                let _ = open::that(w);
+                crate::wiki::open(w);
             }
         }
     });
@@ -2456,7 +2513,9 @@ pub(crate) fn map_details(ui: &mut egui::Ui, m: &MapInfo) {
                 }
             }
             if let Some(w) = &m.wiki {
-                ui.hyperlink_to("Wiki", w);
+                if ui.link("Wiki").clicked() {
+                    crate::wiki::open(w);
+                }
             }
         });
         if !m.description.is_empty() {

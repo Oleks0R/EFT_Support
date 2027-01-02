@@ -333,9 +333,9 @@ pub fn two_lines(ui: &mut Ui, width: f32, top: RichText, bottom: RichText) {
 }
 
 /// Пункт бічного меню: значок і назва на всю ширину; у вузькому режимі — лише значок.
-pub fn nav_item(ui: &mut Ui, selected: bool, icon: &str, label: &str, compact: bool) -> Response {
+pub fn nav_item(ui: &mut Ui, selected: bool, icon: &str, label: &str, compact: bool, height: f32) -> Response {
     let w = ui.available_width();
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 34.0), egui::Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, height), egui::Sense::click());
     let p = ui.painter();
     // Вибраний пункт — світла плашка з темним текстом, як кнопки меню в грі.
     if selected {

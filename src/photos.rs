@@ -94,7 +94,7 @@ pub fn inbox() -> PathBuf {
 }
 
 /// Назва файлу на вікі → ключ, придатний для назви файлу у Windows.
-fn key_of(file: &str) -> String {
+pub(crate) fn key_of(file: &str) -> String {
     let mut out = String::new();
     for (i, c) in file.chars().enumerate() {
         match c {

@@ -485,7 +485,9 @@ impl App {
                         *act = Some(Act::Item(k.id.clone()));
                     }
                     if let Some(w) = &k.wiki {
-                        ui.hyperlink_to("Wiki", w);
+                        if ui.link("Wiki").clicked() {
+                            crate::wiki::open(w);
+                        }
                     }
                 });
             });

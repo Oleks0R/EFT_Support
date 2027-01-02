@@ -11,7 +11,7 @@ use crate::story_tr::tr_story;
 const PER_GROUP: usize = 6;
 
 #[derive(Clone, PartialEq)]
-enum Target {
+pub(super) enum Target {
     Item(String),
     Quest(String),
     Map(String),
@@ -167,7 +167,7 @@ impl App {
     }
 
     /// Перейти до знайденого.
-    fn search_go(&mut self, t: Target) {
+    pub(super) fn search_go(&mut self, t: Target) {
         match t {
             Target::Item(id) => {
                 self.tab = Tab::Prices;

@@ -406,9 +406,9 @@ impl App {
                     ui.label(theme::small(SOURCE));
                 }
                 if let Some((total, url)) = &v.wiki
-                    && ui.link(theme::small(tf!("Усі фото на вікі ({})", total))).on_hover_text(tr("Відкрити у браузері")).clicked()
+                    && ui.link(theme::small(tf!("Усі фото на вікі ({})", total))).on_hover_text(tr("Відкрити у Wiki")).clicked()
                 {
-                    let _ = open::that(url);
+                    crate::wiki::open(url);
                 }
             });
         });
