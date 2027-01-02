@@ -983,7 +983,7 @@ dependencies = [
 
 [[package]]
 name = "eft_helper"
-version = "0.4.41"
+version = "0.4.42"
 dependencies = [
  "eframe",
  "global-hotkey",

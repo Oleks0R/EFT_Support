@@ -36,6 +36,9 @@
 - **Торгівля, крафт і бартер:** прибуток з урахуванням комісії.
 - **Коло сектантів:** рецепти з відомим результатом і найдешевші набори на 400 000 ₽.
 
+### Довідка
+- **Вікі:** пошук і статті Escape from Tarkov Wiki прямо в застосунку, із закладками й читанням без інтернету.
+
 ### З друзями
 - **Загін:** спільні квести через [TarkovTracker](https://tarkovtracker.org).
 
@@ -87,6 +90,7 @@ cargo run --release
 
 - Quests are tracked automatically from the game logs, with steps shown on the map.
 - The raid plan shows where to go, what to bring and which keys you are missing.
+- Escape from Tarkov Wiki articles right in the app, with search, bookmarks and offline reading.
 - Maps, flea market prices, crafts, Cultist Circle recipes, hideout, ammo and armor.
 - It does not read game memory or change game files.
 
@@ -95,7 +99,7 @@ cargo run --release
 ## Джерела
 
 - Дані й мапи: [tarkov.dev](https://tarkov.dev), [tarkov-data-overlay](https://github.com/Wilsman/tarkov-data-overlay)
-- Умови виходів, підказки місць, рецепти Кола: [Escape from Tarkov Wiki](https://escapefromtarkov.fandom.com) ([CC BY-NC-SA](https://creativecommons.org/licenses/by-nc-sa/3.0/))
+- Статті вікі, умови виходів, підказки місць, рецепти Кола: [Escape from Tarkov Wiki](https://escapefromtarkov.fandom.com) ([CC BY-NC-SA](https://creativecommons.org/licenses/by-nc-sa/3.0/))
 - Лут за ключами: [raidsignal.com](https://raidsignal.com)
 - Фото місць, якщо їх увімкнути: [eft.su](https://eft.su)
 

@@ -24,6 +24,26 @@ impl Release {
 /// Від найновішої до найстарішої.
 const RELEASES: &[Release] = &[
     Release {
+        version: "0.4.42",
+        changes: &[
+            (
+                "Нова вкладка «Вікі»: пошук по всій Escape from Tarkov Wiki і статті прямо в застосунку, російською або англійською.",
+                "New Wiki tab: search the whole Escape from Tarkov Wiki and read articles right in the app, in Russian or English.",
+                "Новая вкладка «Вики»: поиск по всей Escape from Tarkov Wiki и статьи прямо в приложении, на русском или английском.",
+            ),
+            (
+                "Вікі: закладки, нещодавні статті та читання вже відкритих статей без інтернету.",
+                "Wiki: bookmarks, recent articles and offline reading of articles you have opened.",
+                "Вики: закладки, недавние статьи и чтение уже открытых статей без интернета.",
+            ),
+            (
+                "Кнопки Wiki у квестах, предметах, ключах і на мапі відкривають статтю в застосунку, а зі статті можна перейти до ціни, квесту, боса чи мапи.",
+                "Wiki buttons at quests, items, keys and on the map open the article in the app, and from an article you can jump to the price, quest, boss or map.",
+                "Кнопки Wiki в квестах, предметах, ключах и на карте открывают статью в приложении, а из статьи можно перейти к цене, квесту, боссу или карте.",
+            ),
+        ],
+    },
+    Release {
         version: "0.4.41",
         changes: &[
             (
